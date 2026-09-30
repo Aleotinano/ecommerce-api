@@ -161,7 +161,7 @@ El storefront NO usa cookies. Cada request protegida necesita `Authorization: Be
 | POST | `/auth/logout` | — | — |
 | GET | `/products` | cookie | query: name, categoryId, variantColor, variantSize, minPrice, maxPrice, limit, offset |
 | POST/PATCH/DELETE | `/products/*` | ADMIN/STAFF | `type` requerido en alta (`UNIDAD`/`VARIANTE`/`COMBO`) — ver [FRONTEND_PRODUCT_TYPES.md](FRONTEND_PRODUCT_TYPES.md) |
-| GET/POST/PATCH/DELETE | `/categories/*` | GET cookie, escritura ADMIN/STAFF | `GET /` y `GET /tree`: query opcional `type` (`PRODUCTO`/`COMBO`). Body de POST/PATCH: `type` opcional — ver "Categorías por tipo" |
+| GET/POST/PATCH/DELETE | `/categories/*` | GET cookie, escritura ADMIN/STAFF | `GET /` y `GET /tree`: query opcional `type` (`PRODUCTO`/`COMBO`/`SERVICIO`). Body de POST/PATCH: `type` opcional — ver "Categorías por tipo" |
 | GET/POST/PATCH/DELETE | `/variants/*` | ADMIN/STAFF | solo productos `VARIANTE` |
 | GET/POST/PATCH/DELETE | `/cart/*` | cookie | rutas por `:productId`, no `:variantId` — ver [FRONTEND_PRODUCT_TYPES.md](FRONTEND_PRODUCT_TYPES.md) |
 | POST/GET | `/orders` | cookie | GET query: `status, limit, offset` |
@@ -219,7 +219,8 @@ El storefront NO usa cookies. Cada request protegida necesita `Authorization: Be
 > **Productos y carrito por tipo (UNIDAD/VARIANTE/COMBO):** desde 2026-07-08 las rutas de carrito son
 > por `:productId` (antes `:variantId`) y todo alta/edición de producto exige `type`. Contrato completo,
 > breaking changes y ejemplos en [FRONTEND_PRODUCT_TYPES.md](FRONTEND_PRODUCT_TYPES.md); armado de
-> combos en [FRONTEND_COMBOS.md](FRONTEND_COMBOS.md).
+> combos en [FRONTEND_COMBOS.md](FRONTEND_COMBOS.md); servicios con turno (`type: "SERVICIO"`, body
+> `service` en el carrito) en [FRONTEND_SERVICIOS.md](FRONTEND_SERVICIOS.md).
 
 > **Checkout (breaking, 2026-07-23 / 2026-07-26):** `POST /store/orders` y `POST /orders` exigen
 > `fulfillmentMethod` + `paymentMethod` en el body; si el pago es mixto van también los montos, y si
@@ -358,14 +359,15 @@ curl -X POST http://localhost:4000/store/cart/1 \
 
 ## Categorías por tipo
 
-Cada categoría tiene `type`, del mismo enum que el producto (`PRODUCTO` / `COMBO`). Sirve para que
-el filtro de categorías de la lista de productos no muestre las de combos, y al revés.
+Cada categoría tiene `type`, del mismo enum que el producto (`PRODUCTO` / `COMBO` / `SERVICIO`).
+Sirve para que el filtro de categorías de cada lista (productos, combos, servicios) muestre solo
+las suyas.
 
-- **Formulario de categoría**: un selector "¿Para qué es?" con Productos / Combos, que manda
+- **Formulario de categoría**: un selector "¿Para qué es?" con Productos / Combos / Servicios, que manda
   `type`. Si no se manda, nace `PRODUCTO`. Una subcategoría hereda el tipo de su padre: al elegir
   un padre, conviene fijar el selector en el tipo del padre y deshabilitarlo.
 - **Listas**: la lista de productos pide `GET /categories?type=PRODUCTO`, y la de combos,
-  `GET /categories?type=COMBO`. Lo mismo para `/categories/tree` y `/store/categories`. Sin `type`
+  `GET /categories?type=COMBO`, y la de servicios, `GET /categories?type=SERVICIO`. Lo mismo para `/categories/tree` y `/store/categories`. Sin `type`
   vienen todas, como antes.
 - **Formulario de producto o combo**: el select de categoría pide las del tipo que se está
   cargando. La regla de categoría de un combo ("4 de Brownies") elige **componentes**, así que

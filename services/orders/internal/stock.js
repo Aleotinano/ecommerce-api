@@ -8,12 +8,14 @@ import { createError } from "../../../helpers/error.js";
 /**
  * Líneas que representan stock REAL: para un combo, sus hijos (los componentes
  * elegidos); para una línea normal, ella misma. El combo-padre nunca tiene stock
- * propio. Espera `orderItems` con el include de `orderItemsInclude`.
+ * propio, y un servicio tampoco: su variante tiene `variantId` (se pricea como un
+ * producto) pero descontarle stock haría fallar la orden al completarla. Espera
+ * `orderItems` con el include de `orderItemsInclude`.
  */
 export function stockLinesOf(order) {
-  return order.orderItems.flatMap((item) =>
-    item.childItems?.length ? item.childItems : [item]
-  );
+  return order.orderItems
+    .filter((item) => item.product?.type !== "SERVICIO")
+    .flatMap((item) => (item.childItems?.length ? item.childItems : [item]));
 }
 
 // Stock real a validar/descontar al completar: siempre en ProductVariant.stock (todo

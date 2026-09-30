@@ -70,7 +70,7 @@ describe("Categorías por tipo de producto", () => {
 
   it("rechaza un tipo inválido en la query", async () => {
     const res = await request(app)
-      .get("/categories?type=SERVICIO")
+      .get("/categories?type=OTRO")
       .set("Cookie", adminCookie);
     expect(res.status).toBe(400);
   });
@@ -135,6 +135,38 @@ describe("Categorías por tipo de producto", () => {
       .send({ type: "COMBO" });
     expect(res.status).toBe(200);
     expect(res.body.category.type).toBe("COMBO");
+  });
+
+  it("un servicio va en una categoría de servicios, y se lista aparte", async () => {
+    const catServicios = await CategoryModel.create({
+      tenantId: acme.id,
+      name: "Peluquería (tipo)",
+      type: "SERVICIO",
+    });
+
+    await expect(
+      ProductModel.create({
+        tenantId: acme.id,
+        name: "Baño en categoría de productos",
+        type: "SERVICIO",
+        categoryId: catProductos.id,
+        variants: [{ price: 8000 }],
+      })
+    ).rejects.toMatchObject({ code: "CATEGORY_TYPE_MISMATCH" });
+
+    const bano = await ProductModel.create({
+      tenantId: acme.id,
+      name: "Baño tipado",
+      type: "SERVICIO",
+      categoryId: catServicios.id,
+      variants: [{ price: 8000 }],
+    });
+    expect(bano.categoryId).toBe(catServicios.id);
+
+    const res = await request(app)
+      .get("/categories?type=SERVICIO")
+      .set("Cookie", adminCookie);
+    expect(res.body.map((c) => c.id)).toEqual([catServicios.id]);
   });
 
   it("cambiar el tipo de un producto exige que su categoría acompañe", async () => {

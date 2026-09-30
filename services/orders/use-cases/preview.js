@@ -11,6 +11,7 @@
  */
 import prisma from "../../../lib/prisma.js";
 import { priceItems } from "../internal/pricing.js";
+import { serviceBookingOf } from "../../../helpers/service-booking.js";
 
 export async function previewCartTotal({ tenantId, cartOwner }) {
   const ownerId = cartOwner?.userId ?? null;
@@ -39,6 +40,7 @@ export async function previewCartTotal({ tenantId, cartOwner }) {
       variantId: item.variantId ?? undefined,
       quantity: item.quantity,
       comboSelection: item.comboSelection ?? undefined,
+      service: serviceBookingOf(item) ?? undefined,
     })),
     { checkStock: false }
   );

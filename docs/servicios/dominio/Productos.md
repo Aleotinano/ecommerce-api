@@ -55,8 +55,9 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
 - **`saleUnitStep`** — de a cuánto suma la UI (1 para lo que se cuenta, 0.25 para `KG`/`LITER`,
   0.1 para `METER`). Es una **pista de UI, no una regla**: el backend NO exige que la cantidad sea
   múltiplo del paso, porque una venta de mostrador de 1,37 kg salida de una balanza es legítima.
-- **`type: ProductType`** (`PRODUCTO | COMBO`, **NOT NULL**) — fuente única de verdad de qué forma
-  tiene el producto. Colapsado desde los 3 valores originales (`UNIDAD`/`VARIANTE`/`COMBO`) — ver
+- **`type: ProductType`** (`PRODUCTO | COMBO | SERVICIO`, **NOT NULL**) — fuente única de verdad de
+  qué forma tiene el producto. `SERVICIO` se sumó el 2026-10-01, ver [[Servicios]]; como un combo, es
+  siempre `UNIT`. Colapsado desde los 3 valores originales (`UNIDAD`/`VARIANTE`/`COMBO`) — ver
   Deuda técnica.
 - **`ProductVariant`** — ver [[Variantes]]: `attributes: Json = {}` (atributos flexibles del catálogo
   `TenantAttribute` del tenant, ej. `{"color":"#fff","talle":"M"}` o `{"sabor":"chocolate"}`),
@@ -69,6 +70,7 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
 | --- | --- | --- | --- | --- |
 | **PRODUCTO** | por variante (`ProductVariant.price`; la default es el precio "de lista") | por variante | ≥1 (la default; más si hay ejes de elección reales) | cualquier producto vendible por sí mismo — simple (una sola variante, `attributes: {}`) o con opciones (talle, sabor…) |
 | **COMBO** | `Product.price` (fijo) | sin stock propio, ver [[Combos]] | vacío | producto compuesto de otros productos |
+| **SERVICIO** | por variante, como PRODUCTO | **sin stock** (`resolveProductStock` → `null`; la columna de la variante queda en 0) | ≥1, como PRODUCTO | un turno: cada línea del pedido lleva día, hora y para quién — ver [[Servicios]] |
 
 > [!warning] El subtotal de una línea va SIEMPRE por `lineSubtotal`
 > `helpers/price.js` expone `lineSubtotal(price, quantity)` = `roundMoney(price * quantity)`, y hay

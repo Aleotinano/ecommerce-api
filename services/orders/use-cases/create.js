@@ -11,6 +11,7 @@ import {
 import { expectedByChannel } from "../state.js";
 import { orderItemsInclude } from "../internal/query.js";
 import { priceItems, insertOrderItems } from "../internal/pricing.js";
+import { serviceBookingOf } from "../../../helpers/service-booking.js";
 import { assertMethodEnabled, resolveContactPhone } from "../internal/guards.js";
 import {
   DELIVERY_CONFIG_SELECT,
@@ -225,12 +226,14 @@ export async function create({
             quantity: item.quantity,
             note: item.note ?? undefined,
             comboSelection: item.comboSelection ?? undefined,
+            service: item.service ?? undefined,
           }))
         : cart.items.map((item) => ({
             productId: item.productId,
             variantId: item.variantId ?? undefined,
             quantity: item.quantity,
             comboSelection: item.comboSelection ?? undefined,
+            service: serviceBookingOf(item) ?? undefined,
           }))
     );
 

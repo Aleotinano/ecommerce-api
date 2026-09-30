@@ -24,8 +24,8 @@ Fuente: `prisma/schema.prisma` (modelo `Categories`; nombre del archivo/servicio
   `comboAllowedIn: ComboAllowedCategory[]` (ver [[Combos]]).
 - Índice único `(tenantId, name)`.
 - **`type` reusa el enum `ProductType`** y no uno propio: un tipo de producto nuevo trae su
-  categoría sin migrar dos enums. Existe para que la lista de productos y la de combos del admin
-  no ofrezcan las mismas categorías en su filtro. La migración `20261001130000_category_type`
+  categoría sin migrar dos enums, y así entró `SERVICIO` (ver [[Servicios]]). Existe para que las
+  listas de productos, combos y servicios del admin no ofrezcan las mismas categorías en su filtro. La migración `20261001130000_category_type`
   dedujo el tipo de lo que cada categoría ya tenía: es COMBO la que solo tenía combos, y el padre
   sin productos cuyas hijas lo son todas. Las vacías y las mezcladas quedaron en PRODUCTO.
 - **Orden de listado**: `getTree`/`getAll` ordenan `orderBy: [{ position: "asc" }, { id: "asc" }]`

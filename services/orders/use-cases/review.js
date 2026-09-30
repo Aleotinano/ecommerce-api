@@ -10,6 +10,7 @@ import { normalizeCustomerPhone } from "../../../lib/phone.js";
 import { applyAutoAdvance } from "../state.js";
 import { orderItemsInclude } from "../internal/query.js";
 import { priceItems } from "../internal/pricing.js";
+import { serviceBookingOf } from "../../../helpers/service-booking.js";
 import { assertMethodEnabled } from "../internal/guards.js";
 import { notifyAutoAdvance } from "../internal/notify.js";
 import {
@@ -170,6 +171,9 @@ export async function reviewOrder({
           // "note" in edit distingue "no la mandó" (mantener la actual) de
           // "la mandó en null" (borrarla).
           note: edit && "note" in edit ? edit.note : it.note,
+          // Reprogramar un turno es la corrección típica de un servicio ("el martes
+          // no puedo, ¿el miércoles?"). Sin `service` en el edit, se conserva.
+          service: edit?.service ?? serviceBookingOf(it) ?? undefined,
           comboSelection: it.childItems?.length
             ? it.childItems.map((c) => ({
                 productId: c.productId,
@@ -192,7 +196,14 @@ export async function reviewOrder({
         const original = order.orderItems[index];
         await tx.orderItem.update({
           where: { id: original.id },
-          data: { quantity: pi.quantity, price: pi.price, note: pi.note },
+          data: {
+            quantity: pi.quantity,
+            price: pi.price,
+            note: pi.note,
+            serviceDate: pi.serviceDate,
+            serviceTime: pi.serviceTime,
+            serviceRecipientName: pi.serviceRecipientName,
+          },
         });
 
         for (const child of pi.comboChildren ?? []) {

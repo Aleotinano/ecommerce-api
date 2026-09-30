@@ -15,6 +15,7 @@ import {
 } from "../../../helpers/price.js";
 import { validateComboSelection } from "../../combos.js";
 import { assertValidQuantity } from "../../../helpers/sale-unit.js";
+import { resolveServiceBooking } from "../../../helpers/service-booking.js";
 import {
   getPromoTiersByProduct,
   pickPromoTier,
@@ -22,8 +23,8 @@ import {
 } from "../../promos.js";
 
 /**
- * Valida una lista de items `{ productId, variantId?, quantity, note?, comboSelection? }`
- * contra el catálogo del tenant y resuelve el precio SERVER-SIDE. Devuelve los items con
+ * Valida una lista de items `{ productId, variantId?, quantity, note?, comboSelection?,
+ * service? }` contra el catálogo del tenant y resuelve el precio SERVER-SIDE. Devuelve los items con
  * precio y el total. Compartido por la creación desde carrito, la creación borrador del
  * bot y la revisión admin (no se duplica la validación ni el pricing). Corre dentro de
  * una transacción.
@@ -36,9 +37,14 @@ import {
  * como `OrderItem` hijos con `price: 0` (el cobro ya está en el padre, que cobra el
  * precio fijo del combo). Ver docs/servicios/dominio/Combos.md.
  *
+ * Si el producto es SERVICIO, el item DEBE traer `service` (el turno: día, hora y
+ * para quién) — lo valida `resolveServiceBooking` contra el producto y viaja en las
+ * columnas `serviceX` de la línea. Un servicio no tiene stock que validar. Ver
+ * docs/servicios/dominio/Servicios.md.
+ *
  * @param {object}  tx                 cliente de transacción de Prisma
  * @param {number}  tenantId
- * @param {Array}   items              `[{ productId, variantId?, quantity, note?, comboSelection? }]`
+ * @param {Array}   items              `[{ productId, variantId?, quantity, note?, comboSelection?, service? }]`
  * @param {object}  [opts]
  * @param {boolean} [opts.checkStock]  si valida stock (carrito sí; bot a-pedido no)
  * @returns {Promise<{ pricedItems: Array, total: number }>}
@@ -105,9 +111,10 @@ export async function priceItems(tx, tenantId, items, { checkStock = true } = {}
     assertValidQuantity(item.quantity, product, createError);
 
     // Los combos no tienen stock propio: el chequeo de stock corre sobre los
-    // componentes elegidos, más abajo (validateComboSelection).
-    if (checkStock && product.type !== "COMBO") {
-      const stock = resolveProductStock(product, variant) ?? 0;
+    // componentes elegidos, más abajo (validateComboSelection). Los servicios no
+    // tienen stock en absoluto (`resolveProductStock` → null).
+    const stock = product.type === "COMBO" ? null : resolveProductStock(product, variant);
+    if (checkStock && stock != null) {
       if (item.quantity > stock) {
         const error = createError(
           "Stock insuficiente",
@@ -158,6 +165,11 @@ export async function priceItems(tx, tenantId, items, { checkStock = true } = {}
       }));
     }
 
+    // Sin `rejectPast`: el carrito ya lo validó al agregar, el mostrador puede estar
+    // registrando un turno que ya se hizo y la revisión no puede trabarse porque el
+    // día pasó.
+    const booking = resolveServiceBooking(product, item.service);
+
     pricedItems.push({
       productId: item.productId,
       variantId: variant?.id ?? null,
@@ -165,6 +177,7 @@ export async function priceItems(tx, tenantId, items, { checkStock = true } = {}
       price: finalPrice,
       note: item.note ?? null,
       comboChildren,
+      ...booking,
     });
   }
 
@@ -186,14 +199,28 @@ export async function priceItems(tx, tenantId, items, { checkStock = true } = {}
  */
 export async function insertOrderItems(tx, orderId, pricedItems) {
   await tx.orderItem.createMany({
-    data: pricedItems.map(({ productId, variantId, quantity, price, note }) => ({
-      orderId,
-      productId,
-      variantId,
-      quantity,
-      price,
-      note,
-    })),
+    data: pricedItems.map(
+      ({
+        productId,
+        variantId,
+        quantity,
+        price,
+        note,
+        serviceDate,
+        serviceTime,
+        serviceRecipientName,
+      }) => ({
+        orderId,
+        productId,
+        variantId,
+        quantity,
+        price,
+        note,
+        serviceDate,
+        serviceTime,
+        serviceRecipientName,
+      })
+    ),
   });
 
   // Autoincrement + misma transacción: el orden de inserción coincide con el
