@@ -12,6 +12,14 @@
 // Idempotente: aplicar dos veces el mismo perfil no cambia nada. Solo toca los
 // campos del perfil — branding, tema, SEO y contacto quedan intactos.
 //
+// ASIMETRÍA A PROPÓSITO — la caja solo se prende. `cashRegisterEnabled` es parte
+// del perfil (una tienda que vende arranca con caja), pero acá se aplica de forma
+// MONÓTONA: si el tenant ya la tiene prendida, ningún perfil se la apaga, ni
+// siquiera `carta`. Reaplicar un perfil es una operación que se hace para tocar
+// los métodos de pago o la seña, y no puede tener como efecto colateral dejar sin
+// módulo de caja a un local con turnos abiertos y movimientos cargados. Para
+// apagarla está `prisma/set-cash-register.js <slug> off`, que lo dice en el nombre.
+//
 // Ojo: NO reescribe órdenes ya creadas. `requiresDeposit`/`depositAmount` son un
 // snapshot por orden (ver OrderModel.create), así que activar la seña acá solo
 // afecta a los pedidos nuevos. Es a propósito.
@@ -19,6 +27,7 @@ import "dotenv/config";
 import { pathToFileURL } from "node:url";
 
 import prisma from "../lib/prisma.js";
+import { CashRegisterModel } from "../services/cash-register/index.js";
 import {
   TENANT_PROFILES,
   TENANT_PROFILE_NAMES,
@@ -31,6 +40,7 @@ const PROFILE_FIELDS = [
   "fulfillmentMethodsEnabled",
   "depositEnabled",
   "depositPercentage",
+  "cashRegisterEnabled",
 ];
 
 function formatFlow(config) {
@@ -42,6 +52,7 @@ function formatFlow(config) {
     `pagos: ${(config.paymentMethodsEnabled ?? []).join(",") || "—"}`,
     `entregas: ${(config.fulfillmentMethodsEnabled ?? []).join(",") || "—"}`,
     `seña: ${config.depositEnabled ? `sí (${config.depositPercentage}%)` : "no"}`,
+    `caja: ${config.cashRegisterEnabled ? "ON" : "off"}`,
   ].join(" | ");
 }
 
@@ -54,15 +65,7 @@ async function listAndExit() {
   const tenants = await prisma.tenant.findMany({
     select: {
       slug: true,
-      config: {
-        select: {
-          storeMode: true,
-          paymentMethodsEnabled: true,
-          fulfillmentMethodsEnabled: true,
-          depositEnabled: true,
-          depositPercentage: true,
-        },
-      },
+      config: { select: Object.fromEntries(PROFILE_FIELDS.map((f) => [f, true])) },
     },
     orderBy: { id: "asc" },
   });
@@ -101,15 +104,50 @@ export async function setTenantProfile(slug, profileName) {
     );
   }
 
+  // La caja solo sube (off -> ON). Si ya está prendida, se saca del `data` y el
+  // perfil no la toca: ver la nota de la cabecera.
+  const data = { ...values };
+  if (before.cashRegisterEnabled) {
+    delete data.cashRegisterEnabled;
+  }
+  const prendiendoCaja = data.cashRegisterEnabled === true;
+
   const after = await prisma.tenantConfig.update({
     where: { tenantId: tenant.id },
-    data: values,
+    data,
     select,
   });
 
   console.log(`Tenant: ${tenant.slug}   Perfil: ${profileName}`);
   console.log(`  antes:   ${formatFlow(before)}`);
   console.log(`  después: ${formatFlow(after)}`);
+
+  // Mismo criterio que el alta y que `set-cash-register.js`: prender el módulo sin
+  // etiquetas deja al tenant sin poder clasificar el primer movimiento.
+  if (prendiendoCaja) {
+    const { created, existing } = await CashRegisterModel.ensureDefaultCategories({
+      tenantId: tenant.id,
+    });
+    console.log(
+      created > 0
+        ? `  etiquetas sembradas: ${created}`
+        : `  etiquetas: ya tenía ${existing}, no se tocaron`
+    );
+  }
+
+  // El perfil `carta` deja la caja en `false`, pero acá nunca apaga: si el tenant
+  // la tenía prendida, lo decimos en vez de que la línea "después" lo contradiga en
+  // silencio.
+  if (values.cashRegisterEnabled === false && before.cashRegisterEnabled) {
+    console.log(
+      `
+  Nota: el perfil "${profileName}" no usa caja, pero este tenant la tiene
+` +
+        `  prendida y NO se la apagué. Si hay que apagarla:
+` +
+        `      node prisma/set-cash-register.js ${tenant.slug} off`
+    );
+  }
 
   return after;
 }

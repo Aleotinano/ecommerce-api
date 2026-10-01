@@ -22,9 +22,17 @@
  */
 import { ProductModel } from "../productos.js";
 import { CategoryModel } from "../categories.js";
-import { OrderModel } from "../orders.js";
+import { OrderModel } from "../orders/index.js";
 import { TenantAttributeModel } from "../tenant-attributes.js";
 import { getProductPrice, resolveVariantForProduct } from "../../helpers/price.js";
+import {
+  DEFAULT_SALE_UNIT,
+  QUANTITY_DECIMALS,
+  isContinuous,
+  isValidQuantity,
+  roundQuantity,
+  saleUnitLabel,
+} from "../../helpers/sale-unit.js";
 import {
   TOOL_DEFINITIONS,
   AUTHENTICATED_TOOLS,
@@ -92,7 +100,9 @@ const hasStock = (product) => {
   if (product.type === "COMBO") {
     return true;
   }
-  return (product.variants ?? []).some((v) => v.isActive && v.stock > 0);
+  // `roundQuantity` por el resto fantasma del stock Float (ver resolveProductStock):
+  // sin esto el bot le ofrece al cliente un producto con 1.39e-16 kg disponibles.
+  return (product.variants ?? []).some((v) => v.isActive && roundQuantity(v.stock) > 0);
 };
 
 /**
@@ -102,6 +112,19 @@ const hasStock = (product) => {
  */
 const effectiveProductPrice = (product) =>
   getProductPrice(resolveVariantForProduct(product, null), product);
+
+/**
+ * La unidad de venta, SOLO cuando no es la de siempre. Si `precio` es el precio del kilo
+ * y el bot no lo sabe, le contesta al cliente que el jamón sale $18.000 — este es el
+ * único dato del payload que evita una respuesta directamente falsa. Se omite para
+ * `UNIT` a propósito: el catálogo de un tenant que vende por unidad arma exactamente el
+ * mismo payload que antes de que la columna existiera, sin gastar tokens en repetir
+ * "u." en cada producto.
+ */
+const saleUnitOf = (product) =>
+  product?.saleUnit && product.saleUnit !== DEFAULT_SALE_UNIT
+    ? { unidad: product.saleUnitLabel ?? saleUnitLabel(product.saleUnit) }
+    : {};
 
 /** Carga un mapa id->nombre de categorias del tenant (para etiquetar productos). */
 const loadCategoryNames = async (tenantId) => {
@@ -154,6 +177,7 @@ export const buildToolContext = ({ tenantId, user, config, channel }) => {
         id: p.id,
         name: p.name,
         precio: effectiveProductPrice(p),
+        ...saleUnitOf(p),
         categoria: p.categoryId != null ? categoryNames.get(p.categoryId) ?? null : null,
         hayStock: hasStock(p),
       }));
@@ -189,7 +213,7 @@ export const buildToolContext = ({ tenantId, user, config, channel }) => {
       let variantes = (product.variants ?? []).map((v) => ({
         atributos: v.attributes ?? {},
         precio: getProductPrice(v, product),
-        disponible: v.stock > 0,
+        disponible: roundQuantity(v.stock) > 0,
       }));
 
       if (!showOutOfStock) {
@@ -200,6 +224,7 @@ export const buildToolContext = ({ tenantId, user, config, channel }) => {
         name: product.name,
         description: product.description ?? null,
         precio: effectiveProductPrice(product),
+        ...saleUnitOf(product),
         variantes,
       };
     },
@@ -226,7 +251,7 @@ export const buildToolContext = ({ tenantId, user, config, channel }) => {
         return { disponible: false };
       }
 
-      const stock = matches.reduce((sum, v) => sum + Math.max(0, v.stock), 0);
+      const stock = roundQuantity(matches.reduce((sum, v) => sum + Math.max(0, v.stock), 0));
       const disponible = stock > 0;
 
       // Mostramos el stock solo cuando aporta (hay unidades) o el tenant permite
@@ -266,6 +291,7 @@ export const buildToolContext = ({ tenantId, user, config, channel }) => {
           items: (order.orderItems ?? []).map((it) => ({
             producto: it.product?.name ?? null,
             cantidad: it.quantity,
+            ...saleUnitOf(it.product),
           })),
         };
       } catch (err) {
@@ -297,10 +323,8 @@ export const buildToolContext = ({ tenantId, user, config, channel }) => {
         if (!Number.isInteger(productId)) {
           return { error: "Falta el identificador de algun producto." };
         }
-        if (!Number.isInteger(quantity) || quantity <= 0) {
-          return {
-            error: "La cantidad de cada producto debe ser un entero positivo.",
-          };
+        if (!Number.isFinite(quantity) || quantity <= 0) {
+          return { error: "La cantidad de cada producto tiene que ser un número mayor a 0." };
         }
 
         let product;
@@ -308,6 +332,18 @@ export const buildToolContext = ({ tenantId, user, config, channel }) => {
           product = await ProductModel.getById({ tenantId, id: productId });
         } catch {
           return { error: `No encontre el producto ${productId}.` };
+        }
+
+        // Si la cantidad puede llevar decimales depende de la unidad del producto, así
+        // que recién se puede decidir acá, con el producto cargado. El bot devuelve el
+        // motivo en castellano en vez de tirar: del otro lado hay un modelo que tiene
+        // que poder corregirse solo y volver a intentar.
+        if (!isValidQuantity(quantity, product.saleUnit)) {
+          return {
+            error: isContinuous(product.saleUnit)
+              ? `La cantidad de "${product.name}" admite hasta ${QUANTITY_DECIMALS} decimales.`
+              : `"${product.name}" se vende por ${saleUnitLabel(product.saleUnit)}: la cantidad tiene que ser entera.`,
+          };
         }
 
         // Combos: el bot todavía no arma combos (requiere elegir componentes

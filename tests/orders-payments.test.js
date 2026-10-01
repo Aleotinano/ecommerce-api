@@ -3,7 +3,7 @@ import request from "supertest";
 
 const prisma = (await import("../lib/prisma.js")).default;
 const { app } = await import("../app.js");
-const { OrderModel } = await import("../services/orders.js");
+const { OrderModel } = await import("../services/orders/index.js");
 const { CartModel } = await import("../services/cart.js");
 const { seedTenants, seedTenantConfig, loginAs } = await import("./helpers.js");
 
@@ -276,7 +276,7 @@ describe("las confirmaciones escriben en el mismo libro", () => {
       tenantId: acme.id,
       orderId: order.id,
     }).then(async (o) => {
-      const { evaluateOrder } = await import("../services/order-state.js");
+      const { evaluateOrder } = await import("../services/orders/state.js");
       return evaluateOrder(o);
     });
 

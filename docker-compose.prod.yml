@@ -19,7 +19,7 @@
 # Todos los valores salen de `.env`, que en el server tiene los valores de
 # producción (mismo archivo que consume `env_file`, así que hay una sola fuente).
 
-name: ecommerce
+name: omise-api
 
 x-logging: &logging
   # Sin esto los logs de json-file crecen sin techo y llenan el disco.
@@ -32,8 +32,8 @@ services:
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-ecommerce}
-      POSTGRES_USER: ${POSTGRES_USER:-ecommerce}
+      POSTGRES_DB: ${POSTGRES_DB:-omise}
+      POSTGRES_USER: ${POSTGRES_USER:-omise}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD en .env}
     # Sin `ports:` a propósito: la DB se habla sólo por la red interna de compose.
     volumes:
@@ -42,7 +42,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "pg_isready -U ${POSTGRES_USER:-ecommerce} -d ${POSTGRES_DB:-ecommerce}",
+          "pg_isready -U ${POSTGRES_USER:-omise} -d ${POSTGRES_DB:-omise}",
         ]
       interval: 10s
       timeout: 5s
@@ -75,7 +75,7 @@ services:
     build: .
     env_file: .env
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-ecommerce}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-ecommerce}
+      DATABASE_URL: postgres://${POSTGRES_USER:-omise}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-omise}
     depends_on:
       postgres:
         condition: service_healthy
@@ -91,7 +91,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: "3001"
-      DATABASE_URL: postgres://${POSTGRES_USER:-ecommerce}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-ecommerce}
+      DATABASE_URL: postgres://${POSTGRES_USER:-omise}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-omise}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       # Cuántos proxies hay adelante. Con Funnel es `tailscaled`, que entrega la
       # request al puerto local agregando X-Forwarded-For — o sea 1 salto.
@@ -122,6 +122,21 @@ services:
     restart: always
     logging: *logging
 
+# `name:` fijo en los dos, y NO sigue al nombre del proyecto a propósito.
+#
+# El prefijo de un volumen sale del nombre del proyecto, así que sin `name:` un
+# rename del stack lo manda a buscar `<proyecto>_*`: volúmenes nuevos y VACÍOS.
+# Postgres arranca feliz contra un directorio en blanco, o sea que el síntoma no
+# es un error sino producción sin datos. Fijándolo, el nombre del proyecto se
+# puede cambiar sin que estos dos dejen de apuntar a los mismos bytes.
+#
+# Estos nombres arrastraron el prefijo `ecommerce_` hasta el rename a `omise`
+# (2026-09-03), que sí los movió porque en ese momento la base solo tenía datos
+# de prueba. Renombrar un volumen con datos reales es COPIARLOS con el stack
+# abajo, y eso no se hace por legibilidad: va con backup verificado antes y el
+# procedimiento completo está en docs/DEPLOY.md.
 volumes:
   postgres_data:
+    name: omise_postgres_data
   redis_data:
+    name: omise_redis_data

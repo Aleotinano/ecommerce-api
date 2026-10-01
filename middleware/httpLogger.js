@@ -45,6 +45,12 @@ export const httpLogger = pinoHttp({
         // IP real registrada era la de proxyChain.js, que sale una vez por proceso.
         // Ver docs/DEPLOY.md paso 5.
         remoteAddress: req.raw?.ip ?? req.remoteAddress,
+        // Sin esto, un 401 por cookie descartada y un 401 por token vencido se ven
+        // EXACTAMENTE igual en el log, y el dato que los separa —desde qué site
+        // entró el browser— no queda registrado en ningún lado. Es lo primero que
+        // hay que saber cuando el login da 200 y la request siguiente da 401.
+        // Ausente en clientes que no son browser (curl, healthcheck, webhooks).
+        origin: req.headers?.origin,
       };
     },
     res(res) {

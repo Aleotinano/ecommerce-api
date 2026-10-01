@@ -82,7 +82,7 @@ este, porque compose mergea las listas `ports:` y un override no puede despublic
 
 | Servicio | Imagen | Notas |
 |---|---|---|
-| `postgres` | `postgres:17-alpine` | Puerto `5432`, volumen `postgres_data`, healthcheck con `pg_isready`. Credenciales de dev (`ecommerce`/`ecommerce`) |
+| `postgres` | `postgres:17-alpine` | Puerto `5432`, volumen `postgres_data`, healthcheck con `pg_isready`. Credenciales de dev (`omise`/`omise`) |
 | `redis` | `redis:7-alpine` | Puerto `6379`, volumen `redis_data`, AOF `--appendonly yes`, `--maxmemory 256mb --maxmemory-policy allkeys-lru`. **Sin password** |
 | `migrate` | build local | One-shot: `pnpm exec prisma migrate deploy` contra `postgres`. Está bajo el perfil `tools`, se corre a mano con `docker compose run --rm migrate` |
 | `backend` | build local (`Dockerfile`) | Puerto `3001`, `env_file: .env` con `PORT`/`DATABASE_URL`/`REDIS_URL` pisados por compose |
@@ -162,7 +162,7 @@ Fuente única de verdad: `schemas/env.schema.js` (validado con zod en `config.js
 | `CLOUDINARY_API_KEY` | no | idem |
 | `CLOUDINARY_API_SECRET` | no | idem |
 | `CLOUDINARY_URL` | no | alias de las tres de arriba, en el formato `cloudinary://api_key:api_secret@cloud_name` que el dashboard de Cloudinary da para copiar y pegar. Con las dos formas cargadas **gana la explícita**. El prefijo se valida en `schemas/env.schema.js`: el SDK, si no le gusta, tira desde el import y deja el server sin arrancar por una variable opcional |
-| `CLOUDINARY_FOLDER` | no | `e-commerce-express` |
+| `CLOUDINARY_FOLDER` | no | `omise` |
 | `ORIGINS` | **en prod** | CSV de orígenes CORS: el **panel admin** y el dominio de **cada storefront**. La tienda no queda exenta por `storeCors`: el CORS global se monta antes (`app.js`) y contesta 403 antes de entrar al router de `/store`, así que `storeCors` sólo aporta `exposedHeaders: ["Authorization"]`. Con `NODE_ENV=production` el arranque **falla** si falta: vacía no degrada, rechaza *todas* las requests. La barra final se descarta al parsear — el header `Origin` nunca la lleva, así que `https://x.com/` no matchearía nunca |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` | no | SMTP nodemailer |
 | `SMTP_SECURE` | no | `"true"`/`"false"` → boolean (default false) |
@@ -221,10 +221,7 @@ e-commerce-express-1/
 │   ├── order-state.js      # Motor de estados de órdenes (puro): transiciones, blockers y avance automático
 │   ├── order-status.js     # Catálogo de estados (puro): el único lugar donde un estado tiene nombre (panel, cliente, email)
 │   ├── tenant-profiles.js  # Perfiles de flujo de venta (puro): kits de arranque de la config de venta
-│   ├── cash-register.js    # Caja: turno, movimientos, etiquetas + recordOrderPayments (enganche con el libro de cobros)
-│   ├── cash-register-math.js   # Aritmética del arqueo (puro): signos, resumen por etiqueta, diferencia
-│   ├── cash-register-export.js # El turno a .xlsx (exceljs); sin DB, recibe el turno y devuelve buffer
-│   └── cash-register-schedule.js # Turnos con horario (puro): qué turno es ahora, vencimiento, gracia
+│   └── cash-register/      # Caja (fachada + internal/ + use-cases/, igual que orders/): index.js (CashRegisterModel), math.js (arqueo, puro), export.js (.xlsx), order-payments.js (recordOrderPayments, el enganche con el libro de cobros)
 ├── lib/                    # Infra/integraciones: prisma, redis, cache, logger, mailer, cloudinary (credenciales POR TENANT: `credentialsFor(tenantId)`, con fallback a la cuenta global de env), tokens, slug, imageManager (imágenes públicas de catálogo; las tres funciones reciben `tenantId`), crypto (AES-256-GCM), phone (normalización E.164), whatsapp-link (deep-link wa.me del pedido — módulo puro, NO es el bot)
 │   ├── storage/            # Puerto de archivos PRIVADOS (comprobantes): index.js (putFile/signedUrl/deleteFile), cloudinary.js (adaptador), constants.js. Distinto de imageManager, que sube imágenes públicas de catálogo
 │   └── llm/                # Cliente LLM: index.js, prompt.js, parse.js, fallback.js
@@ -237,7 +234,7 @@ e-commerce-express-1/
 ├── scripts/                # Tareas de mantenimiento para el cron del HOST (no hay scheduler en el proceso): purge-receipts.js
 ├── prisma/
 │   ├── schema.prisma       # Modelo de datos
-│   ├── migrations/         # 52 migraciones SQL
+│   ├── migrations/         # 68 migraciones SQL
 │   ├── mesa-dulce/         # Seed del primer tenant real (categorias.js, productos.js, ordenes.js, index.js)
 │   └── seed*.js            # Seeds (base, stats, tenant-config, catalog) + scripts de migración de datos
 ├── generated/prisma/       # Cliente Prisma generado (output custom, fuera de node_modules)
@@ -289,7 +286,7 @@ Generador con `output = "../generated/prisma"`.
 `paymentConfirmedById?`/`paymentConfirmedAt?` (cobro TOTAL dado por bueno a mano → `PAID_IN_FULL`,
 contraparte manual del webhook de MercadoPago para tenants que cobran en efectivo/transferencia); **entrega**: `fulfillmentMethod: FulfillmentMethod?` (`DELIVERY`/`PICKUP`), `addressText?`, `addressLat?`, `addressLng?`, `addressDetails?`, `addressMapsUrl?` (link de Google Maps, solo se valida el host); **procedencia**: `origin: OrderOrigin=ADMIN`, `contactPhone?`, `contactName?`, `reviewedById?`, `reviewedAt?`; **seña**: `requiresDeposit=false`, `depositAmount?` (snapshot), `depositConfirmedById?`, `depositConfirmedAt?`; `creationContext?`, `createdAt`, `updatedAt` | N-1 user, N-1 tenant, 1-N orderItems, 1-N statusHistory | **Sí** |
 | **OrderStatusHistory** | `id`, `orderId`, `fromStatus?`, `toStatus`, `note?`, `changedById?`, `trigger: StatusTrigger=MANUAL` (quién lo movió: persona, motor o webhook), `createdAt` | N-1 order (`onDelete: Cascade`) | **No** (scope vía Order) |
-| **OrderPayment** | `id`, `tenantId`, `orderId`, `kind: OrderPaymentKind`, `channel: PaymentChannel`, `amount: Float` (siempre > 0, CHECK en SQL), `note?`, `confirmedById?`, `confirmedAt`, `createdAt` — **libro de cobros: una fila por cobro**. `Order.paymentStatus` se deriva de estas filas (`derivePaymentStatus`, `services/order-state.js`) y la columna queda como cache para poder filtrar por SQL | N-1 order (`onDelete: Cascade`), N-1 tenant | **Sí** |
+| **OrderPayment** | `id`, `tenantId`, `orderId`, `kind: OrderPaymentKind`, `channel: PaymentChannel`, `amount: Float` (siempre > 0, CHECK en SQL), `note?`, `confirmedById?`, `confirmedAt`, `createdAt` — **libro de cobros: una fila por cobro**. `Order.paymentStatus` se deriva de estas filas (`derivePaymentStatus`, `services/orders/state.js`) y la columna queda como cache para poder filtrar por SQL | N-1 order (`onDelete: Cascade`), N-1 tenant | **Sí** |
 | **OrderReceipt** | `id`, `tenantId`, `orderId`, `orderPaymentId?` (**null hasta que alguien confirma con ese archivo**), `storageProvider="cloudinary"`, `publicId`, `resourceType` (`image`/`raw`), `deliveryType` (`authenticated`), `format?`, `mimeType`, `bytes`, `originalName?`, `note?`, `uploadedById?`, `createdAt`, `deletedAt?`/`deletedById?` (soft-delete) — **comprobante de transferencia**. No hay columna de URL a propósito: se emite firmada y con vencimiento en cada respuesta (`lib/storage`) | N-1 order (`onDelete: Cascade`), N-1 opcional orderPayment (`onDelete: SetNull`), N-1 tenant | **Sí** |
 | **OrderItem** | `id`, `orderId`, `productId` (NOT NULL), `variantId?` (nullable solo para líneas COMBO), `quantity`, `price: Float` (snapshot), `note?`, `parentItemId?` (self-relation, árbol combo, `onDelete: Cascade`) | N-1 order (`onDelete: Cascade`), N-1 product, N-1 variant, self `parentItem`/`childItems` | **No** (scope vía Order) |
 | **CashRegisterSession** | `id`, `tenantId`, `status: CashSessionStatus=OPEN`, `openingAmount: Float` (CHECK ≥ 0), `openedById`, `openedAt`, `openingNote?`; cierre (todo null mientras `OPEN`, CHECK de completitud): `closedById?`, `closedAt?`, `closingNote?`, `countedCashAmount?`, `expectedCashAmount?`, `cashDifference?`, `transferTotal?` — **turno de caja física**, no día calendario. Los cuatro totales son un SNAPSHOT del arqueo: no se recalculan nunca | 1-N movements, N-1 tenant (`onDelete: Cascade`) | **Sí** — un solo `OPEN` por tenant, índice único **parcial** solo en la migración |
@@ -347,9 +344,9 @@ contraparte manual del webhook de MercadoPago para tenants que cobran en efectiv
 - `SuggestionSource`: `AUTO`, `MANUAL`
 - `OrderStatus`: `NEW`, `PROCESSING`, `READY`, `COMPLETED`, `CANCELLED` (`READY` = "listo para
   retirar/enviar", paso **opcional**: `PROCESSING → COMPLETED` sigue valiendo). Transiciones y
-  precondiciones: `services/order-state.js`. `NEW` se llamó `PENDING` hasta 2026-07-31 (migración
+  precondiciones: `services/orders/state.js`. `NEW` se llamó `PENDING` hasta 2026-07-31 (migración
   `20260731120000_rename_order_status_new`, un `RENAME VALUE` sin backfill). **Los nombres visibles de
-  cada estado salen de `services/order-status.js`**, no de quien dibuja la pantalla
+  cada estado salen de `services/orders/statuses.js`**, no de quien dibuja la pantalla
 - `StatusTrigger`: `MANUAL`, `AUTO`, `GATEWAY` — quién movió el estado en `OrderStatusHistory`:
   una persona, el motor al cumplirse las condiciones (`applyAutoAdvance`) o el webhook de MercadoPago
 - `PaymentStatus`: `PENDING`, `APPROVED`, `REJECTED`, `IN_PROCESS`, `REFUNDED`, `DEPOSIT_PAID`,
@@ -371,9 +368,9 @@ contraparte manual del webhook de MercadoPago para tenants que cobran en efectiv
 - `CashMovementType`: `ORDER_DEPOSIT`, `ORDER_PAYMENT`, `ORDER_REFUND`, `INCOME`, `EXPENSE`. Los tres
   primeros los escribe solo el enganche con el libro de cobros (uno por fila que no sea `GATEWAY`);
   los dos últimos son los manuales del local (sueldos, insumos, retiros). El signo lo aporta
-  `CASH_MOVEMENT_SIGN` (`services/cash-register-math.js`) y `amount` es siempre positivo.
-- `CashCategoryApplies`: `INCOME`, `EXPENSE`, `BOTH` — a qué dirección aplica una etiqueta de caja
-  ("Sueldos" no es un ingreso jamás).
+  `CASH_MOVEMENT_SIGN` (`services/cash-register/math.js`) y `amount` es siempre positivo.
+- `CashCategoryApplies`: `INCOME`, `EXPENSE` — pista de UI para el picker del panel; el backend no
+  la valida contra el tipo del movimiento.
 - `CashSessionTrigger`: `MANUAL`, `AUTO` — quién abrió el turno de caja (una persona o el horario del
   tenant). "Vencido" **no** es un estado: se deriva de `expiresAt < now` sobre un turno `OPEN`, así no
   hace falta ningún job que lo escriba.
@@ -381,7 +378,7 @@ contraparte manual del webhook de MercadoPago para tenants que cobran en efectiv
 
 ### Migraciones
 
-52 migraciones en `prisma/migrations/` (cronológicas):
+68 migraciones en `prisma/migrations/` (cronológicas; abajo, las que tienen algo que contar):
 
 `..._initial_multi_tenant`, `..._email_global_unique`, `..._email_verification`,
 `..._add_tenant_config`, `..._add_product_price`, `..._expand_roles_storefront`,
@@ -450,12 +447,9 @@ comportamiento anterior, así que ningún tenant existente cambia),
 generado: el índice único **parcial** de un solo turno `OPEN` por tenant, y cuatro CHECK —
 `amount > 0`, `channel <> 'GATEWAY'`, `openingAmount >= 0`, y la completitud del cierre
 `status=CLOSED ⇔ closedAt & countedCashAmount`),
-`20260730044307_cash_session_schedule` (turnos con horario: `TenantConfig.cashSchedule` JSON, enum
-`CashSessionTrigger`, y `trigger`/`label`/`expiresAt`/`closedWithoutCount` en `CashRegisterSession`. El
-CHECK de completitud del cierre se **reemplaza** para admitir el turno cerrado sin conteo — sigue
-prohibiendo el caso que importa, un `CLOSED` sin arqueo y sin declararlo),
-`20260730044550_cash_session_auto_opener` (`CashRegisterSession.openedById` pasa a nullable: una
-apertura automática no tiene persona detrás),
+`20260730044307_cash_session_schedule` y `20260730044550_cash_session_auto_opener` (turnos con
+horario y apertura automática — **revertidas** por `20260904120000_cash_register_simplify`, ver
+abajo),
 `20260730053400_cash_system_categories` (`CashCategory.isSystem` + **backfill**: siembra las etiquetas
 reservadas `venta`/`devolucion` por tenant y les asigna los movimientos de orden que ya existían, que
 hasta acá entraban con `categoryId NULL` y dejaban las ventas afuera del eje de etiquetas),
@@ -465,7 +459,19 @@ Aditiva y sin backfill — no hay comprobantes previos que convertir).,
 'NEW'`. Renombrar una etiqueta de enum **conserva el OID**: las filas de `Order` y
 `OrderStatusHistory` no se tocan, el `@default` sigue siendo válido y la posición dentro del tipo no
 se mueve, así que un `ORDER BY status` ordena igual. Escrita a mano: para el diff automático de
-Prisma un rename es drop + create del tipo).
+Prisma un rename es drop + create del tipo),
+`20260905120000_cash_shift_label` (el turno de caja vuelve a tener nombre: enum `CashShift`
+(`MORNING`/`AFTERNOON`/`NIGHT`) + `CashRegisterSession.shift` nullable +
+`TenantConfig.cashShiftStarts` con la hora de arranque de cada turno. Aditiva y sin backfill — los
+turnos previos quedan sin franja, que es lo correcto. Es SOLO un rótulo: no abre turnos ni bloquea
+cobros, a diferencia del `cashSchedule` que borró la migración de abajo),
+`20260904120000_cash_register_simplify` (la caja se achica a lo que el local usa: se **dropean**
+`TenantConfig.cashSchedule`, el enum `CashSessionTrigger` y siete columnas de `CashRegisterSession`
+—`trigger`, `label`, `expiresAt`, `closedWithoutCount` y las cuatro del arqueo de transferencias—.
+**Destructiva**: ese historial se pierde. El CHECK de completitud del cierre vuelve a la regla simple
+`CLOSED ⇔ closedAt & countedCashAmount`, pero se agrega **`NOT VALID`**: los turnos que el sistema
+cerró sin conteo la violan y son historia legítima, así que la regla rige de acá en más. Ver
+[[Caja]]).
 
 ---
 
@@ -594,7 +600,7 @@ Convenciones de middleware citadas: `verifyToken` (cookie admin), `requireRole([
 
 | Método | Ruta | Middleware | Handler |
 |---|---|---|---|
-| GET | `/order-statuses` | — | `listPublicStatuses` (`services/order-status.js`) — catálogo de estados: código, `position`, `isManual`, `transitions` y los textos de panel/cliente |
+| GET | `/order-statuses` | — | `listPublicStatuses` (`services/orders/statuses.js`) — catálogo de estados: código, `position`, `isManual`, `transitions` y los textos de panel/cliente |
 
 > **La única ruta sin auth y sin tenant**, a propósito: es una tabla estática del sistema (no hay
 > adentro un dato de nadie) y la consumen los dos frontends — el storefront la necesita para
@@ -609,7 +615,7 @@ Convenciones de middleware citadas: `verifyToken` (cookie admin), `requireRole([
 | GET | `/orders` | `verifyToken`, `validate(query)` | `OrderController.getAll` → `OrderModel.getAll` |
 | GET | `/orders/all` | `verifyToken`, `requireRole(["ADMIN","STAFF"])`, `validate(query)` | `OrderController.getUserOrders` → `OrderModel.getUserOrders` |
 | GET | `/orders/:id` | `verifyToken`, `validate(params)` | `OrderController.getById` → `OrderModel.getUserOrderById` |
-| PATCH | `/orders/:id` | `verifyToken`, `requireRole(["ADMIN","STAFF"])`, `validate(params,body)` | `OrderController.update` → `OrderModel.updateOrderStatus` (transiciones y precondiciones: `services/order-state.js`) |
+| PATCH | `/orders/:id` | `verifyToken`, `requireRole(["ADMIN","STAFF"])`, `validate(params,body)` | `OrderController.update` → `OrderModel.updateOrderStatus` (transiciones y precondiciones: `services/orders/state.js`) |
 | POST | `/orders/:id/review` | `verifyToken`, `requireRole(["ADMIN","STAFF"])`, `validate(params, body: orderReview)` | `OrderController.review` → `OrderModel.reviewOrder` (marca revisado un pedido BOT o STORE; corrección inline opcional de cantidades/notas y de los datos de entrega/pago. **Puede dejar la orden ya en `PROCESSING`**: avance automático) |
 | POST | `/orders/:id/confirm-deposit` | `verifyToken`, `requireRole(["ADMIN","STAFF"])`, `validate(params, body: orderConfirmDeposit)` | `OrderController.confirmDeposit` → `OrderModel.confirmDeposit` (`paymentStatus → DEPOSIT_PAID`) |
 | POST | `/orders/:id/confirm-transfer` | `verifyToken`, `requireRole(["ADMIN","STAFF"])`, `uploadReceipt`, `normalizeMultipartBody`, `validate(params, body: orderConfirmTransfer)` | `OrderController.confirmTransfer` → `OrderModel.confirmTransfer` (sella `transferConfirmedById`/`At`; acepta el comprobante en el mismo multipart y lo enlaza a la fila del libro) |
@@ -732,7 +738,7 @@ rechaza.
 | GET | `/cash-register/current` | — | `current` → `CashRegisterModel.getCurrent` (200 con `session: null` si no hay turno abierto) |
 | POST | `/cash-register/open` | `body: openCashSession` | `open` → `open` (409 `CASH_SESSION_ALREADY_OPEN`; sin `openingAmount` abre con el arrastre del cierre anterior) |
 | POST | `/cash-register/close` | `body: closeCashSession` | `close` → `close` (devuelve el arqueo y, salvo `reopen: false`, la caja siguiente en `nextSession`) |
-| POST | `/cash-register/movements` | `body: createCashMovement` | `addMovement` → `addMovement` (solo `INCOME`/`EXPENSE`; etiqueta obligatoria) |
+| POST | `/cash-register/movements` | `body: createCashMovement` | `addMovement` → `addMovement` (etiqueta obligatoria; `type` no se pide, lo da `category.applies`) |
 | GET | `/cash-register/summary` | `query: cashSummaryQuery` | `summary` → `getSummary` (totales por etiqueta/tipo/vía en un rango) |
 | GET | `/cash-register/categories` | `query: cashCategoryQuery` | `listCategories` → `listCategories` |
 | POST | `/cash-register/categories` | `body: createCashCategory` | `createCategory` (ADMIN) |
@@ -786,12 +792,6 @@ edición posterior por API (cambiarlo rompería las `attributes` de las variante
 |---|---|---|---|
 | GET | `/tenant-attributes/:tenantId` | `attachUser`, `validate(params)` | `TenantAttributeController.get` → `TenantAttributeModel.get` |
 | PUT | `/tenant-attributes/:tenantId` | `verifyToken`, `requireRole(["ADMIN"])`, `validate(params,body)` | `TenantAttributeController.setup` → `TenantAttributeModel.setup` |
-
-### `/test` — `routes/test.js`
-
-| Método | Ruta | Middleware | Handler |
-|---|---|---|---|
-| GET | `/test/:id` | `verifyToken`, `requireRole(["ADMIN"])` | inline: devuelve `{ id, username, role }` del token (ruta de prueba/debug, ver §11) |
 
 ### Storefront `/store/*`
 
@@ -948,40 +948,41 @@ más el `WHATSAPP_VERIFY_TOKEN` del handshake inicial.
 - Features grandes son **carpetas** con `index.js` (la fachada `XModel`) y submódulos
   puros: `services/stats/`, `services/content-suggestions/`, `services/whatsapp/`,
   `services/chat/`.
-- **Otra excepción a la convención `XModel`:** `services/order-state.js` es el **motor de estados de
+- **Otra excepción a la convención `XModel`:** `services/orders/state.js` es el **motor de estados de
   las órdenes** y exporta funciones, no un modelo: `ORDER_TRANSITIONS` (mapa declarativo),
   `evaluateOrder(order)` → `{ payment, blockers, canProduce, nextStatus }`, `assertTransition`,
   `assertCanProduce` y `applyAutoAdvance(tx, order)`. Todo es **puro** salvo la última, que corre
   dentro de la transacción del caller y avanza `NEW → PROCESSING` cuando la orden queda sin
-  blockers. Lo consumen `services/orders.js` (`updateOrderStatus`, `reviewOrder`, las tres
+  blockers. Lo consumen los use-cases de `services/orders/` (`updateOrderStatus`, `reviewOrder`, las tres
   confirmaciones de cobro) y `controllers/orders.js` (para exponer `blockers`/`canProduce`/`payment`
   al panel). Ver [[Órdenes]] §Máquina de estados.
-- **Su vecino, `services/order-status.js`:** el **catálogo de estados**, también puro. Es el único
+- **Su vecino, `services/orders/statuses.js`:** el **catálogo de estados**, también puro. Es el único
   lugar donde un estado tiene **nombre** — antes esa tabla estaba escrita cinco veces (emails, toasts
   del panel, etiquetas de stats, y una copia en cada frontend), así que agregar `READY` obligó a
   tocar cinco archivos. Lo consumen `lib/mailer.js`, `controllers/orders.js`,
   `services/stats/builders.js`, el default de `OrderStatusHistory.note` y —por
   `GET /order-statuses`— los dos fronts. Los **colores** siguen en cada front a propósito: son clases
   de Tailwind y tienen que existir en su CSS. Ver [[Órdenes]] §Catálogo de estados.
-- **Mismo patrón "modelo + módulo puro" en la caja:** `services/cash-register.js` exporta
-  `CashRegisterModel` (turno, movimientos, resumen, catálogo de etiquetas) **más** la función
-  `recordOrderPayments(tx, { tenantId, orderId, payments, actorId })`, que recibe el `tx` del caller y
-  copia a la caja cada fila del libro de cobros que no sea `GATEWAY` — la llaman `applyPayments` y la
-  liquidación de `updateOrderStatus`, los dos únicos caminos que escriben en el libro. Toda la
-  aritmética del arqueo vive aparte en `services/cash-register-math.js`, **puro** (`CASH_MOVEMENT_SIGN`,
-  `signedAmount`, `summarizeMovements`, `buildArqueo`), igual que `order-state.js`: se testea sin base.
-  Y la planilla en `services/cash-register-export.js`, que tampoco toca la base: recibe el turno
-  cargado y devuelve un buffer `.xlsx`. Ver [[Caja]].
-- **Comprobantes aparte del servicio de órdenes:** `services/order-receipts.js` exporta
+- **Mismo patrón "modelo + módulo puro" en la caja:** `services/cash-register/index.js` exporta
+  `CashRegisterModel` (turno, movimientos, resumen, catálogo de etiquetas), calcado de
+  `services/orders/` (fachada + `internal/` + `use-cases/`). Aparte, `services/cash-register/order-payments.js`
+  tiene la función `recordOrderPayments(tx, { tenantId, orderId, payments, actorId })`, que recibe el
+  `tx` del caller y copia a la caja cada fila del libro de cobros que no sea `GATEWAY` — la llaman
+  `applyPayments` y la liquidación de `updateOrderStatus`, los dos únicos caminos que escriben en el
+  libro. Toda la aritmética del arqueo vive aparte en `services/cash-register/math.js`, **puro**
+  (`CASH_MOVEMENT_SIGN`, `signedAmount`, `summarizeMovements`, `buildArqueo`), igual que
+  `order-state.js`: se testea sin base. Y la planilla en `services/cash-register/export.js`, que
+  tampoco toca la base: recibe el turno cargado y devuelve un buffer `.xlsx`. Ver [[Caja]].
+- **Comprobantes aparte del servicio de órdenes:** `services/orders/receipts.js` exporta
   `OrderReceiptModel` (`addReceipt`, `listReceipts`, `removeReceipt`, `purgeExpired`) y habla con el
-  proveedor **solo** a través del puerto `lib/storage/`. Está fuera de `services/orders.js` por
+  proveedor **solo** a través del puerto `lib/storage/`. Está en su propio módulo del dominio (`services/orders/receipts.js`) por
   tamaño (aquel ya pasa las 1400 líneas); el único punto de contacto es el parámetro
   `linkReceiptIds` de `applyPayments`, que enlaza el comprobante a la fila del libro dentro de la
   misma transacción. Ver [[Órdenes]] §Comprobantes de transferencia.
 - **Excepción a la convención `XModel`:** `services/combos.js` no exporta un modelo, sino una
   única función pura `validateComboSelection({ tx, tenantId, comboProduct, selection,
   checkStock })`, compartida por `services/cart.js` (`CartModel.addCombo`) y
-  `services/orders.js` (`priceItems`, al pricear una línea `COMBO`). Agrupa la selección por
+  `services/orders/internal/pricing.js` (`priceItems`, al pricear una línea `COMBO`). Agrupa la selección por
   producto+variante, valida cantidad total contra `comboMinItems/comboMaxItems` y luego la
   whitelist en dos capas: reglas **standalone** de `ComboAllowedProduct` (FK
   `comboAllowedCategoryId` null, legacy — `minQty`/`maxQty` per-producto, no suman al grupo de
@@ -1231,7 +1232,7 @@ docs asumen **Next.js**) debería consumir esta API:
   `SMTP_HOST`, así que `lib/mailer.js` cae a `jsonTransport` y no sale nada: **WhatsApp es el canal
   entre el tenant y su cliente**, y un segundo canal que nadie mira era trabajo para peor
   experiencia. Lo que hay que saber antes de tocarlo: el módulo **no distingue** "plataforma → tenant"
-  de "tenant → su comprador", y sus dos únicos consumidores (`sendStatusEmail` en `services/orders.js`
+  de "tenant → su comprador", y sus dos únicos consumidores (`sendStatusEmail` en `services/orders/internal/notify.js`
   y la verificación del registro del storefront) son **del segundo eje**. O sea que `SMTP_*` no es un
   interruptor de "mail de la plataforma" sino de "mandarle mails a los compradores de todos los
   tenants desde una sola dirección". Peor: `const autoVerify = !isSmtpConfigured()`
@@ -1264,16 +1265,13 @@ docs asumen **Next.js**) debería consumir esta API:
 - **`getToday` no consume cuota de LLM.** La sugerencia AUTO del día puede invocar al LLM
   sin pasar por `consumeLlmQuota`; el cost guard (`DAILY_LLM_LIMIT = 15`) solo aplica a
   `generateForProduct` y `refineProductCopy`.
-- **Ruta de prueba expuesta.** `GET /test/:id` (`routes/test.js`) es un endpoint de
-  debug que solo devuelve los claims del token (protegido por `verifyToken` +
-  `requireRole(["ADMIN"])`). Conviene revisar si debe existir en producción.
 - **`generalLimiter` se desactiva fuera de producción** (`skip: (req) => !isProd`): en
   desarrollo/test no hay rate limit general. `loginLimiter`, `registerLimiter`,
   `chatLimiter` y `webhookLimiter` se saltean con `NODE_ENV === "test"` por el mismo
   motivo en los cuatro: el contador vive en Redis, sobrevive a la corrida, y hacía
   fallar tests que no tienen nada que ver con rate limiting.
 - **Los tests comparten instancia de Redis con el server de desarrollo.** La DB sí está
-  separada (`ecommerce` vs `ecommerce_test`), pero Redis es una sola: `.env.test` tiene
+  separada (`omise` vs `omise_test`), pero Redis es una sola: `.env.test` tiene
   que fijar `REDIS_URL=redis://127.0.0.1:6379/1` para que la suite use **otra db**. Sin
   eso, un `node app.js` levantado en paralelo se pisa con los tests en cache,
   contadores de rate limit y cost-guards. Los `.env` no se commitean, así que en una

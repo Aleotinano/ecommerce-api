@@ -124,8 +124,8 @@ export async function seedMesaDulceOrdenes() {
     depositPercentage: 50,
     reviewerId: admin.id,
   });
-  console.log(`  -> ${created} órdenes creadas`);
-  return created;
+  console.log(`  -> ${created.length} órdenes creadas`);
+  return created.length;
 }
 
 const isDirectRun = import.meta.url === pathToFileURL(process.argv[1]).href;

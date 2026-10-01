@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+import {
+  isWildcardEntry,
+  parseOriginList,
+  parseOriginPattern,
+} from "../helpers/origin.js";
+
 const envShape = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3001),
@@ -68,7 +74,7 @@ const envShape = z.object({
       "CLOUDINARY_URL tiene que empezar con cloudinary:// (cloudinary://api_key:api_secret@cloud_name)"
     )
     .optional(),
-  CLOUDINARY_FOLDER: z.string().min(1).default("e-commerce-express"),
+  CLOUDINARY_FOLDER: z.string().min(1).default("omise"),
 
   ORIGINS: z.string().optional(),
 
@@ -95,6 +101,24 @@ const envShape = z.object({
     .optional()
     .transform((v) => v === "true"),
   MAIL_FROM: z.string().optional(),
+
+  // Módulos que existen pero todavía no se ofrecen: el editor del storefront
+  // (`/page-spec`) y las sugerencias de contenido (`/content-suggestions`). Con
+  // esto apagado sus routers responden `404 MODULE_DISABLED` (middleware/
+  // betaModules.js), no importa qué token traiga el request.
+  //
+  // Es el espejo de `NEXT_PUBLIC_ADMIN_BETA_MODULES` en apps/admin del frontend,
+  // que decide si esas pantallas se compilan. Los dos flags describen la misma
+  // decisión de producto y se mueven juntos, pero ninguno depende del otro: el
+  // panel puede esconder la pantalla y la API seguir abierta, y es justamente esa
+  // combinación la que este flag cierra.
+  //
+  // NO apaga `/store/page`, que es lo que sirve la landing ya publicada de un
+  // tenant: el módulo que se oculta es el EDITOR, no el resultado.
+  BETA_MODULES: z
+    .union([z.literal("true"), z.literal("false")])
+    .optional()
+    .transform((v) => v === "true"),
 
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
@@ -153,8 +177,25 @@ const envShape = z.object({
 // El storefront TAMPOCO tiene salida propia: `storeCors` acepta cualquier origen,
 // pero el CORS global se monta antes en app.js y rechaza con 403 antes de entrar
 // al router de /store. O sea que el dominio de cada tienda también va en esta
-// lista. Ver docs/DEPLOY.md.
+// lista — enumerado, o cubierto por un patrón `https://*.midominio.com`, que es
+// lo que evita reiniciar el backend por cada cliente nuevo. Ver docs/DEPLOY.md.
 export const envSchema = envShape.superRefine((env, ctx) => {
+  // Un patrón de subdominio mal escrito no se puede descartar en silencio: el que
+  // lo puso cree que la tienda está cubierta y el síntoma es idéntico al de no
+  // haberlo puesto. Y el error caro es el inverso —un `*.com.ar` de más—, que no
+  // rompe nada visible y le regala permiso de escritura sobre el panel a
+  // cualquiera que registre un dominio bajo ese sufijo. Los dos se cortan acá, en
+  // todo entorno: en dev el bypass de localhost cubre el uso normal, así que un
+  // patrón mal escrito no es algo que convenga tolerar en ningún lado.
+  for (const entry of parseOriginList(env.ORIGINS)) {
+    if (!isWildcardEntry(entry)) continue;
+
+    const { error } = parseOriginPattern(entry);
+    if (error) {
+      ctx.addIssue({ code: "custom", path: ["ORIGINS"], message: error });
+    }
+  }
+
   if (env.NODE_ENV === "production" && !env.ORIGINS?.trim()) {
     ctx.addIssue({
       code: "custom",
@@ -162,8 +203,8 @@ export const envSchema = envShape.superRefine((env, ctx) => {
       message:
         "ORIGINS es obligatoria con NODE_ENV=production: sin ella el panel admin " +
         "y las tiendas rechazan todas las requests por CORS. Es un CSV con el " +
-        "origen del panel y el de CADA storefront, " +
-        'ej. "https://panel.midominio.com,https://tienda.midominio.com".',
+        "origen del panel y el de CADA storefront —o un patrón que los cubra—, " +
+        'ej. "https://panel.midominio.com,https://*.midominio.com".',
     });
   }
 });

@@ -1,12 +1,13 @@
 import { z } from "zod";
 
-import { MANUAL_MOVEMENT_TYPES } from "../services/cash-register-math.js";
 import { dayBoundary } from "./date.schema.js";
+// Módulo PURO (sin DB ni red): importarlo desde un schema no arrastra nada.
+import { CASH_SHIFTS } from "../services/cash-register/shifts.js";
 
 // La vía por la que se movió la plata. GATEWAY (MercadoPago) no entra: esa plata
 // nunca pasa por el cajón, y hay un CHECK en la base que además lo impide.
 const CASH_CHANNELS = ["CASH", "TRANSFER"];
-const CATEGORY_APPLIES = ["INCOME", "EXPENSE", "BOTH"];
+const CATEGORY_APPLIES = ["INCOME", "EXPENSE"];
 
 const money = (label) =>
   z.coerce
@@ -24,16 +25,22 @@ const note = z
   .optional();
 
 export const openCashSession = z.object({
-  // Los dos saldos con los que arranca la caja, los dos opcionales: el que falte
-  // toma el arrastre del cierre anterior (la caja es continua, no arranca de cero
-  // cada día). `0` explícito sí arranca vacío — un local que empieza sin cambio en
-  // el cajón es un caso real.
+  // Opcional: sin monto, la caja arranca con lo que quedó en el cajón al cerrar el
+  // turno anterior (la caja es continua, no arranca de cero cada día). `0` explícito
+  // sí arranca vacío — un local que empieza sin cambio en el cajón es un caso real.
   openingAmount: money("El monto de apertura")
     .min(0, "El monto de apertura no puede ser negativo")
     .optional(),
-  openingTransferAmount: money("El saldo en transferencias")
-    .min(0, "El saldo en transferencias no puede ser negativo")
+
+  // Cuál de los tres turnos es. Opcional: sin esto se toma el que corresponde a la
+  // hora según el horario del tenant, así que mandarlo es CORREGIR la sugerencia, no
+  // un paso obligatorio de la apertura.
+  shift: z
+    .enum(CASH_SHIFTS, {
+      error: () => `El turno debe ser uno de: ${CASH_SHIFTS.join(", ")}`,
+    })
     .optional(),
+
   note,
 });
 
@@ -42,39 +49,21 @@ export const closeCashSession = z.object({
     0,
     "El efectivo contado no puede ser negativo"
   ),
-  // Contar el banco es opcional: sin este número no se firma diferencia de
-  // transferencias (queda null, no 0) y el saldo continúa con el esperado.
-  countedTransferAmount: money("El saldo contado en transferencias")
-    .min(0, "El saldo en transferencias no puede ser negativo")
-    .nullable()
-    .optional(),
   // La caja grande: lo que se retira del cajón al cerrar. Lo que queda —la caja
-  // chica— es con lo que abre el turno siguiente. Sin este monto no se retira nada y
-  // arrastra todo, que es como venía. Que no supere lo contado lo valida el servicio,
-  // que es donde están los dos números juntos.
+  // chica— es lo que le queda propuesto al que abra mañana. Sin este monto no se
+  // retira nada y arrastra todo. Que no supere lo contado lo valida el servicio, que
+  // es donde están los dos números juntos.
   withdrawnCashAmount: money("El retiro")
     .min(0, "El retiro no puede ser negativo")
     .optional(),
-  // Cerrar firma el arqueo y la caja SIGUE con la caja chica. `false` es la acción
-  // explícita de dejar la caja cerrada (fin de temporada), que mientras dure bloquea
-  // los cobros en efectivo.
-  reopen: z
-    .boolean({ invalid_type_error: "reopen debe ser booleano" })
-    .default(true),
   note,
 });
 
 export const createCashMovement = z.object({
-  // Solo los manuales. Los ORDER_* los escribe el enganche con el libro de cobros
-  // de las órdenes, nunca un request.
-  type: z.enum(MANUAL_MOVEMENT_TYPES, {
-    errorMap: () => ({
-      message: `El tipo debe ser uno de: ${MANUAL_MOVEMENT_TYPES.join(", ")}`,
-    }),
-  }),
-
+  // `type` NO se pide: lo da la etiqueta (`applies`). Un `type` enviado se ignora
+  // en silencio — Zod hace strip — para no romper a un front todavía sin migrar.
   channel: z.enum(CASH_CHANNELS, {
-    errorMap: () => ({ message: `La vía debe ser una de: ${CASH_CHANNELS.join(", ")}` }),
+    error: () => `La vía debe ser una de: ${CASH_CHANNELS.join(", ")}`,
   }),
 
   amount: money("El monto").positive("El monto debe ser mayor a 0"),
@@ -120,7 +109,7 @@ export const createCashCategory = z.object({
     .trim(),
   applies: z
     .enum(CATEGORY_APPLIES, {
-      errorMap: () => ({ message: `Debe aplicar a: ${CATEGORY_APPLIES.join(", ")}` }),
+      error: () => `Debe aplicar a: ${CATEGORY_APPLIES.join(", ")}`,
     })
     .default("EXPENSE"),
   position: z.coerce.number().int().min(0).optional(),
@@ -138,7 +127,7 @@ export const updateCashCategory = z
       .optional(),
     applies: z
       .enum(CATEGORY_APPLIES, {
-        errorMap: () => ({ message: `Debe aplicar a: ${CATEGORY_APPLIES.join(", ")}` }),
+        error: () => `Debe aplicar a: ${CATEGORY_APPLIES.join(", ")}`,
       })
       .optional(),
     position: z.coerce.number().int().min(0).optional(),

@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { DEFAULTS } from "../config.js";
-import { isLocalhostSubdomainOrigin } from "../helpers/origin.js";
+import { isDevCrossSiteOrigin } from "../helpers/origin.js";
 
 export const GUEST_CART_COOKIE = "guest_cart_id";
 
@@ -18,6 +18,7 @@ const GUEST_CART_MAX_AGE = 1000 * 60 * 60 * 24 * 30; // 30 días
  *
  *   localhost:3000            -> localhost:4000   mismo "site" (el puerto no cuenta)
  *   mesa-dulce.localhost:3000 -> localhost:4000   sites DISTINTOS
+ *   <storefront desplegado>   -> localhost:4000   sites DISTINTOS
  *
  * El segundo es la forma de abrir un tenant en dev, y ahí `Lax` no manda la
  * cookie en el fetch del carrito: el guestId se pierde en cada request y el
@@ -25,12 +26,15 @@ const GUEST_CART_MAX_AGE = 1000 * 60 * 60 * 24 * 30; // 30 días
  * `Secure`, que Chrome y Firefox aceptan sobre http:// cuando el host es
  * `localhost` o termina en `.localhost` — no hace falta HTTPS local.
  *
+ * El tercero es el front ya desplegado (Vercel, el hostname del Funnel) apuntado a
+ * la base local, y cae en la misma rama: ver `isDevCrossSiteOrigin`.
+ *
  * En producción es siempre `None` + `Secure`: `storeCors()` acepta cualquier
  * origen con `credentials: true` porque el storefront puede vivir en un dominio
  * totalmente distinto al backend.
  */
 export function guestCartCookieAttrs(req) {
-  const crossSite = isProd || isLocalhostSubdomainOrigin(req.get("origin") || "");
+  const crossSite = isProd || isDevCrossSiteOrigin(req.get("origin"));
 
   return {
     httpOnly: true,

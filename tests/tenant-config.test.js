@@ -193,6 +193,181 @@ describe("PATCH /tenant-config/:tenantId", () => {
   });
 });
 
+describe("PATCH /tenant-config/:tenantId - orderSlaTargets", () => {
+  it("guarda un mapa PARCIAL y lo devuelve en el GET", async () => {
+    // Que sea parcial es el punto: el semáforo se prende donde el tenant lo pidió,
+    // no en todo el tablero. Un record con clave enum en Zod 4 habría exigido los
+    // cinco estados y este PATCH fallaría pidiendo READY, COMPLETED y CANCELLED.
+    const targets = {
+      NEW: { warn: 5, late: 10 },
+      PROCESSING: { warn: 20, late: 35 },
+    };
+
+    const res = await request(app)
+      .patch(`/tenant-config/${acme.id}`)
+      .set("Cookie", acmeAdminCookie)
+      .send({ orderSlaTargets: targets });
+
+    expect(res.status).toBe(200);
+    expect(res.body.config.orderSlaTargets).toEqual(targets);
+
+    // Y vuelve por el GET, que es de donde lo lee el panel. Sirve además como
+    // prueba de que la cache `t<id>:config` se invalidó al escribir: sin eso el
+    // valor viejo se serviría por hasta 10 minutos.
+    const get = await request(app).get(`/tenant-config/${acme.id}`);
+    expect(get.body.orderSlaTargets).toEqual(targets);
+  });
+
+  it("warn >= late → 400", async () => {
+    for (const target of [{ warn: 40, late: 35 }, { warn: 20, late: 20 }]) {
+      const res = await request(app)
+        .patch(`/tenant-config/${acme.id}`)
+        .set("Cookie", acmeAdminCookie)
+        .send({ orderSlaTargets: { PROCESSING: target } });
+
+      expect(res.status, JSON.stringify(target)).toBe(400);
+    }
+  });
+
+  it("minutos no enteros o <= 0 → 400", async () => {
+    for (const target of [{ warn: 0, late: 10 }, { warn: 2.5, late: 10 }]) {
+      const res = await request(app)
+        .patch(`/tenant-config/${acme.id}`)
+        .set("Cookie", acmeAdminCookie)
+        .send({ orderSlaTargets: { NEW: target } });
+
+      expect(res.status, JSON.stringify(target)).toBe(400);
+    }
+  });
+
+  it("código de estado inexistente → 400", async () => {
+    // Sin esto se guardaba y no pintaba nunca nada, y el que lo cargó no tenía
+    // forma de enterarse de que se equivocó.
+    const res = await request(app)
+      .patch(`/tenant-config/${acme.id}`)
+      .set("Cookie", acmeAdminCookie)
+      .send({ orderSlaTargets: { EN_PREPARACION: { warn: 5, late: 10 } } });
+
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(res.body.errors)).toContain("EN_PREPARACION");
+  });
+
+  it("clave desconocida dentro del umbral → 400", async () => {
+    const res = await request(app)
+      .patch(`/tenant-config/${acme.id}`)
+      .set("Cookie", acmeAdminCookie)
+      .send({ orderSlaTargets: { NEW: { warn: 5, late: 10, critical: 20 } } });
+
+    expect(res.status).toBe(400);
+  });
+
+  it("`{}` se acepta: es 'sin semáforo', no un error", async () => {
+    const res = await request(app)
+      .patch(`/tenant-config/${acme.id}`)
+      .set("Cookie", acmeAdminCookie)
+      .send({ orderSlaTargets: {} });
+
+    expect(res.status).toBe(200);
+    expect(res.body.config.orderSlaTargets).toEqual({});
+  });
+
+  it("null limpia los umbrales y devuelve 200, no 500", async () => {
+    // El caso que rompió a `themeSections`: en un campo Json? de Prisma, `null` es
+    // el VALOR JSON null ('null'::jsonb), que no es un objeto y viola el CHECK de
+    // la migración. `JSON_NULLABLE_FIELDS` en services/tenant-config.js lo traduce
+    // a `Prisma.DbNull`, que vacía la columna de verdad.
+    await request(app)
+      .patch(`/tenant-config/${acme.id}`)
+      .set("Cookie", acmeAdminCookie)
+      .send({ orderSlaTargets: { READY: { warn: 10, late: 20 } } });
+
+    const res = await request(app)
+      .patch(`/tenant-config/${acme.id}`)
+      .set("Cookie", acmeAdminCookie)
+      .send({ orderSlaTargets: null });
+
+    expect(res.status).toBe(200);
+    expect(res.body.config.orderSlaTargets).toBeNull();
+
+    const stored = await prisma.tenantConfig.findUnique({
+      where: { tenantId: acme.id },
+      select: { orderSlaTargets: true },
+    });
+    expect(stored.orderSlaTargets).toBeNull();
+  });
+});
+
+describe("PATCH /tenant-config/:tenantId - cashShiftStarts", () => {
+  const horario = { morning: "07:00", afternoon: "12:30", night: "19:00" };
+
+  it("guarda el horario de los turnos y lo devuelve en el GET", async () => {
+    const res = await request(app)
+      .patch(`/tenant-config/${acme.id}`)
+      .set("Cookie", acmeAdminCookie)
+      .send({ cashShiftStarts: horario });
+
+    expect(res.status).toBe(200);
+    expect(res.body.config.cashShiftStarts).toEqual(horario);
+
+    const get = await request(app).get(`/tenant-config/${acme.id}`);
+    expect(get.body.cashShiftStarts).toEqual(horario);
+  });
+
+  it("una hora que no es HH:MM de 24 h → 400", async () => {
+    for (const night of ["25:00", "19:70", "7:00", "tarde"]) {
+      const res = await request(app)
+        .patch(`/tenant-config/${acme.id}`)
+        .set("Cookie", acmeAdminCookie)
+        .send({ cashShiftStarts: { ...horario, night } });
+
+      expect(res.status, night).toBe(400);
+    }
+  });
+
+  it("dos turnos que arrancan a la misma hora → 400", async () => {
+    // En cuál de los dos estamos a esa hora sería ambiguo, y el turno termina en
+    // reportes: se rechaza acá en vez de resolverlo con una regla arbitraria.
+    const res = await request(app)
+      .patch(`/tenant-config/${acme.id}`)
+      .set("Cookie", acmeAdminCookie)
+      .send({ cashShiftStarts: { morning: "08:00", afternoon: "08:00", night: "20:00" } });
+
+    expect(res.status).toBe(400);
+  });
+
+  it("faltar un turno → 400: los tres o ninguno", async () => {
+    const res = await request(app)
+      .patch(`/tenant-config/${acme.id}`)
+      .set("Cookie", acmeAdminCookie)
+      .send({ cashShiftStarts: { morning: "08:00", afternoon: "14:00" } });
+
+    expect(res.status).toBe(400);
+  });
+
+  it("null limpia el horario y vuelve a los defaults del código", async () => {
+    // Mismo caso que `orderSlaTargets`: sin `JSON_NULLABLE_FIELDS` esto guardaría
+    // el valor JSON null en vez de vaciar la columna.
+    await request(app)
+      .patch(`/tenant-config/${acme.id}`)
+      .set("Cookie", acmeAdminCookie)
+      .send({ cashShiftStarts: horario });
+
+    const res = await request(app)
+      .patch(`/tenant-config/${acme.id}`)
+      .set("Cookie", acmeAdminCookie)
+      .send({ cashShiftStarts: null });
+
+    expect(res.status).toBe(200);
+    expect(res.body.config.cashShiftStarts).toBeNull();
+
+    const stored = await prisma.tenantConfig.findUnique({
+      where: { tenantId: acme.id },
+      select: { cashShiftStarts: true },
+    });
+    expect(stored.cashShiftStarts).toBeNull();
+  });
+});
+
 describe("PATCH /tenant-config/:tenantId - whatsappAccessToken", () => {
   it("guarda el token cifrado y NO lo devuelve en la respuesta", async () => {
     const plainToken = "EAAG_token_de_la_marca_123";

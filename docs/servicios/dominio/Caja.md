@@ -1,7 +1,7 @@
 ---
 tags: [servicio, dominio/caja]
 estado: estable
-ultima-revision: 2026-08-07
+ultima-revision: 2026-09-05
 lado: backend
 ---
 
@@ -9,17 +9,29 @@ lado: backend
 
 > [!success] Implementado (backend, 2026-07-29 / 30)
 > Commits `1d283c8` (turno + movimientos etiquetados), `7c515b7` (enganche con los cobros de órdenes),
-> `dd3d46b` (exportación a Excel), `5fadd1a` (cruce con estadísticas) y los turnos con horario.
-> Módulo: `services/cash-register.js` +
-> `services/cash-register-math.js` (puro) + `services/cash-register-export.js` +
-> `services/cash-register-schedule.js` (puro),
+> `dd3d46b` (exportación a Excel), `5fadd1a` (cruce con estadísticas).
+> Módulo: `services/cash-register/` (fachada `index.js` + `internal/` + `use-cases/`, igual que
+> `services/orders/`) — `math.js` (puro), `shifts.js` (puro), `export.js`, `order-payments.js`.
 > `controllers/cash-register.js`, `routes/cash-register.js`, `schemas/cash-register.schema.js`.
-> Migraciones `20260729223044_add_cash_register`, `20260730044307_cash_session_schedule` y
-> `20260730044550_cash_session_auto_opener`. Operación:
-> `node prisma/set-cash-register.js <slug> on|off`. Tests: `tests/cash-register-math.test.js` (sin
-> base), `tests/cash-register.test.js`, `tests/cash-register-orders.test.js`,
-> `tests/cash-register-schedule.test.js` (sin base), `tests/cash-register-auto.test.js` — 110 en total.
-> De la Fase 3 solo queda la exportación por período, ver [[#Fuera de alcance]].
+> Migraciones `20260729223044_add_cash_register`, `20260904120000_cash_register_simplify` y
+> `20260905120000_cash_shift_label`.
+> Operación: `node prisma/set-cash-register.js <slug> on|off`. Tests:
+> `tests/cash-register-math.test.js` (sin base), `tests/cash-register.test.js`,
+> `tests/cash-register-continuidad.test.js`, `tests/cash-register-orders.test.js`,
+> `tests/cash-register-shifts.test.js` (sin base).
+
+> [!note] Lo que se ajustó al usarla (2026-09-05)
+> Migración `20260905120000_cash_shift_label`. Dos huecos que aparecieron con el uso: el turno no
+> tenía nombre (quedaba rotulado con el `id`, que es global entre tenants) y faltaba el **total de lo
+> movido** al lado del arqueo. Ver [[#El turno tiene nombre: matutino, vespertino o nocturno]] y
+> [[#Los dos números del turno, que no se suman entre sí]].
+
+> [!warning] Achicada a lo que el local usa (2026-09-04)
+> Migración `20260904120000_cash_register_simplify`. Se sacaron tres cosas que nunca se usaron: el
+> **horario** (`cashSchedule`) con toda la apertura/cierre automáticos, el **arqueo del saldo de
+> transferencias**, y la **reapertura automática al cerrar**. La caja la abre una persona y la cierra
+> una persona; se cuenta un solo saldo, el efectivo del cajón. A cambio entró el aviso de
+> [[#La caja que nadie cerró]]. El contrato que cambió está en `front-md-guia/FRONTEND_CASH_REGISTER.md`.
 
 ## Propósito
 
@@ -51,14 +63,25 @@ desvío. Su valor es exhibir la diferencia, no impedirla.
 
 ## Opt-in: `cashRegisterEnabled`
 
-Flag en [[TenantConfig]], default `false`. Con la caja apagada —todos los tenants hoy, mesa-dulce
-incluido— **el módulo no existe**: los endpoints devuelven `404 CASH_REGISTER_DISABLED` (404 y no
-403: no es que falten permisos) y los cobros de órdenes no exigen turno abierto.
+Flag en [[TenantConfig]], default de columna `false`. Con la caja apagada **el módulo no existe**:
+los endpoints devuelven `404 CASH_REGISTER_DISABLED` (404 y no 403: no es que falten permisos) y los
+cobros de órdenes no exigen turno abierto.
 
 Es **de solo lectura para el tenant** (`READONLY_TENANT_CONFIG_FIELDS`): prendido, cobrar sin turno
 abierto falla, así que apagarlo o prenderlo cambia si se puede cobrar — misma clase que las reglas de
-plata de [[Perfiles de flujo de venta]]. Y **no** es parte de un perfil, a propósito: si lo fuera,
-reaplicar un perfil apagaría la caja de un tenant que la tiene prendida.
+plata de [[Perfiles de flujo de venta]].
+
+> [!note] Desde 2026-08-20 los perfiles de tienda la traen prendida
+> `cashRegisterEnabled` **es parte del perfil**: `estandar`, `contraentrega` y `produccion-por-sena`
+> lo traen en `true`, y `carta` en `false`. Un tenant nuevo que vende nace con caja y con el catálogo
+> de etiquetas sembrado.
+>
+> La aplicación es **monótona**: reaplicar un perfil solo puede prenderla, nunca apagarla — ni
+> siquiera `carta`. Es lo que hace seguro tenerla en el perfil: reaplicar uno es algo que se hace
+> para tocar los métodos de pago, y no puede dejar sin módulo de caja a un local con turnos abiertos.
+>
+> El cambio salió de encontrar a los dos primeros clientes de producción operando sin caja: el perfil
+> los dejaba listos para vender, y prenderla era un segundo paso que no estaba en ningún checklist.
 
 ```bash
 node prisma/set-cash-register.js              # estado de cada tenant
@@ -70,71 +93,94 @@ node prisma/set-cash-register.js acme off     # apaga (no borra nada)
 > Con la caja habilitada, olvidarse de abrir el turno **bloquea los cobros**. Hay que avisarle al
 > cliente antes de prenderlo, no que lo descubra un sábado a la mañana.
 
-## Turnos con horario: apertura automática y vencimiento
+## La abre una persona, la cierra una persona
 
-> [!success] Implementado 2026-07-30
-> `services/cash-register-schedule.js` (puro) + `TenantConfig.cashSchedule`. Tests:
-> `tests/cash-register-schedule.test.js` (sin base) y `tests/cash-register-auto.test.js`.
+No hay horario, no hay apertura automática y no hay cierre automático. El turno empieza cuando
+alguien hace `POST /open` y termina cuando alguien hace `POST /close` declarando lo que contó.
 
-El tenant carga sus turnos en `cashSchedule` (`PATCH /tenant-config/:id`, lo edita él mismo):
+**Por qué se sacó el automatismo (2026-09-04).** Existió un `cashSchedule` con franjas horarias que
+abría el turno solo al primer cobro y cerraba el vencido "sin conteo" pasada una hora de gracia.
+Nunca se configuró en ningún local: en la operación real siempre hay una persona que abre y una que
+cierra. Lo que quedaba era código —188 líneas de horarios puros, más el enganche en tres lugares de
+Órdenes— sosteniendo un caso que no pasa, y un `closedWithoutCount` que ensuciaba el arqueo con
+turnos que nadie firmó.
 
-```json
-[{ "label": "Mañana", "from": "08:00", "to": "14:00" },
- { "label": "Tarde",  "from": "14:00", "to": "20:00" },
- { "label": "Noche",  "from": "20:00", "to": "02:00" }]
-```
+**Cerrar cierra.** Antes el cierre firmaba el arqueo y volvía a abrir la caja en la misma
+transacción, así que el panel decía "arqueo firmado, la caja sigue abierta" y nunca había una caja
+cerrada. Ahora el cierre deja `status: CLOSED` y listo. La consecuencia buscada: mientras no haya
+turno abierto, cobrar en efectivo o por transferencia devuelve `409 CASH_SESSION_NOT_OPEN` — si nadie
+abrió la caja, la plata no tiene dónde anotarse, y eso es correcto (ver [[#Guard de caja abierta]]).
 
-`to < from` = cruza la medianoche, y ahí el turno **no se parte**: es uno solo que termina al día
-siguiente. Se rechazan los solapados (`CASH_SCHEDULE_OVERLAP` / 400 de Zod): dos turnos que se pisan
-hacen ambigua la pregunta "¿en qué turno estamos?", y resolverlo con una regla arbitraria en runtime
-sería peor que no aceptarlo. Sin horario cargado, la caja se abre y cierra 100% a mano — la
-automatización es opt-in y no cambia la operación de quien no la configuró.
+**La plata no se evapora entre turnos.** `POST /open` sin `openingAmount` arranca con lo que quedó en
+el cajón al cerrar el turno anterior (`carryOverAmount`). Es un default, no una imposición: quien
+abre lo puede corregir, y un `0` explícito arranca el cajón vacío.
 
-### Se abre solo. **No se cierra solo.**
+### El turno tiene nombre: matutino, vespertino o nocturno
 
-**Apertura automática**: si llega un cobro o se pide `GET /current` y no hay turno abierto pero el
-horario dice que estamos en turno, se abre — con `trigger: AUTO`, el `label` del turno, `expiresAt`
-materializado, y **el efectivo contado en el cierre anterior** como apertura (el cajón arrastra; un
-cierre sin conteo no sirve de base y ahí abre en 0). Resuelve el problema caro: con la caja prendida,
-olvidarse de abrir **bloquea los cobros**.
+`CashRegisterSession.shift` (enum `CashShift`: `MORNING` / `AFTERNOON` / `NIGHT`). Lo **elige quien
+abre la caja** —`POST /open` acepta `shift`—, y si no lo manda se toma el que corresponde a la hora.
+`GET /current` devuelve `shiftSugerido` para que el panel deje el botón correcto ya marcado, también
+—y sobre todo— cuando no hay caja abierta, que es cuando se pinta ese formulario.
 
-**El cierre no se automatiza, y es a propósito.** Cerrar una caja es declarar cuánto contó una
-persona. Las dos formas de automatizarlo son malas:
+Hace falta porque **el `id` no sirve de rótulo**: es un autoincrement global de la tabla, así que el
+primer turno de un local puede salir `#487`. Y la gente no nombra los turnos por número, dice "el
+turno de la tarde".
 
-- **cerrar con `contado = esperado`** → la diferencia da siempre 0. El módulo entero existe para
-  mostrar esa diferencia: automatizarla no la elimina, la **esconde**, y un faltante sistemático se
-  vuelve invisible. Es peor que no tener caja, porque da una garantía falsa;
-- **cerrar sin conteo y llamarlo arqueo** → un turno "cerrado" que nadie puede auditar.
+Es un enum cerrado y no texto libre: el nombre entra en reportes, y "Tarde" / "tarde" / "TARDE"
+tipeados a mano no agrupan. `SHIFT_LABELS` (`services/cash-register/shifts.js`) es el **único** lugar
+donde el enum se vuelve palabra —el Excel lo usa y la guía del front lo copia—, con un test que
+verifica que cubra todo el enum leyendo `schema.prisma`.
 
-Lo que sí se hace es tratar la hora de fin como un **vencimiento**:
+`shift` es **nullable**: los turnos anteriores a la columna no lo tienen, y backfillearlos sería
+inventar en qué franja se abrieron. El Excel de uno de esos cae a mostrar solo la fecha y la hora.
 
-1. **Vencido** = `status: OPEN` y `expiresAt < now`. **No es un estado en la base**: se deriva, así no
-   hace falta ningún job que lo escriba ni queda desincronizado. `GET /current` lo expone como
-   `vencido` + `vencidoHaceMinutos` para que el panel lo señale.
-2. **Gracia de 60 minutos** (`AUTO_CLOSE_GRACE_MINUTES`, constante): a las 14:05 nadie le arranca el
-   turno a quien está contando la plata.
-3. Pasada la gracia, **y solo si el turno que corresponde ahora es otro**, el sistema lo cierra
-   `closedWithoutCount: true` y abre el nuevo. Sin esa última condición se cerraría un turno solo por
-   terminar el horario, aunque no hubiera ninguno que abrir — y ahí lo correcto es dejarlo abierto y
-   avisar.
-
-Un turno cerrado sin conteo guarda `expectedCashAmount` (eso el sistema lo sabe) y deja
-`countedCashAmount`/`cashDifference` en **`null`**: "nunca se contó" y "se contó y no cuadró" son
-cosas distintas, y el CHECK de la migración admite ese caso y solo ese. Se ve así en los tres lados:
-el Excel imprime **"SIN CONTEO"** en vez de una diferencia, y [[Estadísticas]] lo excluye de
-`diferenciaAcumulada` y lo cuenta en `turnosSinArqueo` — si eso crece, la diferencia acumulada dice
-cada vez menos.
-
-> [!note] Por qué *lazy* y no un cron
-> El proyecto **no tiene scheduler** (ni `node-cron` ni `setInterval`) y esto no agrega uno: el
-> precedente para "una por día" es `ContentSuggestionModel.getToday`, que se resuelve just-in-time. Un
-> job perdido en el módulo del dinero es peor que no tener job. La contra es que si nadie toca el
-> sistema la apertura no ocurre — pero eso es correcto: si nadie cobró, no hay plata que registrar.
+> [!important] El horario volvió, pero SOLO como rótulo (2026-09-05)
+> `TenantConfig.cashShiftStarts` guarda a qué hora arranca cada turno:
+> `{ "morning": "06:00", "afternoon": "13:00", "night": "20:00" }` (`null` = esos mismos defaults,
+> `DEFAULT_SHIFT_STARTS`). Es media vuelta atrás sobre lo que se borró el 2026-09-04, y la mitad que
+> volvió es la inofensiva: **no abre turnos, no los vence, no los cierra y no bloquea ningún cobro**.
+> Un horario mal cargado como mucho sugiere el nombre equivocado, y quien abre lo corrige con un
+> toque — por eso lo edita el tenant.
 >
-> La apertura se dispara **antes** de la transacción del cobro, no adentro: si dos cobros simultáneos
-> intentaran abrir el turno, el índice único parcial haría fallar a uno y en Postgres un error dentro
-> de la transacción la aborta entera. Afuera, el que pierde la carrera simplemente lee el turno que
-> ganó (`P2002` → re-lectura).
+> Son tres horas de **inicio**, no tres rangos `from`/`to`. Con inicios el día queda partido en tres
+> sin huecos ni solapes **posibles**: desaparece toda la validación de solapamiento que ocupaba media
+> `schedule.js` (y su `CASH_SCHEDULE_OVERLAP`), y la medianoche deja de ser un caso especial. La
+> franja de un momento es "el último inicio que quedó atrás", mirando en círculo: a las 02:00 el
+> último inicio fue el nocturno de las 20:00 de ayer. Lo único que se rechaza es que dos turnos
+> arranquen a la misma hora, porque ahí "¿en qué turno estamos?" no tiene respuesta.
+>
+> `services/cash-register/shifts.js` son ~50 líneas puras contra las 188 del `schedule.js` que se
+> borró, y `parseShiftStarts` **nunca lanza**: ante un dato roto cae a los defaults en vez de tumbar
+> la pantalla de caja. Lo que rechaza un horario mal formado es Zod, al escribir la config.
+
+### La caja que nadie cerró
+
+Lo único que el automatismo daba de valor era avisar. Eso quedó, como **aviso y no como acción**:
+`GET /current` devuelve `abiertaHaceHoras` y `olvidada` en el turno abierto, y `olvidada` se prende a
+partir de `STALE_SESSION_HOURS` (16 h, `services/cash-register/internal/constants.js`). 16 cubre la
+jornada más larga sin falso positivo —abrir a las 9 y cerrar a medianoche son 15— y hace que una caja
+de ayer aparezca marcada apenas alguien entra al panel a la mañana.
+
+Se **deriva de `openedAt`**, no se escribe: no hay ningún proceso que pudiera marcarla. No bloquea
+nada — a una caja olvidada se le siguen cargando movimientos con normalidad, y el panel muestra el
+aviso con el botón de cerrar al lado.
+
+> [!note] Por qué el aviso no sale por correo
+> Fue lo primero que se pensó ("si se olvidó de cerrar, mandale un mail"). No se hizo, por tres
+> razones que se suman:
+> 1. **El proyecto no tiene scheduler** (ni `node-cron` ni `setInterval` — ver [[App]]). Un aviso por
+>    correo necesita algo que corra sin request entrante: sería un script en `scripts/` colgado del
+>    cron del host, como `backup-db.sh`.
+> 2. **Prender SMTP tiene un efecto colateral peligroso**: `services/users.js` calcula
+>    `autoVerify = !isSmtpConfigured()`, así que configurar el correo apaga la verificación
+>    automática de email. Con credenciales a medias —host y puerto puestos, contraseña mal— nadie
+>    puede registrarse ni loguearse, y el error queda solo en el log. Ver [[Mailer]].
+> 3. **No hay a quién mandárselo**: `TenantConfig.contactEmail` es el dato **público** de contacto de
+>    la tienda, no un canal operativo del dueño.
+>
+> El aviso in-app se ve exactamente cuando la persona está por operar, que es cuando puede actuar. Si
+> algún día hace falta el correo, el script se agrega sin tocar nada de esto: leer las sesiones
+> `OPEN` con `openedAt` viejo es una query.
 
 ## Modelo de datos
 
@@ -142,16 +188,28 @@ Tres modelos, tres enums (`prisma/schema.prisma`).
 
 ### `CashRegisterSession` — el turno
 
-`openingAmount` + `openedById`/`openedAt`/`openingNote` (`openedById` es **nullable**: una apertura
-automática no tiene persona detrás); `trigger` (`MANUAL`/`AUTO`), `label` y `expiresAt` del turno del
-horario —materializados al abrir, como los perfiles de venta: editar el horario no puede mover el
-vencimiento de un turno que ya está corriendo—; `closedWithoutCount`; los cuatro campos de cierre
-nullables; y los
-**snapshots del arqueo calculados al cerrar**: `countedCashAmount`, `expectedCashAmount`,
-`cashDifference`, `transferTotal`. Esos cuatro **no se recalculan nunca** (mismo criterio que
+`openingAmount` + `openedById`/`openedAt`/`openingNote`; los tres campos de cierre nullables
+(`closedById`/`closedAt`/`closingNote`); el reparto del efectivo contado (`withdrawnCashAmount` /
+`pettyCashAmount`); y los **snapshots del arqueo calculados al cerrar**: `countedCashAmount`,
+`expectedCashAmount`, `cashDifference`, `transferTotal`. Esos cuatro **no se recalculan nunca** (mismo criterio que
 `Order.depositAmount` y el precio de `OrderItem`): si mañana se corrige un movimiento viejo, el
 arqueo de ayer tiene que seguir diciendo lo que dijo cuando se firmó. Hay un test que lo verifica
 metiendo una fila a mano en un turno cerrado.
+
+### Los dos números del turno, que no se suman entre sí
+
+`totals` (de `GET /current`, del cierre y del detalle) contesta **dos preguntas distintas**, y
+pegarlas fue el bug que se arregló el 2026-09-05: el panel mostraba `expectedCashAmount` —que
+incluye el fondo de apertura— al lado de `transferTotal` —que no lo incluye—, sin ningún total.
+
+| Qué es | Campos | Incluye la apertura |
+| --- | --- | --- |
+| **Cuánto se movió** — la actividad del turno | `cashNet`, `transferTotal`, `movedTotal` | **No.** Esa plata ya estaba en el cajón |
+| **El arqueo del cajón** — lo que hay que contar | `expectedCashAmount` → `countedCashAmount` → `cashDifference` | Sí: esperado = apertura + `cashNet` |
+
+En un turno CERRADO los dos salen del snapshot y no se recalculan: `cashNet` se **deriva**
+(`esperado − apertura`), que es exactamente lo que se movió, en vez de volver a sumar los
+movimientos —que desharía la firma del arqueo—. Ver `snapshotTotals` en `use-cases/session.js`.
 
 ### `CashMovement` — el movimiento
 
@@ -159,7 +217,10 @@ metiendo una fila a mano en un turno cerrado.
 una fila del libro de cobros sea directo), `amount` siempre positivo, y:
 
 - `categoryId` — la etiqueta. Obligatoria en los manuales, y en los `ORDER_*` la **reservada** que
-  corresponda (`venta` / `devolucion`, ver abajo).
+  corresponda (`venta` / `devolucion`, ver abajo). En los manuales, **`type` no lo elige quien carga
+  el movimiento: lo deriva `addMovement` de `category.applies`** (los dos comparten los mismos
+  valores). No se pide en el request — un `type` que igual venga en el body se descarta (Zod
+  `strip`), así que un `ORDER_*` inventado por HTTP es imposible por construcción.
 - `payee` — a quién se le pagó, texto libre ("Juan", "Panadería López"). Libre a propósito: el
   repartidor al que se le paga el día no es un `User` del sistema.
 - `orderId` — **sin FK**, mismo criterio que `UserAddress`↔`Order` en [[Direcciones]]: el movimiento
@@ -178,22 +239,24 @@ una fila del libro de cobros sea directo), `amount` siempre positivo, y:
 > Cloudinary por ningún lado. Pero si algún día se expone "ver el comprobante desde el movimiento",
 > **ese link no se arma acá**: la URL se emite firmada, con vencimiento, y contra la cuenta de
 > Cloudinary donde el archivo está de verdad (`OrderReceipt.cloudName`, que puede ser la de la
-> plataforma o la del cliente). El único camino es `toPublicReceipt` de `services/order-receipts.js`,
+> plataforma o la del cliente). El único camino es `toPublicReceipt` de `services/orders/receipts.js`,
 > que además es **async**. Concatenar una URL a mano da un 404, y persistirla volvería el archivo
 > legible para siempre — que es justo lo que ese diseño evita.
 
 ### `CashCategory` — el catálogo de etiquetas del tenant
 
 Mismo patrón que `TenantAttribute` ([[Variantes]]): el tenant define su propia taxonomía. `key` (slug
-estable, **no editable**), `label` (display, editable), `applies`, `position`, `isActive`,
-`@@unique([tenantId, key])`.
+estable, **no editable**), `label` (display, editable), `applies` (`INCOME`/`EXPENSE`), `position`,
+`isActive`, `@@unique([tenantId, key])`.
 
 **Las etiquetas sí las edita el tenant**: son su taxonomía, no una regla de plata — no cambian cuándo
 se produce una orden ni cuánta plata se exige. El CRUD pide `ADMIN`; operar el turno, `ADMIN`/`STAFF`.
+`applies` es solo una pista para que el picker del panel filtre por dirección: el backend acepta
+cualquier etiqueta del tenant en cualquier movimiento manual.
 
 Kit de arranque (`DEFAULT_CASH_CATEGORIES`, sembrado al habilitar la caja para que nadie vea una
 pantalla vacía): `sueldos`, `insumos`, `proveedores`, `servicios`, `retiro`, `aporte-cambio`,
-`ajuste`.
+`apertura`.
 
 > [!important] Etiquetas reservadas del sistema (2026-07-30)
 > `venta` (INCOME) y `devolucion` (EXPENSE), en `SYSTEM_CASH_CATEGORIES` y marcadas con
@@ -202,8 +265,8 @@ pantalla vacía): `sueldos`, `insumos`, `proveedores`, `servicios`, `retiro`, `a
 > etiqueta, así que `Σ byCategory` no coincidía con el neto y el resumen tenía dos tablas que no
 > cerraban entre sí. Ahora sí cierra.
 >
-> Son **dos** y no una con `applies: BOTH` para que el reporte diga "Venta 850.000 / Devolución −2.000"
-> en vez de un neto de 848.000, donde la devolución desaparece.
+> Son **dos** (una `INCOME`, una `EXPENSE`) para que el reporte diga "Venta 850.000 / Devolución
+> −2.000" en vez de un neto de 848.000, donde la devolución desaparece.
 >
 > Qué se puede y qué no: **se pueden renombrar** (el `label` es texto visible y cada rubro le dice
 > distinto — "Venta", "Ingreso por pedidos", "Mostrador"), pero **no se borran, no se desactivan y no
@@ -231,7 +294,7 @@ enum CashMovementType {
 }
 
 // "Sueldos" no es un ingreso jamás.
-enum CashCategoryApplies { INCOME EXPENSE BOTH }
+enum CashCategoryApplies { INCOME EXPENSE }
 ```
 
 > [!note] Por qué `CashMovementType` no se reemplazó por `OrderPaymentKind`
@@ -239,52 +302,46 @@ enum CashCategoryApplies { INCOME EXPENSE BOTH }
 > cierra: una columna no puede tener dos enums, y la caja necesita además sus dos tipos propios, los
 > manuales. Sí se borró `CashMovementMethod`: ahí `PaymentChannel` alcanza.
 
-## Dos saldos, caja chica y arrastre (2026-08-03)
+## El cajón arrastra, y el cierre lo parte en dos
 
-Tres cambios que llegaron juntos porque son el mismo hueco: **la caja arrancaba de cero todos
-los días y el local no**.
-
-### El banco es un saldo, no un total del turno
-
-Hasta acá las transferencias solo se acumulaban dentro del turno (`transferTotal`) y no
-arrastraban: cada apertura empezaba la cuenta del banco en cero aunque la plata siguiera ahí.
-Ahora la caja lleva **dos saldos continuos** —el efectivo del cajón y lo que hay en la cuenta—,
-que es como el local piensa su caja.
-
-- `transferTotal` sigue siendo **el neto del turno** (lo que se movió).
-- `expectedTransferAmount` = `openingTransferAmount + transferTotal`, o sea **el saldo**. Son dos
-  números distintos y confundirlos duplica plata.
-- **Contar el banco es opcional.** Un local que no lo chequea al cerrar deja
-  `countedTransferAmount` y `transferDifference` en `null`, en vez de firmar una diferencia que
-  nadie miró. Por eso el CHECK de completitud del cierre no los exige.
+La caja **no arranca de cero todos los días** y el local tampoco.
 
 ### El cierre parte el efectivo contado en dos
 
 Lo que **se retira** (caja grande) y lo que **queda** en el cajón (caja chica):
-`pettyCashAmount = countedCashAmount − withdrawnCashAmount`. Antes el turno siguiente reabría con
-todo lo contado, que asume que la plata se queda en el local; en el local real se retira todos los
-días y queda un fondo para arrancar, así que la caja de mañana amanecía con plata que ya no
-estaba.
+`pettyCashAmount = countedCashAmount − withdrawnCashAmount`. En el local real la plata se lleva
+todos los días y queda un fondo para arrancar; sin esta partición, la caja de mañana amanecía con
+plata que ya no estaba.
 
-La caja chica es un valor **derivado y guardado igual**: es lo que abre el turno siguiente
-(`openingAmount`) y lo que arrastra una apertura manual, y recalcularla mañana a partir de un
-arqueo firmado sería recalcular un snapshot. Sin retiro declarado los dos números coinciden, que
-es el comportamiento de siempre. Los dos quedan en `null` cuando nadie contó.
+La caja chica es un valor **derivado y guardado igual**: es lo que propone la apertura siguiente, y
+recalcularla mañana a partir de un arqueo firmado sería recalcular un snapshot. Sin retiro declarado
+los dos números coinciden. Los dos quedan en `null` en un turno abierto.
 
-La continuación toma del último turno cerrado, con fallback para los que son anteriores a estas
-columnas: efectivo = `pettyCashAmount ?? countedCashAmount ?? expectedCashAmount ?? 0`; banco =
-`countedTransferAmount ?? expectedTransferAmount ?? transferTotal ?? 0`.
+### La apertura siguiente toma lo que quedó
 
-### Los saldos de apertura admiten negativos
+`carryOverAmount` lee el último turno cerrado del tenant:
+`pettyCashAmount ?? countedCashAmount ?? expectedCashAmount ?? 0` — la cascada cubre a los turnos
+anteriores a estas columnas. Ese número es el **default** de `POST /open`, no un valor impuesto:
+quien abre puede declarar otro, y un `0` explícito arranca vacío.
+
+### Las transferencias se informan, no se arquean
+
+`transferTotal` es el **neto que se movió por transferencia** durante el turno, y eso es todo lo que
+la caja dice del banco: no hay saldo continuo, ni esperado, ni contado, ni diferencia.
+
+Existió un segundo arqueo completo para el banco (2026-08-03 → 2026-09-04) y no lo usó nadie: nadie
+chequea el extracto al cerrar el turno. Contar lo que no está en el cajón nunca fue el trabajo de
+esta pantalla. El dato de flujo se queda porque sale gratis de sumar los movimientos y contesta
+"cuánto entró por transferencia hoy".
+
+### El saldo de apertura admite negativos
 
 Zod **sigue rechazando** una apertura negativa en `POST /open`, que es por donde entra una
-persona. Lo que se sacó son los dos CHECK de no-negatividad, porque bloqueaban la **continuación**,
-que es un valor derivado: un turno que termina con el esperado en negativo —los egresos superaron
-lo que entró, o sea que falta registrar un ingreso— tiene que arrancar el siguiente con ese
-número. Forzarlo a 0 es inventar plata y borrar justo el desvío que la caja existe para mostrar, y
-dejar el CHECK hacía que cerrar reventara con un 500 en el único momento en que el problema estaba
-a la vista. El aviso de `expectedNegative` lo sigue señalando en el panel hasta que alguien cargue
-el ingreso que falta.
+persona. Lo que se sacó es el CHECK de no-negatividad, porque bloqueaba el **arrastre**, que es un
+valor derivado: un turno que termina con el esperado en negativo —los egresos superaron lo que
+entró, o sea que falta registrar un ingreso— tiene que arrancar el siguiente con ese número.
+Forzarlo a 0 es inventar plata y borrar justo el desvío que la caja existe para mostrar. El aviso de
+`expectedNegative` lo sigue señalando en el panel hasta que alguien cargue el ingreso que falta.
 
 ## Invariantes
 
@@ -312,9 +369,10 @@ el ingreso que falta.
 7. **Una etiqueta con movimientos no se borra** (`CASH_CATEGORY_IN_USE`, 409): se desactiva. Un
    movimiento de hace tres meses tiene que seguir diciendo qué era. La FK es `Restrict`, así que
    además la base lo impediría.
-8. **La etiqueta tiene que aplicar a la dirección del movimiento** (`CASH_CATEGORY_KIND_MISMATCH`,
-   400) — un ingreso archivado bajo "Sueldos" ensucia el único reporte que justifica que el catálogo
-   exista.
+8. **La etiqueta DECIDE la dirección del movimiento**: `type = category.applies` en `addMovement`,
+   y `type` no se pide por HTTP. No hace falta validar que coincidan porque no hay dos fuentes que
+   puedan discrepar — un ingreso archivado bajo "Sueldos" es imposible por construcción, no por un
+   chequeo.
 9. **Todo redondeo pasa por `roundMoney`** (`helpers/price.js`). Ver [[#Riesgos]] sobre `Float`.
 
 ## Enganche con los cobros de [[Órdenes]]
@@ -377,10 +435,9 @@ definir "hoy" peleándose con las zonas horarias. Un segundo concepto de día ha
 definición de lo mismo, peor. La contracara es que el archivado **es una función de la caja**: un
 tenant con `cashRegisterEnabled: false` no archiva nada y su tablero se comporta como siempre.
 
-- `close` y `closeWithoutCount` llaman a `archiveTerminalOrders` (`services/order-archive.js`)
-  **dentro de su transacción**, con el `closedAt` del turno como sello. Los dos caminos, porque un
-  turno que venció y cerró solo terminó igual: si el automático no archivara, un local que nunca
-  cierra la caja a mano no vería limpiarse el tablero jamás.
+- `close` llama a `archiveTerminalOrders` (`services/orders/archive.js`) **dentro de su
+  transacción**, con el `closedAt` del turno como sello: si el archivado falla, el turno no puede
+  quedar cerrado con sus órdenes todavía dando vueltas en el tablero.
 - `GET /:id` devuelve `orders`: las que ese turno archivó. **Es el historial de órdenes** —"las del
   martes" es "el turno del martes"—, y por eso Órdenes no tiene pantalla de historial propia. Salen
   por `Order.cashSessionId` y no por `CashMovement.orderId`: el movimiento existe solo si hubo un
@@ -390,8 +447,11 @@ tenant con `cashRegisterEnabled: false` no archiva nada y su tablero se comporta
   firmar. Las entregadas sin terminar de cobrar se archivan igual — se avisan, no se retienen.
 - `POST /close` devuelve `archivedOrders` con el conteo.
 
-Detalle que no es de este módulo pero se apoya en él: `getStatusCounts` de Órdenes llama a
-`ensureScheduledSession`, así el turno vencido rueda aunque nadie abra la pantalla de Caja.
+> [!warning] El tablero se limpia cuando alguien cierra la caja
+> Hasta 2026-09-04, `getStatusCounts` de Órdenes disparaba el cierre automático del turno vencido, así
+> que el tablero se limpiaba solo aunque nadie entrara a Caja. Con el automatismo afuera, **archivar
+> es una consecuencia de cerrar el turno a mano**, y nada más. Para un tenant con la caja apagada no
+> cambia nada: ahí nunca se archivó.
 
 ## Endpoints — `/cash-register` (backoffice)
 
@@ -400,10 +460,10 @@ configurar el catálogo. Con el flag apagado, todos responden 404 `CASH_REGISTER
 
 | Método | Ruta | Qué hace | Rol |
 | --- | --- | --- | --- |
-| GET | `/current` | Turno abierto con movimientos, totales **en vivo** y `vencido`/`vencidoHaceMinutos`. Con horario cargado **abre el turno** si corresponde. `session: null` + **200** si no hay ninguno: "no hay caja abierta" es un estado normal que el panel tiene que pintar | ADMIN, STAFF |
-| POST | `/open` | `{ openingAmount?, openingTransferAmount?, note? }`. Los dos saldos son **opcionales**: el que falte toma el arrastre del cierre anterior. Un `0` explícito sí arranca vacío — un local que empieza sin cambio en el cajón es un caso real | ADMIN, STAFF |
-| POST | `/close` | `{ countedCashAmount, countedTransferAmount?, withdrawnCashAmount?, reopen?, note? }` → devuelve el arqueo. Contar el banco es opcional (sin ese número no se firma diferencia, queda `null`); sin retiro no se retira nada y arrastra todo. **`reopen` viene en `true`**: cerrar firma el arqueo y la caja sigue con la caja chica. `false` es la acción explícita de dejar la caja cerrada —fin de temporada—, y mientras dure bloquea los cobros en efectivo | ADMIN, STAFF |
-| POST | `/movements` | `{ type: INCOME\|EXPENSE, channel, amount, categoryId, payee?, note? }` | ADMIN, STAFF |
+| GET | `/current` | `{ session, shiftSugerido }`. El turno abierto con movimientos, totales **en vivo** y `abiertaHaceHoras`/`olvidada`. `session: null` + **200** si no hay ninguno: "no hay caja abierta" es un estado normal que el panel tiene que pintar, con el botón de abrir. `shiftSugerido` viaja **siempre**, con o sin caja abierta | ADMIN, STAFF |
+| POST | `/open` | `{ openingAmount?, shift?, note? }`. Los dos son **opcionales**: sin monto arranca con lo que quedó en el cajón al cerrar el turno anterior (un `0` explícito sí arranca vacío), y sin `shift` toma el que corresponde a la hora | ADMIN, STAFF |
+| POST | `/close` | `{ countedCashAmount, withdrawnCashAmount?, note? }` → devuelve el arqueo firmado. Sin retiro declarado no se retira nada y queda todo en el cajón. **Cerrar deja la caja cerrada**: hasta que alguien la abra, los cobros en efectivo se rechazan | ADMIN, STAFF |
+| POST | `/movements` | `{ channel, amount, categoryId, payee?, note? }` — `type` no se pide, lo da `category.applies` | ADMIN, STAFF |
 | GET | `/summary` | Totales por etiqueta, tipo y vía en un rango (`from`, `to`), cruzando turnos | ADMIN, STAFF |
 | GET | `/categories` | Catálogo (`includeInactive=true` para ver las desactivadas) | ADMIN, STAFF |
 | POST | `/categories` | `{ key, label, applies?, position? }` | ADMIN |
@@ -426,32 +486,30 @@ configurar el catálogo. Con el flag apagado, todos responden 404 `CASH_REGISTER
 | --- | --- | --- |
 | `CASH_REGISTER_DISABLED` | 404 | El tenant no tiene la caja habilitada |
 | `CASH_SESSION_ALREADY_OPEN` | 409 | Ya hay un turno abierto |
-| `CASH_SESSION_NOT_OPEN` | 409 | No hay turno abierto (al cerrar, al mover plata, o al cobrar una orden) |
+| `CASH_SESSION_NOT_OPEN` | 409 | No hay turno abierto (al cerrar, al mover plata, o al cobrar una orden). Con la caja manual es también el "todavía nadie abrió" de la mañana: el panel lo pinta con el botón de abrir, no como una falla |
 | `CASH_SESSION_NOT_FOUND` | 404 | Turno inexistente o de otro tenant |
-| `CASH_MOVEMENT_TYPE_NOT_MANUAL` | 400 | Se intentó crear un `ORDER_*` por HTTP |
 | `CASH_CATEGORY_NOT_FOUND` | 404 | Etiqueta inexistente o de otro tenant |
 | `CASH_CATEGORY_INACTIVE` | 409 | Etiqueta desactivada |
-| `CASH_CATEGORY_KIND_MISMATCH` | 400 | La etiqueta no aplica a esa dirección |
 | `CASH_CATEGORY_DUPLICATE` | 409 | `key` repetida en el tenant |
 | `CASH_CATEGORY_IN_USE` | 409 | Se quiso borrar una etiqueta con movimientos |
 | `CASH_CATEGORY_RESERVED` | 400 | Se quiso usar, borrar, desactivar o dar vuelta una etiqueta del sistema, o crear una con su clave |
-| `CASH_SCHEDULE_OVERLAP` | 400 | Dos turnos del horario se solapan |
+| `CASH_WITHDRAWAL_EXCEEDS_COUNT` | 409 | El retiro del cierre supera lo que se contó |
 | `CASH_MOVEMENT_TYPE_UNKNOWN` | 500 | Tipo sin signo en `CASH_MOVEMENT_SIGN` (bug, no operación) |
 
 ## Exportación a Excel
 
 `GET /cash-register/:id/export` → `.xlsx` con tres hojas
-(`services/cash-register-export.js`, `exceljs@4.4.0`):
+(`services/cash-register/export.js`, `exceljs@4.4.0`):
 
 | Hoja | Qué tiene |
 | --- | --- |
-| **Turno** | Encabezado con el nombre de la tienda, quién abrió/cerró (por **nombre**, no por id), montos, y los **dos arqueos** —el del cajón y el de transferencias— con la diferencia en rojo o verde. El de transferencias sale `SIN CONTEO` si nadie miró el banco, que no es lo mismo que una diferencia de 0. Un turno abierto muestra el esperado en vivo y ningún arqueo |
+| **Turno** | Encabezado con el nombre de la tienda, quién abrió/cerró (por **nombre**, no por id), montos, el arqueo del cajón con la diferencia en rojo o verde, el reparto (retirado / caja chica) y lo que se movió por transferencia. Un turno abierto muestra el esperado en vivo y ningún arqueo |
 | **Movimientos** | Una fila por movimiento con fecha, tipo y vía en castellano, etiqueta, destinatario, monto **con signo**, orden, nota y quién lo cargó. Con autofiltro y fila de encabezado congelada |
-| **Resumen** | Totales por etiqueta (ordenados de mayor egreso a menor) y por tipo, más el recordatorio de que al arqueo **del cajón** solo entra el efectivo |
+| **Resumen** | Totales por etiqueta (ordenados de mayor egreso a menor) y por tipo, más el recordatorio de que al arqueo solo entra el efectivo |
 
 Reemplaza al "resumen imprimible" que estaba planeado en la Fase 3: un `.xlsx` se imprime igual y
 además se puede sumar aparte, que es lo que hace un contador. El módulo **no toca la base** —recibe el
-turno ya cargado— y toda la aritmética viene de `cash-register-math.js`, así que la planilla no puede
+turno ya cargado— y toda la aritmética viene de `cash-register/math.js`, así que la planilla no puede
 decir un número distinto al de la API (hay un test que lee el archivo generado y compara).
 
 > [!warning] Las fechas de Excel son hora de pared, sin zona
@@ -464,9 +522,9 @@ decir un número distinto al de la API (hay un test que lee el archivo generado 
 ### El período entero
 
 `GET /cash-register/export?from=&to=` — la misma idea para un rango: una hoja con **un renglón por
-turno** (apertura, cierre, quién, esperado, contado, diferencia), una con **todos los movimientos** del
-período, y una de totales. Es "mandame el Excel de julio", que antes exigía bajar turno por turno. Un
-turno cerrado sin conteo sale con `SIN CONTEO` en rojo en la columna de contado, no con un 0.
+turno** (apertura, cierre, quién, esperado, contado, diferencia, retiro y caja chica), una con
+**todos los movimientos** del período, y una de totales. Es "mandame el Excel de julio", que antes
+exigía bajar turno por turno.
 
 > [!warning] Un `YYYY-MM-DD` es un día, no un instante
 > `z.coerce.date()` parsea `"2026-07-01"` como medianoche **UTC**: con el server en UTC−3 el archivo de
@@ -500,7 +558,7 @@ GET /summary  → byType { ORDER_PAYMENT: 14990, EXPENSE: −2500 }
 ## Dependencias
 
 - **`exceljs`** (4.4.0) — única dependencia externa del módulo, y solo la usa
-  `cash-register-export.js`. Se eligió sobre `xlsx`/SheetJS porque la versión de SheetJS publicada en
+  `cash-register/export.js`. Se eligió sobre `xlsx`/SheetJS porque la versión de SheetJS publicada en
   npm está congelada y con CVEs (la mantenida se distribuye fuera del registry).
 - [[Órdenes]] — origen de los movimientos automáticos, vía el libro de cobros. La caja le agrega el
   guard de turno abierto y el `createManyAndReturn`; el motor de estados no se tocó.
@@ -523,6 +581,11 @@ Etiquetas por tipo de acción — ver convención en [[App]].
   propia decisión.
 - `[nota]` **El arqueo no cuenta billetes por denominación.** Se declara un total. Si el cliente
   pide planilla de conteo, es un campo `Json` más, no un rediseño.
+- `[nota]` **El CHECK del cierre quedó `NOT VALID`.** La migración
+  `20260904120000_cash_register_simplify` recrea `CashRegisterSession_close_complete_check` sin
+  validarlo contra el pasado: los turnos que el sistema cerró sin conteo tienen `countedCashAmount`
+  en `null` y son historia legítima. La regla vale para todo lo que se escriba de acá en más;
+  backfillear un conteo habría sido inventar plata contada.
 - `[nota]` **Cancelar una orden ya cobrada no genera un `ORDER_REFUND` automático.** El enum lo
   contempla, pero engancharlo a `updateOrderStatus → CANCELLED` significaría que **cancelar puede
   fallar por no haber caja abierta**. Se carga como movimiento manual y se revisa con uso real.
@@ -537,18 +600,14 @@ Etiquetas por tipo de acción — ver convención en [[App]].
   así que **no es una columna**. El panel lo pinta como advertencia en la pantalla de caja, en la
   ficha del turno, en el formulario de cierre y en el historial, y **el cierre sigue habilitado**. El
   escenario sigue siendo posible; lo que cambió es que ahora se ve.
-- `[código-muerto]` `MANUAL_MOVEMENT_TYPES` se valida **dos veces** (Zod en la ruta y el service).
-  Es a propósito: el service se llama desde tests y scripts, y un `ORDER_PAYMENT` inventado sería
-  plata que la caja dice haber cobrado y ninguna orden respalda.
 
 ## Preguntas abiertas / mejoras candidatas
 
-> [!info] El modelo corregido está aparte
-> Este servicio no tiene una entidad que agrupe la jornada: en un mismo día calendario hay varios
-> turnos (el 3 de agosto hubo cuatro) y el turno se rotula "Caja del día", que miente. El modelo con
-> la entidad **Día** y una hora de corte configurable está en
-> [[Caja — día operativo (propuesta)]], junto con el vocabulario normativo y las decisiones
-> abiertas. Varias de las preguntas de abajo ya están contestadas ahí.
+> [!info] La entidad "Día" se descartó (2026-09-04)
+> Existió una propuesta de agregar una entidad **Día** con hora de corte configurable, para agrupar
+> los turnos de una misma jornada. Se descartó junto con el horario: es un segundo concepto de "hoy"
+> encima del turno, que existe justamente para no tener que definir "hoy". Si el rótulo "Caja del
+> día" miente cuando hay tres turnos, lo que se arregla es el rótulo.
 
 - **Cierre "a ciegas".** Algunos negocios prefieren que quien cierra no vea el esperado antes de
   contar (evita que "ajuste" el conteo). Hoy `/current` lo muestra. Si el cliente lo pide, es un flag
@@ -559,6 +618,10 @@ Etiquetas por tipo de acción — ver convención en [[App]].
 - **¿`payee` merece convertirse en catálogo?** Si aparecen 8 empleados fijos, el texto libre empieza
   a tener typos y el reporte por persona se degrada. La salida natural es el mismo patrón de
   `CashCategory`, pero no vale la pena antes de ver uso real.
+- **El aviso de caja olvidada, ¿tiene que salir del panel?** Hoy solo se ve entrando (ver
+  [[#La caja que nadie cerró]]). Un correo o un WhatsApp al dueño exige un script en el cron del
+  host, prender SMTP —con lo que eso arrastra— y un canal operativo del tenant que hoy no existe.
+  Cuando aparezca un local que de verdad se olvide seguido, se hace con esos tres pasos.
 
 ## Fuera de alcance
 

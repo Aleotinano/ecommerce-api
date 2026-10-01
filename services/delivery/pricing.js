@@ -1,0 +1,87 @@
+/**
+ * Puro: recibe la config y los escalones ya cargados, y decide. Por eso se
+ * puede testear sin base, igual que services/orders/state.js. Quien orquesta
+ * la lectura de DB es services/delivery/quote.js.
+ */
+import { createError } from "../../helpers/error.js";
+import { roundMoney } from "../../helpers/price.js";
+import { MONEY_EPS } from "../orders/state.js";
+import { haversineKm } from "../../lib/geo.js";
+
+const DEFAULT_DISTANCE_FACTOR = 1.3;
+
+/**
+ * Lectura inversa de `pickPromoTier` (services/promos.js): ahí se busca el
+ * escalón más ALTO que la cantidad todavía cumple; acá, el más BARATO que la
+ * distancia todavía alcanza.
+ */
+export function pickDeliveryTier(tiers, km) {
+  const sorted = [...(tiers ?? [])].sort((a, b) => a.maxKm - b.maxKm);
+  return sorted.find((tier) => tier.maxKm >= km) ?? null;
+}
+
+/**
+ * `itemsTotal` en `null` = todavía no se conoce (el pre-chequeo de zona corre
+ * sin carrito): solo apaga el corte de `deliveryFreeFrom`, nunca cambia el
+ * escalón elegido.
+ *
+ * @throws {Error} DELIVERY_PRICING_NOT_CONFIGURED (409) si el flag está prendido
+ *   pero el tenant no cargó escalones — es config rota, no culpa de quien pide.
+ * @throws {Error} OUT_OF_DELIVERY_RANGE (400) si la distancia corregida supera
+ *   el último escalón — `error.details` trae `{distanceKm, effectiveKm, maxKm,
+ *   suggest: "PICKUP"}`.
+ */
+export function quoteDelivery({ config, tiers, lat, lng, itemsTotal = null }) {
+  if (!config?.deliveryPricingEnabled) {
+    return {
+      pricing: "MANUAL",
+      distanceKm: null,
+      effectiveKm: null,
+      tier: null,
+      fee: null,
+      freeApplied: false,
+    };
+  }
+
+  if (!tiers?.length) {
+    throw createError(
+      "El tenant tiene el cobro de envío prendido pero no cargó escalones de precio",
+      "DELIVERY_PRICING_NOT_CONFIGURED",
+      409
+    );
+  }
+
+  const distanceKm = haversineKm(
+    { lat: config.deliveryOriginLat, lng: config.deliveryOriginLng },
+    { lat, lng }
+  );
+  const effectiveKm = roundMoney(
+    distanceKm * (config.deliveryDistanceFactor ?? DEFAULT_DISTANCE_FACTOR)
+  );
+
+  const tier = pickDeliveryTier(tiers, effectiveKm);
+  if (!tier) {
+    const maxKm = Math.max(...tiers.map((t) => t.maxKm));
+    const error = createError(
+      "La dirección está fuera de la zona de envío",
+      "OUT_OF_DELIVERY_RANGE",
+      400
+    );
+    error.details = { distanceKm: roundMoney(distanceKm), effectiveKm, maxKm, suggest: "PICKUP" };
+    throw error;
+  }
+
+  const freeApplied =
+    itemsTotal != null &&
+    config.deliveryFreeFrom != null &&
+    itemsTotal + MONEY_EPS >= config.deliveryFreeFrom;
+
+  return {
+    pricing: "TIERS",
+    distanceKm: roundMoney(distanceKm),
+    effectiveKm,
+    tier,
+    fee: freeApplied ? 0 : roundMoney(tier.price),
+    freeApplied,
+  };
+}

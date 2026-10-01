@@ -1,14 +1,29 @@
 import { z } from "zod";
 
-import {
-  MAX_SHIFTS,
-  findScheduleOverlap,
-  parseSchedule,
-} from "../services/cash-register-schedule.js";
+import { isHttpUrl } from "../lib/url.js";
+// El catálogo de estados es un módulo PURO (sin DB ni red), así que importarlo
+// desde un schema no arrastra nada. Es la misma fuente que sirve
+// `GET /order-statuses`, que es contra lo que el panel arma el formulario de SLA.
+import { ORDER_STATUS_CODES } from "../services/orders/statuses.js";
+// Ídem: `shifts.js` es puro. Es la misma fuente de la que sale el turno al abrir la
+// caja, así que el horario que se guarda acá y el que se lee allá no pueden diferir.
+import { CASH_SHIFTS, toMinutes } from "../services/cash-register/shifts.js";
 
-// Hora del día en 24 h. El módulo de horarios usa el mismo patrón para parsear;
-// acá se repite como regex de Zod para que el error salga por campo.
+// Hora del día en 24 h. El error sale por campo, así que el formulario del panel
+// puede marcar cuál de las tres horas está mal.
 const HHMM_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+// Los links de redes terminan en un `href` del storefront, que es público. `.url()`
+// sola NO alcanza: zod 4 valida con `new URL()` y eso acepta `javascript:` y
+// `data:` (ver lib/url.js). Sin este refine se puede guardar un XSS almacenado que
+// se dispara en el navegador de cualquier cliente de la tienda.
+const HTTP_URL_MESSAGE = "El link tiene que empezar con http:// o https://";
+
+// El WhatsApp es texto libre a propósito: el panel acepta tanto el número suelto
+// ("264 677 9473") como la URL de wa.me, y `normalizeWaPhone` resuelve las dos
+// formas. Por eso no lleva `.url()` — lo único que se le exige es que no traiga un
+// esquema ejecutable, que es la única forma de que ese campo haga daño en un href.
+const isPhoneOrHttpUrl = (value) => !value.includes(":") || isHttpUrl(value);
 
 export const getTenantConfig = z.object({
   tenantId: z.coerce
@@ -36,6 +51,29 @@ const sectionOverride = z
     density: z.enum(["compacto", "aireado"]).optional(),
   })
   .strict();
+
+/**
+ * El umbral de un estado: a los cuántos minutos la card se pone naranja (`warn`) y
+ * a los cuántos roja (`late`).
+ *
+ * `.strict()` por lo mismo que `sectionOverride`: una clave desconocida se rechaza
+ * en vez de guardarse como basura que después nadie lee.
+ */
+const slaTarget = z
+  .object({
+    warn: z.coerce
+      .number({ invalid_type_error: "warn debe ser un número" })
+      .int("warn debe ser un número entero de minutos")
+      .positive("warn debe ser mayor que cero"),
+    late: z.coerce
+      .number({ invalid_type_error: "late debe ser un número" })
+      .int("late debe ser un número entero de minutos")
+      .positive("late debe ser mayor que cero"),
+  })
+  .strict()
+  .refine((target) => target.warn < target.late, {
+    message: "warn tiene que ser menor que late",
+  });
 
 /** Las tres credenciales de Cloudinary, que viajan siempre juntas. */
 export const CLOUDINARY_CREDENTIAL_FIELDS = [
@@ -105,42 +143,49 @@ const updateTenantConfigObject = z
     socialInstagram: z
       .string({ invalid_type_error: "Instagram debe ser texto" })
       .url("Instagram debe ser una URL válida")
+      .refine(isHttpUrl, HTTP_URL_MESSAGE)
       .nullable()
       .optional(),
 
     socialTiktok: z
       .string({ invalid_type_error: "TikTok debe ser texto" })
       .url("TikTok debe ser una URL válida")
+      .refine(isHttpUrl, HTTP_URL_MESSAGE)
       .nullable()
       .optional(),
 
     socialFacebook: z
       .string({ invalid_type_error: "Facebook debe ser texto" })
       .url("Facebook debe ser una URL válida")
+      .refine(isHttpUrl, HTTP_URL_MESSAGE)
       .nullable()
       .optional(),
 
     socialTwitter: z
       .string({ invalid_type_error: "Twitter debe ser texto" })
       .url("Twitter debe ser una URL válida")
+      .refine(isHttpUrl, HTTP_URL_MESSAGE)
       .nullable()
       .optional(),
 
     socialYoutube: z
       .string({ invalid_type_error: "YouTube debe ser texto" })
       .url("YouTube debe ser una URL válida")
+      .refine(isHttpUrl, HTTP_URL_MESSAGE)
       .nullable()
       .optional(),
 
     socialPinterest: z
       .string({ invalid_type_error: "Pinterest debe ser texto" })
       .url("Pinterest debe ser una URL válida")
+      .refine(isHttpUrl, HTTP_URL_MESSAGE)
       .nullable()
       .optional(),
 
     socialWhatsapp: z
       .string({ invalid_type_error: "WhatsApp debe ser texto" })
       .max(20, "El número de WhatsApp es demasiado largo")
+      .refine(isPhoneOrHttpUrl, HTTP_URL_MESSAGE)
       .nullable()
       .optional(),
 
@@ -219,6 +264,37 @@ const updateTenantConfigObject = z
       .string({ invalid_type_error: "Shipping policy debe ser texto" })
       .max(2000, "Shipping policy es demasiada")
       .trim()
+      .nullable()
+      .optional(),
+
+    // ── Envío por escalones de distancia ────────────────────────────────────
+    // `deliveryPricingEnabled` (si se cobra o no) va en READONLY_TENANT_CONFIG_FIELDS,
+    // más abajo: prenderlo sin coords deja toda dirección fuera de zona. Estos
+    // cuatro solo cambian el PRECIO, nunca si la venta se puede hacer, así que el
+    // tenant los edita libremente.
+    deliveryOriginLat: z
+      .number({ invalid_type_error: "La latitud debe ser un número" })
+      .min(-90, "Latitud inválida")
+      .max(90, "Latitud inválida")
+      .nullable()
+      .optional(),
+
+    deliveryOriginLng: z
+      .number({ invalid_type_error: "La longitud debe ser un número" })
+      .min(-180, "Longitud inválida")
+      .max(180, "Longitud inválida")
+      .nullable()
+      .optional(),
+
+    deliveryDistanceFactor: z
+      .number({ invalid_type_error: "El factor de distancia debe ser un número" })
+      .min(1, "El factor de distancia no puede ser menor a 1")
+      .max(3, "El factor de distancia no puede ser mayor a 3")
+      .optional(),
+
+    deliveryFreeFrom: z
+      .number({ invalid_type_error: "El monto de envío gratis debe ser un número" })
+      .positive("El monto de envío gratis debe ser mayor a 0")
       .nullable()
       .optional(),
 
@@ -379,45 +455,72 @@ const updateTenantConfigObject = z
       .nullable()
       .optional(),
 
-    // Turnos de caja del tenant. `null` (o `[]`) = sin horario: la caja se abre y
-    // cierra 100% a mano. Con turnos cargados, un cobro en horario abre el turno
-    // solo y el turno queda con vencimiento — ver services/cash-register-schedule.js.
+    // A qué hora arranca cada turno de caja: `{ "morning": "06:00",
+    // "afternoon": "13:00", "night": "20:00" }`. `null` = los defaults del código.
     //
-    // Lo edita el tenant: es su horario de atención, cambia con la temporada, y un
-    // horario mal puesto no puede bloquear una venta (la apertura automática solo
-    // DESBLOQUEA cobros, nunca los impide).
-    cashSchedule: z
-      .array(
-        z
-          .object({
-            label: z
-              .string({ required_error: "El turno necesita un nombre" })
-              .min(1, "El nombre del turno no puede estar vacío")
-              .max(30, "El nombre del turno es demasiado largo")
-              .trim(),
-            from: z
-              .string({ required_error: "Falta la hora de inicio" })
-              .regex(HHMM_PATTERN, "La hora de inicio debe ser HH:MM (24 h)"),
-            to: z
-              .string({ required_error: "Falta la hora de fin" })
-              .regex(HHMM_PATTERN, "La hora de fin debe ser HH:MM (24 h)"),
-          })
-          .strict()
-      )
-      .max(MAX_SHIFTS, `No más de ${MAX_SHIFTS} turnos`)
-      // Un turno de 08:00 a 08:00 no se puede interpretar: ¿cero minutos o 24 h?
-      .refine((shifts) => shifts.every((shift) => shift.from !== shift.to), {
-        message: "Un turno no puede empezar y terminar a la misma hora",
+    // Tres horas de INICIO y no tres rangos `from`/`to`: el día queda partido en tres
+    // sin huecos ni solapes POSIBLES, así que acá no hay que validar solapamiento —
+    // que era la mitad de lo que ocupaba el `cashSchedule` que se borró.
+    //
+    // Lo edita el tenant, igual que `orderSlaTargets`: decide qué turno viene
+    // presugerido al abrir la caja y nada más. No abre turnos ni bloquea cobros, así
+    // que un horario mal puesto solo propone un nombre equivocado, que la persona
+    // corrige con un toque al abrir.
+    cashShiftStarts: z
+      .object({
+        morning: z
+          .string({ required_error: "Falta la hora del turno matutino" })
+          .regex(HHMM_PATTERN, "La hora del turno matutino debe ser HH:MM (24 h)"),
+        afternoon: z
+          .string({ required_error: "Falta la hora del turno vespertino" })
+          .regex(HHMM_PATTERN, "La hora del turno vespertino debe ser HH:MM (24 h)"),
+        night: z
+          .string({ required_error: "Falta la hora del turno nocturno" })
+          .regex(HHMM_PATTERN, "La hora del turno nocturno debe ser HH:MM (24 h)"),
       })
-      // Dos turnos que se pisan hacen ambigua la pregunta "¿en qué turno estamos?".
-      // Se rechaza acá en vez de resolverlo con una regla arbitraria en runtime.
-      .superRefine((shifts, ctx) => {
-        const overlap = findScheduleOverlap(parseSchedule(shifts));
-        if (overlap) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: `Los turnos "${overlap.a}" y "${overlap.b}" se solapan`,
-          });
+      .strict()
+      // Dos turnos que arrancan a la misma hora hacen ambigua la pregunta "¿en qué
+      // turno estamos?". Se rechaza acá en vez de resolverlo con una regla
+      // arbitraria en runtime.
+      .refine(
+        (starts) => new Set(Object.values(starts).map(toMinutes)).size === CASH_SHIFTS.length,
+        { message: "Los tres turnos tienen que arrancar a horas distintas" }
+      )
+      .nullable()
+      .optional(),
+
+    // Tiempos que el negocio tolera por estado, en minutos: el semáforo del
+    // tablero de órdenes. `{ "PROCESSING": { "warn": 20, "late": 35 } }` = una
+    // orden preparándose hace 25 minutos sale naranja, hace 40 sale roja.
+    //
+    // El mapa es PARCIAL a propósito: un estado ausente no se pinta, y `null` o
+    // `{}` dejan el tablero entero neutro. El reloj se mide desde
+    // `statusChangedAt` (la última transición), que el listado del backoffice
+    // devuelve por fila — ver controllers/orders.js.
+    //
+    // Lo edita el tenant, a diferencia de los campos de flujo de venta: es su
+    // tolerancia operativa, y un umbral mal puesto no traba ninguna venta, solo
+    // cambia un color.
+    //
+    // NO se usa `z.record(z.enum(ORDER_STATUS_CODES), ...)`: en Zod 4 un record
+    // con clave enum exige que estén TODAS las claves, así que guardar solo `NEW`
+    // fallaría pidiendo los otros cuatro (la misma trampa que documenta
+    // `themeSections` unos campos más arriba). El chequeo de códigos va aparte,
+    // que además permite decir CUÁL estado no existe.
+    orderSlaTargets: z
+      .record(z.string(), slaTarget)
+      .superRefine((targets, ctx) => {
+        for (const code of Object.keys(targets)) {
+          if (!ORDER_STATUS_CODES.includes(code)) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: [code],
+              // Un código que no existe se rechaza en vez de guardarse: si no,
+              // queda en la config sin pintar nunca nada, y el que lo cargó no
+              // tiene forma de enterarse de que se equivocó.
+              message: `El estado "${code}" no existe. Válidos: ${ORDER_STATUS_CODES.join(", ")}`,
+            });
+          }
         }
       })
       .nullable()
@@ -449,6 +552,7 @@ export const updateTenantConfig = updateTenantConfigObject
     }
   })
   .superRefine(cloudinaryCredentialsTogether)
+  .superRefine(deliveryOriginTogether)
   .refine((data) => Object.values(data).some((value) => value !== undefined), {
     message: "No hay cambios para actualizar",
   });
@@ -499,6 +603,28 @@ function cloudinaryCredentialsTogether(data, ctx) {
   }
 }
 
+/**
+ * Media coordenada del local no es un origen (mismo CHECK que
+ * `TenantConfig_delivery_origin_pair_check` en la DB). Solo cubre el caso en
+ * que AMBOS campos vienen en el mismo PATCH: si solo viene uno, hace falta el
+ * valor que ya está en DB para saber si el resultado queda coherente, y eso lo
+ * valida `TenantConfigModel.update` (services/tenant-config.js), que sí lo
+ * tiene a mano.
+ */
+function deliveryOriginTogether(data, ctx) {
+  const latProvided = data.deliveryOriginLat !== undefined;
+  const lngProvided = data.deliveryOriginLng !== undefined;
+  if (!latProvided || !lngProvided) return;
+
+  if ((data.deliveryOriginLat === null) !== (data.deliveryOriginLng === null)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["deliveryOriginLng"],
+      message: "deliveryOriginLat y deliveryOriginLng se cargan o se borran juntos",
+    });
+  }
+}
+
 // Campos actualizables, derivados del schema: el controller arma el `data` de
 // persistencia a partir de esta lista, así agregar un campo nuevo al schema
 // (y al modelo Prisma) basta para que fluya sin tocar el whitelist a mano.
@@ -515,7 +641,7 @@ export const UPDATABLE_TENANT_CONFIG_FIELDS = Object.keys(
  *
  * El mecanismo de bloqueo es **estar afuera de `updateTenantConfigObject`**, no un
  * chequeo de rol: `PATCH /tenant-config/:tenantId` corre con
- * `requireRole(["ADMIN"])` y ese ADMIN es el del propio tenant, así que el rol no
+ * `requirePermission(PERMISSIONS.CONFIGURACION)` y ese ADMIN es el del propio tenant, así que el rol no
  * alcanza para distinguirlo de nosotros. Se setean con un perfil
  * (`services/tenant-profiles.js`) al crear el tenant, y después con
  * `prisma/set-tenant-profile.js`.
@@ -541,6 +667,13 @@ export const READONLY_TENANT_CONFIG_FIELDS = [
   // impactar en el arqueo sin que nadie se enterara. Se setea con
   // `prisma/set-cash-register.js`.
   "cashRegisterEnabled",
+  // Si el envío se cobra por escalones o se coordina por fuera. Misma clase que
+  // storeMode: prenderlo sin escalones cargados deja TODA dirección fuera de
+  // zona (OUT_OF_DELIVERY_RANGE) y el tenant se queda sin ventas de delivery
+  // sin un error que se lo explique. Los parámetros del cálculo (origen,
+  // factor, envío gratis desde) sí los edita el tenant — solo cambian el
+  // PRECIO, nunca si la venta se puede hacer.
+  "deliveryPricingEnabled",
 ];
 
 export const updateTenantConfigLogo = z.object({

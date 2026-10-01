@@ -1,4 +1,5 @@
 import { ProductModel } from "../services/productos.js";
+import { can, PERMISSIONS } from "../lib/permissions.js";
 import {
   deleteCloudinaryImage,
   uploadImageToCloudinary,
@@ -24,7 +25,7 @@ export class productsController {
         offset,
       } = req.search;
 
-      const isAdmin = req.user?.role === "ADMIN" || req.user?.role === "STAFF";
+      const isAdmin = can(req.user?.role, PERMISSIONS.CATALOGO);
 
       const pagination = await ProductModel.getAll({
         tenantId: req.tenantId,
@@ -101,6 +102,7 @@ export class productsController {
         price,
         compareAtPrice,
         stock,
+        saleUnit,
         img,
         isActive,
         type,
@@ -126,6 +128,7 @@ export class productsController {
         price,
         compareAtPrice,
         stock,
+        saleUnit,
         img: uploadedImage?.img ?? img,
         imgPublicId: uploadedImage?.imgPublicId ?? null,
         isActive,
@@ -169,6 +172,7 @@ export class productsController {
         categoryId,
         price,
         compareAtPrice,
+        saleUnit,
         img,
         isActive,
         type,
@@ -204,6 +208,7 @@ export class productsController {
           categoryId,
           price,
           compareAtPrice,
+          saleUnit,
           isActive,
           type,
           variants,

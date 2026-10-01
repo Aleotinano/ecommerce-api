@@ -1,0 +1,11 @@
+-- "Abona con $20.000": con cuánto paga el cliente cuando hay efectivo de por medio.
+--
+-- El vuelto NO se guarda: se deriva de lo que todavía falta cobrar por la vía CASH
+-- (`paymentSummary` en services/orders/state.js). Guardar el número calculado sería
+-- tener dos fuentes para la misma plata, y la de abajo cambia cada vez que se
+-- registra un cobro parcial.
+--
+-- Nullable y sin default a propósito: "no dijo con cuánto abona" es el caso normal
+-- —toda transferencia pura, y todas las órdenes que ya existen— y es distinto de
+-- "abona con $0", que no significa nada.
+ALTER TABLE "Order" ADD COLUMN "cashChangeFor" DOUBLE PRECISION;

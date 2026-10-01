@@ -1,6 +1,7 @@
 import prisma from "../lib/prisma.js";
 import { createError } from "../helpers/error.js";
 import { roundMoney } from "../helpers/price.js";
+import { QTY_EPS } from "../helpers/sale-unit.js";
 import { invalidateProductsCache } from "./productos.js";
 
 /**
@@ -28,11 +29,17 @@ export async function getPromoTiersByProduct(client, tenantId, productIds) {
   return map;
 }
 
-/** Escalón con mayor `minQty` que `quantity` todavía cumple, o `null` si ninguno. */
+/**
+ * Escalón con mayor `minQty` que `quantity` todavía cumple, o `null` si ninguno.
+ *
+ * `quantity` puede ser una suma de cantidades fraccionadas (3 kg armados de 1,5 + 1,5),
+ * así que la comparación lleva tolerancia: sin ella, un 2.9999999999999996 pierde el
+ * escalón de "3 o más" y el cliente no ve el descuento que le corresponde.
+ */
 export function pickPromoTier(tiers, quantity) {
   let best = null;
   for (const tier of tiers ?? []) {
-    if (quantity >= tier.minQty && (!best || tier.minQty > best.minQty)) {
+    if (quantity + QTY_EPS >= tier.minQty && (!best || tier.minQty > best.minQty)) {
       best = tier;
     }
   }

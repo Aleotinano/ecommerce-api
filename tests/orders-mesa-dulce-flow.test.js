@@ -72,9 +72,14 @@ describe("pedido en efectivo, retiro en el local", () => {
       .send({});
 
     expect(review.status).toBe(200);
-    expect(review.body.order.status).toBe("PROCESSING");
+    // Revisar ya no avanza sola: deja la orden lista (sin blockers) y una
+    // persona la manda a producir.
+    expect(review.body.order.status).toBe("NEW");
     expect(review.body.order.blockers).toEqual([]);
 
+    expect((await patch(orderId, "PROCESSING")).body.order.status).toBe(
+      "PROCESSING"
+    );
     expect((await patch(orderId, "READY")).body.order.status).toBe("READY");
 
     // Entregar es cobrar: la plata del mostrador entra en el mismo movimiento que
@@ -155,13 +160,17 @@ describe("pedido por transferencia, con envío", () => {
       .send({});
 
     expect(confirmada.status).toBe(200);
-    expect(confirmada.body.order.status).toBe("PROCESSING");
+    // La transferencia destraba el guard, pero no mueve `status` sola.
+    expect(confirmada.body.order.status).toBe("NEW");
 
     const { body } = await detalle(orderId);
     expect(body.payments).toHaveLength(1);
     expect(body.payments[0].channel).toBe("TRANSFER");
     expect(body.payment.settled).toBe(true);
 
+    expect((await patch(orderId, "PROCESSING")).body.order.status).toBe(
+      "PROCESSING"
+    );
     expect((await patch(orderId, "COMPLETED")).body.order.status).toBe("COMPLETED");
   });
 
@@ -223,10 +232,12 @@ describe("pedido mixto", () => {
       .set("Cookie", cookie)
       .send({});
 
-    expect(transferencia.body.order.status).toBe("PROCESSING");
-    // Cobrada la parte transferida, pero la orden NO está saldada.
+    // Cobrada la parte transferida, pero la orden NO está saldada — y ya no
+    // avanza sola: sigue en NEW hasta que una persona la mueva.
+    expect(transferencia.body.order.status).toBe("NEW");
     expect(transferencia.body.order.paymentStatus).toBe("DEPOSIT_PAID");
 
+    await patch(orderId, "PROCESSING");
     await patch(orderId, "READY");
 
     // Al entregar entra lo que faltaba: solo la parte en efectivo, porque la

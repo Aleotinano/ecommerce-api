@@ -10,7 +10,7 @@ lado: backend
 > [!note] Implementado (backend, 2026-07-29)
 > `services/tenant-profiles.js` (módulo puro), columnas `paymentMethodsEnabled` /
 > `fulfillmentMethodsEnabled` en `TenantConfig` (migración `20260729212531_add_tenant_order_flow`),
-> guard `assertMethodEnabled` en `services/orders.js`, script de operación
+> guard `assertMethodEnabled` en `services/orders/internal/guards.js`, script de operación
 > `prisma/set-tenant-profile.js`. Tests: `tests/tenant-profiles.test.js` (sin base) y
 > `tests/orders-payment-methods.test.js`.
 
@@ -29,7 +29,7 @@ tenant, su `TenantConfig` nacía con solo `tenantId` + `storeName`: todo lo dem�
 `@default()` del schema Prisma, que son un único set global. No había forma de tener varios "kits de
 arranque".
 
-Un perfil es ese kit: un nombre que resuelve de una los cuatro campos que definen el flujo de venta.
+Un perfil es ese kit: un nombre que resuelve de una los seis campos que definen el flujo de venta.
 
 ## Los tres perfiles
 
@@ -63,26 +63,32 @@ Cómo se traduce cada uno en el motor, sin que haya que configurarlo aparte:
   es cuándo se produce un pedido y cuánta plata se exige antes, así que un cambio retroactivo
   significaría que una orden tomada la semana pasada deja de poder producirse porque alguien tocó un
   archivo. La fuente de verdad son siempre las columnas.
-- **No es configuración del tenant.** Los cuatro campos son de solo lectura para el dueño de la
+- **No es configuración del tenant.** Los seis campos son de solo lectura para el dueño de la
   tienda (ver [[TenantConfig]] → "Dos clases de campo"). Los configuramos nosotros, cliente por
   cliente.
 - **No es un catálogo cerrado.** Agregar un perfil es esperado y no rompe nada (ver "Cómo agregar un
   perfil"). Lo que no debería crecer es la *cantidad de ejes*: si un cliente nuevo necesita un campo
   que no existe, eso sí es un cambio de contrato.
-- **No incluye el módulo de [[Caja]].** `cashRegisterEnabled` es de la misma clase (lo configuramos
-  nosotros, y prendido cambia si se puede cobrar), pero **no** entra en el perfil a propósito: si
-  entrara, reaplicar un perfil apagaría la caja de un tenant que la tiene prendida. Va por
-  `prisma/set-cash-register.js`.
+- **Incluye el módulo de [[Caja]], pero solo hacia arriba** (2026-08-20). `cashRegisterEnabled` entra
+  al perfil —una tienda que vende necesita la caja desde el día uno— y se aplica de forma
+  **monótona**: al crear el tenant se materializa como cualquier otro campo, pero al **reaplicar** un
+  perfil solo puede prenderla, nunca apagarla. Ni siquiera `carta`, que la trae en `false`, se la
+  apaga a un tenant que ya la tiene prendida: reaplicar un perfil es algo que se hace para tocar los
+  métodos de pago o la seña, y no puede dejar sin módulo de caja a un local con turnos abiertos y
+  movimientos cargados. Para apagarla está `prisma/set-cash-register.js <slug> off`, que lo dice en
+  el nombre. Cuando la reaplicación prende la caja, siembra el catálogo de etiquetas.
 
-## Los cuatro campos
+## Los seis campos
 
 Viven en `TenantConfig` y son el contrato completo de un perfil:
 
 ```prisma
+storeMode                 String               @default("SHOP")
 paymentMethodsEnabled     OrderPaymentMethod[] @default([CASH, TRANSFER, MIXED])
 fulfillmentMethodsEnabled FulfillmentMethod[]  @default([DELIVERY, PICKUP])
 depositEnabled            Boolean              @default(false)
 depositPercentage         Int                  @default(50)
+cashRegisterEnabled       Boolean              @default(false)
 ```
 
 Arrays de **enum** y no `String[]`: la validación la hace Postgres, no la buena memoria del caller.
@@ -90,6 +96,14 @@ Arrays de **enum** y no `String[]`: la validación la hace Postgres, no la buena
 Los `@default()` son lo que hizo segura la migración — reproducen el comportamiento anterior a que
 las columnas existieran, así que ningún tenant cambió de conducta al aplicarla, y un tenant recién
 creado no queda inservible antes de que lo configuremos.
+
+**`cashRegisterEnabled` es la única divergencia deliberada entre el default de la columna (`false`) y
+el perfil `estandar` (`true`).** No es un olvido, y hay un test que falla si alguien alinea los dos
+lados (`tests/tenant-profiles.test.js`). Cubren cosas distintas: la columna cubre al tenant que
+todavía no tiene fila de config, y ahí `false` es lo correcto porque prender la caja cambia si se
+puede cobrar; el perfil describe cómo queremos que **arranque una tienda**, y ahí la respuesta es que
+sí. Los dos primeros clientes de producción salieron a la calle sin caja justamente porque prenderla
+era un segundo paso que había que recordar.
 
 ## Cómo se aplica
 
@@ -104,8 +118,8 @@ Tres vías, **ninguna expuesta por HTTP**:
    node prisma/set-tenant-profile.js mesa-dulce estandar
    ```
    Sin argumentos lista los perfiles y el flujo actual de cada tenant, que es la forma rápida de
-   auditar cómo está configurado el sistema. Es idempotente y solo toca los cuatro campos: branding,
-   tema, SEO y contacto quedan intactos.
+   auditar cómo está configurado el sistema. Es idempotente y solo toca los seis campos —con la caja
+   aplicada de forma monótona, ver arriba—: branding, tema, SEO y contacto quedan intactos.
 3. **En los seeds** — `prisma/seed-tenant-config.js` tiene un `tenantProfileSeeds` por slug, separado
    de `tenantConfigSeeds` (que es branding). La config de un tenant sembrado es "perfil + branding".
 
@@ -128,7 +142,7 @@ Tres vías, **ninguna expuesta por HTTP**:
 - **Una lista vacía se lee como "todo habilitado", no como "nada".** Es el comportamiento anterior a
   las columnas, y evita que una config a medio migrar deje al tenant sin poder vender. Está cubierto
   por test.
-- **El guard corre en dos lugares** (`assertMethodEnabled`, `services/orders.js`):
+- **El guard corre en dos lugares** (`assertMethodEnabled`, `services/orders/internal/guards.js`):
   - `OrderModel.create`, **antes** de abrir la transacción — un método no habilitado corta el
     checkout sin tocar stock ni vaciar el [[Carrito]], así el cliente corrige el método y reintenta
     sin rearmar el pedido.
@@ -154,7 +168,7 @@ puede**, no solo que esto no.
 
 ## Cómo agregar un perfil
 
-1. Sumar la clave a `TENANT_PROFILES` en `services/tenant-profiles.js`, con los cuatro campos.
+1. Sumar la clave a `TENANT_PROFILES` en `services/tenant-profiles.js`, con los seis campos.
 2. Nada más. No hay migración, no hay Zod, no hay endpoint: el script y `register` lo toman solo, y
    `tests/tenant-profiles.test.js` ya valida la forma de todos los perfiles en bloque.
 
@@ -163,16 +177,17 @@ Si el perfil nuevo necesitara un campo que no existe, ahí sí hay que tocar Pri
 
 ## Dependencias
 
-- **Depende de**: [[TenantConfig]] (las cuatro columnas y la separación editable/nuestro),
+- **Depende de**: [[TenantConfig]] (las seis columnas y la separación editable/nuestro),
   [[Usuarios y Auth]] (`register` aplica el perfil).
 - **Lo consume**: [[Órdenes]] (`create` y `reviewOrder` validan contra los métodos habilitados y
   resuelven la seña).
-- **Lo lee el storefront**: `GET /store/config` devuelve los cuatro campos, para pintar el checkout
-  solo con los métodos que el tenant acepta.
+- **Lo lee el storefront**: `GET /store/config` devuelve los seis campos, para pintar el checkout
+  solo con los métodos que el tenant acepta. Qué filtra cada uno está en
+  `front-md-guia/FRONTEND_STORE_FLAGS.md`.
 - **Relacionado**: [[Producción sin cuentas (propuesta)]] — misma decisión de fondo (la
   configuración del cliente la manejamos nosotros, no hay autoservicio) aplicada a las cuentas. Y
-  [[Caja]], que usa el mismo mecanismo de solo-lectura + script pero **fuera** del perfil (ver "Lo
-  que NO es").
+  [[Caja]], que usa el mismo mecanismo de solo-lectura + script y desde 2026-08-20 entra al perfil,
+  aunque solo hacia arriba (ver "Lo que NO es").
 
 ## Deuda técnica / cosas raras
 
@@ -188,7 +203,7 @@ Si el perfil nuevo necesitara un campo que no existe, ahí sí hay que tocar Pri
   edita una orden vieja. En la práctica no pasó; vale saberlo antes de cambiarle el perfil a un
   tenant con pedidos abiertos.
 - `[riesgo]` **`TenantConfig.allowCartGuest` sigue sin efecto** y ahora conviven con campos de flujo
-  que sí se leen. Un flag decorativo al lado de cuatro que no lo son invita a asumir que este
+  que sí se leen. Un flag decorativo al lado de cinco que no lo son invita a asumir que este
   también se respeta. No es de este módulo, pero se agrava con él — ver ARCHITECTURE §11.
 
 ## Preguntas abiertas / mejoras candidatas

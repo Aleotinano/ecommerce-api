@@ -1,5 +1,20 @@
+import { roundQuantity } from "./sale-unit.js";
+
 /** Redondea un monto a 2 decimales (el modelo usa Float). */
 export const roundMoney = (n) => Math.round(n * 100) / 100;
+
+/**
+ * Lo que sale una línea: su precio unitario por su cantidad, redondeado.
+ *
+ * Existe como helper —y no como un `price * quantity` suelto en cada lugar— porque hay
+ * NUEVE sitios que calculan esto: el total de la orden, cuatro respuestas HTTP, el
+ * Excel, dos acumuladores de estadísticas y el texto de WhatsApp. Mientras `quantity`
+ * fue entero daba igual: todos arrastraban el mismo número crudo y coincidían por
+ * casualidad. Con cantidad fraccionada (0,1 kg a $24.000 da 2400.0000000000005) el
+ * redondeo deja de ser cosmético, y si un solo sitio redondeara distinto que el total,
+ * los subtotales de una pantalla dejarían de sumar lo que se cobró.
+ */
+export const lineSubtotal = (price, quantity) => roundMoney(price * quantity);
 
 /**
  * Precio efectivo de una línea, según el tipo de producto (`Product.type`):
@@ -18,14 +33,18 @@ export function getProductPrice(variant, product) {
 /**
  * Stock efectivo de una línea, según el tipo de producto:
  * - COMBO: `null` — no tiene stock propio, se valida/descuenta sobre los componentes
- *   elegidos (ver services/combos.js, services/orders.js).
+ *   elegidos (ver services/combos.js, services/orders/internal/pricing.js).
  * - PRODUCTO: `variant.stock`.
  */
 export function resolveProductStock(product, variant) {
   if (product?.type === "COMBO") {
     return null;
   }
-  return variant?.stock ?? 0;
+  // Redondeado al gramo porque el stock es Float y se descuenta de a poco: restar 0,1
+  // diez veces de 1 kg no deja 0 sino 1.39e-16, y ese resto fantasma hace que un
+  // producto agotado siga contestando "hay stock". El descuento en la base sigue siendo
+  // el valor exacto (ver decrementLineStock): acá se redondea para LEER, no para vender.
+  return roundQuantity(variant?.stock ?? 0);
 }
 
 /**

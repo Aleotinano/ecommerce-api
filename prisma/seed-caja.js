@@ -27,8 +27,9 @@ import prisma from "../lib/prisma.js";
 import { closeRedis } from "../lib/redis.js";
 import { roundMoney } from "../helpers/price.js";
 import { CartModel } from "../services/cart.js";
-import { OrderModel } from "../services/orders.js";
-import { CashRegisterModel } from "../services/cash-register.js";
+import { OrderModel } from "../services/orders/index.js";
+import { CashRegisterModel } from "../services/cash-register/index.js";
+import { elegirVariantes } from "./lib/seed-helpers.js";
 
 const DEFAULT_SLUG = "mesa-dulce";
 const APERTURA_DEFAULT = 20000;
@@ -151,11 +152,11 @@ const ESCENARIOS = [
 // esperado del cajón en negativo, y entonces el turno arranca con la advertencia
 // puesta — que es un caso real, pero no el que uno quiere ver cada vez que siembra.
 const MOVIMIENTOS_MANUALES = [
-  { categoria: "sueldos", type: "EXPENSE", channel: "CASH", amount: 4500, payee: "Carla — jornada" },
-  { categoria: "insumos", type: "EXPENSE", channel: "CASH", amount: 1850, payee: "Distribuidora San Juan" },
-  { categoria: "proveedores", type: "EXPENSE", channel: "TRANSFER", amount: 6200, payee: "Chocolatería del Centro" },
-  { categoria: "aporte-cambio", type: "INCOME", channel: "CASH", amount: 1500, note: "Cambio para el fin de semana" },
-  { categoria: "retiro", type: "EXPENSE", channel: "CASH", amount: 3000, note: "Retiro del dueño" },
+  { categoria: "sueldos", channel: "CASH", amount: 4500, payee: "Carla — jornada" },
+  { categoria: "insumos", channel: "CASH", amount: 1850, payee: "Distribuidora San Juan" },
+  { categoria: "proveedores", channel: "TRANSFER", amount: 6200, payee: "Chocolatería del Centro" },
+  { categoria: "aporte-cambio", channel: "CASH", amount: 1500, note: "Cambio para el fin de semana" },
+  { categoria: "retiro", channel: "CASH", amount: 3000, note: "Retiro del dueño" },
 ];
 
 const plata = (n) =>
@@ -232,34 +233,6 @@ const PASOS = {
 };
 
 // ─── Armado ──────────────────────────────────────────────────────────────────
-
-/**
- * El catálogo con el que se arman los pedidos: variantes activas, de productos
- * PRODUCTO (los COMBO entran por otra puerta del carrito) y con stock de sobra —
- * completar una orden descuenta stock, y una demo que se cae por falta de stock no
- * prueba nada de la caja.
- */
-async function elegirVariantes(tenantId, cantidad) {
-  const variantes = await prisma.productVariant.findMany({
-    where: {
-      tenantId,
-      isActive: true,
-      stock: { gte: 15 },
-      product: { isActive: true, type: "PRODUCTO" },
-    },
-    include: { product: { select: { id: true, name: true } } },
-    orderBy: { id: "asc" },
-    take: cantidad,
-  });
-
-  if (!variantes.length) {
-    throw new Error(
-      "El tenant no tiene productos con stock para armar pedidos. Corré primero el seed del catálogo."
-    );
-  }
-
-  return variantes;
-}
 
 /** Checkout real: carrito + `OrderModel.create`, la misma puerta que el storefront. */
 async function crearOrden({ tenant, customerId, escenario, variantes }) {
@@ -362,18 +335,14 @@ async function correrEscenario({ tenant, customerId, adminId, escenario, variant
  * exactamente lo que la caja no permite (y lo que arruinaría un arqueo en curso).
  */
 async function asegurarTurno({ tenantId, adminId, apertura }) {
-  // Primero el camino real: si el tenant tiene horario, el turno lo abre solo — el
-  // mismo llamado que hace un cobro. También cierra el que quedó vencido de ayer.
-  await CashRegisterModel.ensureScheduledSession({ tenantId, actorId: adminId });
-
   const abierta = await prisma.cashRegisterSession.findFirst({
     where: { tenantId, status: "OPEN" },
   });
 
   if (abierta) {
     console.log(
-      `  -> se usa el turno #${abierta.id} que ya estaba abierto` +
-        `${abierta.label ? ` (${abierta.label})` : ""}, apertura ${plata(abierta.openingAmount)}`
+      `  -> se usa el turno #${abierta.id} que ya estaba abierto, ` +
+        `apertura ${plata(abierta.openingAmount)}`
     );
     return abierta;
   }
@@ -381,7 +350,6 @@ async function asegurarTurno({ tenantId, adminId, apertura }) {
   const sesion = await CashRegisterModel.open({
     tenantId,
     openingAmount: apertura,
-    openingTransferAmount: 0,
     openedById: adminId,
     note: "Apertura del script de prueba de caja",
   });
@@ -411,7 +379,6 @@ async function cargarMovimientosManuales({ tenantId, adminId }) {
 
     await CashRegisterModel.addMovement({
       tenantId,
-      type: movimiento.type,
       channel: movimiento.channel,
       amount: movimiento.amount,
       categoryId: categoria.id,
@@ -572,7 +539,7 @@ export async function seedCaja({ slug = DEFAULT_SLUG, reset = false, apertura = 
   // El arqueo se lee por la misma vía que lo lee el panel, no recalculado acá: si
   // el número que imprime este script no fuera el mismo que muestra `GET /current`,
   // el script mentiría justo sobre lo que vino a probar.
-  const actual = await CashRegisterModel.getCurrent({ tenantId: tenant.id, actorId: admin.id });
+  const actual = await CashRegisterModel.getCurrent({ tenantId: tenant.id });
   const porTipo = {};
 
   for (const movimiento of actual.movements) {
@@ -587,7 +554,7 @@ export async function seedCaja({ slug = DEFAULT_SLUG, reset = false, apertura = 
   })`);
   console.log(`  apertura cajón:         ${plata(actual.openingAmount)}`);
   console.log(`  esperado en el cajón:   ${plata(actual.totals.expectedCashAmount)}`);
-  console.log(`  esperado en la cuenta:  ${plata(actual.totals.expectedTransferAmount)}`);
+  console.log(`  movido por transf.:     ${plata(actual.totals.transferTotal)}`);
   console.log(
     `  el cierre archiva:      ${actual.ordersToClose?.toArchive ?? 0} órdenes ` +
       `(${actual.ordersToClose?.staysOpen ?? 0} siguen abiertas, ` +

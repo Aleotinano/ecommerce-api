@@ -4,12 +4,14 @@ import { fileURLToPath } from "node:url";
 
 import {
   CASH_MOVEMENT_SIGN,
-  MANUAL_MOVEMENT_TYPES,
   buildArqueo,
+  hoursOpen,
   isExpectedNegative,
+  isStaleSession,
   signedAmount,
   summarizeMovements,
-} from "../services/cash-register-math.js";
+} from "../services/cash-register/math.js";
+import { STALE_SESSION_HOURS } from "../services/cash-register/internal/constants.js";
 
 // El módulo es puro: no toca DB, así que este archivo corre sin base.
 
@@ -104,38 +106,50 @@ describe("buildArqueo", () => {
     expect(arqueo.cashDifference).toBe(-100);
   });
 
-  it("el saldo de transferencias tiene su propio arqueo, con la apertura adentro", () => {
+  it("cuánto se movió: por vía y en total, SIN el fondo de apertura", () => {
+    // La otra pregunta que contesta el turno, y la que no hay que sumar con el
+    // arqueo: la apertura ya estaba en el cajón, no es actividad de hoy.
+    const arqueo = buildArqueo({
+      openingAmount: 5000,
+      movements: [
+        mov("INCOME", 1000),
+        mov("EXPENSE", 400),
+        mov("ORDER_PAYMENT", 8000, { channel: "TRANSFER" }),
+      ],
+    });
+
+    expect(arqueo.cashNet).toBe(600);
+    expect(arqueo.transferTotal).toBe(8000);
+    expect(arqueo.movedTotal).toBe(8600);
+    // El esperado SÍ incluye la apertura: son números distintos a propósito.
+    expect(arqueo.expectedCashAmount).toBe(5600);
+  });
+
+  it("un turno sin movimientos movió 0, aunque haya abierto con plata", () => {
+    const arqueo = buildArqueo({ openingAmount: 9000, movements: [] });
+
+    expect(arqueo.movedTotal).toBe(0);
+    expect(arqueo.cashNet).toBe(0);
+    expect(arqueo.expectedCashAmount).toBe(9000);
+  });
+
+  it("lo que entró por transferencia se informa, no se arquea", () => {
+    // La caja cuenta el cajón. El banco no se cuenta: `transferTotal` es el NETO
+    // que se movió por transferencia en el turno, y no tiene contado ni diferencia.
     const arqueo = buildArqueo({
       openingAmount: 1000,
-      openingTransferAmount: 20_000,
       movements: [
         mov("ORDER_PAYMENT", 8000, { channel: "TRANSFER" }),
         mov("EXPENSE", 3000, { channel: "TRANSFER" }),
       ],
       countedCashAmount: 1000,
-      countedTransferAmount: 25_000,
     });
 
-    // `transferTotal` es el NETO del turno; `expectedTransferAmount`, el SALDO.
     expect(arqueo.transferTotal).toBe(5000);
-    expect(arqueo.expectedTransferAmount).toBe(25_000);
-    expect(arqueo.countedTransferAmount).toBe(25_000);
-    expect(arqueo.transferDifference).toBe(0);
+    expect(arqueo).not.toHaveProperty("countedTransferAmount");
+    expect(arqueo).not.toHaveProperty("transferDifference");
     // Y el efectivo no se entera de nada de esto.
     expect(arqueo.expectedCashAmount).toBe(1000);
-  });
-
-  it("sin contar el banco, la diferencia de transferencias es null y no 0", () => {
-    // 0 diría "cuadró", y nadie miró.
-    const arqueo = buildArqueo({
-      openingTransferAmount: 4000,
-      movements: [mov("ORDER_PAYMENT", 1000, { channel: "TRANSFER" })],
-      countedCashAmount: 0,
-    });
-
-    expect(arqueo.expectedTransferAmount).toBe(5000);
-    expect(arqueo.countedTransferAmount).toBeNull();
-    expect(arqueo.transferDifference).toBeNull();
   });
 
   it("una transferencia no cambia el efectivo esperado", () => {
@@ -213,6 +227,35 @@ describe("expectedNegative", () => {
   });
 });
 
+describe("la caja que nadie cerró", () => {
+  const abierta = (horas) => ({
+    status: "OPEN",
+    openedAt: new Date(Date.now() - horas * 60 * 60 * 1000),
+  });
+
+  it("cuenta las horas que lleva abierta, con un decimal", () => {
+    expect(hoursOpen(new Date(Date.now() - 90 * 60 * 1000))).toBe(1.5);
+  });
+
+  it("una fecha futura no da horas negativas", () => {
+    expect(hoursOpen(new Date(Date.now() + 60 * 60 * 1000))).toBe(0);
+  });
+
+  it("recién abierta no está olvidada; pasado el umbral sí", () => {
+    expect(isStaleSession(abierta(STALE_SESSION_HOURS - 1))).toBe(false);
+    expect(isStaleSession(abierta(STALE_SESSION_HOURS + 1))).toBe(true);
+  });
+
+  it("justo en el umbral ya cuenta: el aviso no se queda a un minuto", () => {
+    expect(isStaleSession(abierta(STALE_SESSION_HOURS))).toBe(true);
+  });
+
+  it("un turno cerrado nunca está olvidado, por viejo que sea", () => {
+    expect(isStaleSession({ ...abierta(100), status: "CLOSED" })).toBe(false);
+    expect(isStaleSession(null)).toBe(false);
+  });
+});
+
 // El test que importa a largo plazo: si mañana se agrega un tipo de movimiento al
 // enum y nadie le define el signo, el arqueo empieza a mentir. Que falle acá.
 describe("CASH_MOVEMENT_SIGN cubre todo el enum de Prisma", () => {
@@ -233,11 +276,5 @@ describe("CASH_MOVEMENT_SIGN cubre todo el enum de Prisma", () => {
       .filter(Boolean);
 
     expect(values.sort()).toEqual(Object.keys(CASH_MOVEMENT_SIGN).sort());
-  });
-
-  it("los tipos manuales son un subconjunto del enum", () => {
-    for (const type of MANUAL_MOVEMENT_TYPES) {
-      expect(CASH_MOVEMENT_SIGN[type]).toBeDefined();
-    }
   });
 });

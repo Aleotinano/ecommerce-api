@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { TenantConfigController } from "../controllers/tenant-config.js";
 import { verifyToken, attachUser } from "../middleware/auth.js";
-import { requireRole } from "../middleware/role.js";
+import { requirePermission } from "../middleware/permission.js";
+import { PERMISSIONS } from "../lib/permissions.js";
 import { validate } from "../middleware/validate.js";
 import {
   uploadImage,
@@ -16,7 +17,6 @@ import {
 
 export const tenantConfigRouter = Router();
 
-const roleRequired = ["ADMIN"];
 
 const validation = {
   getId: validate({ params: getTenantConfig }),
@@ -35,7 +35,7 @@ tenantConfigRouter.get(
 tenantConfigRouter.patch(
   "/:tenantId",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CONFIGURACION),
   validation.update,
   TenantConfigController.update
 );
@@ -43,7 +43,7 @@ tenantConfigRouter.patch(
 tenantConfigRouter.patch(
   "/:tenantId/logo",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CONFIGURACION),
   uploadImage,
   normalizeMultipartBody,
   validation.uploadLogo,
@@ -53,7 +53,7 @@ tenantConfigRouter.patch(
 tenantConfigRouter.delete(
   "/:tenantId/logo",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CONFIGURACION),
   validation.deleteLogo,
   TenantConfigController.deleteLogo
 );

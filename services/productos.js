@@ -3,6 +3,7 @@ import { createError } from "../helpers/error.js";
 import { deleteCloudinaryImage } from "../lib/imageManager.js";
 import { generateUniqueVariantSku } from "../utils/sku.js";
 import { TenantAttributeModel } from "./tenant-attributes.js";
+import { DEFAULT_SALE_UNIT } from "../helpers/sale-unit.js";
 import { wrap, delPattern, hashParams, tenantNs } from "../lib/cache.js";
 import { addDays, startOfDay } from "./stats/utils.js";
 import {
@@ -636,6 +637,7 @@ export const ProductModel = {
     price,
     compareAtPrice,
     stock,
+    saleUnit,
     img,
     imgPublicId,
     isActive,
@@ -704,6 +706,9 @@ export const ProductModel = {
       imgPublicId: imgPublicId ?? null,
       isActive: isActive ?? true,
       type,
+      // Un combo se vende de a uno: su precio es fijo POR COMBO, no por kilo de combo.
+      // El Zod ya rechaza mandarlo; esto es el piso y el CHECK de la base es la red.
+      saleUnit: type === "COMBO" ? DEFAULT_SALE_UNIT : saleUnit ?? DEFAULT_SALE_UNIT,
       isCombo: type === "COMBO",
       comboMinItems: type === "COMBO" ? comboMinItems ?? null : null,
       comboMaxItems: type === "COMBO" ? comboMaxItems ?? null : null,
@@ -790,6 +795,7 @@ export const ProductModel = {
       categoryId,
       price,
       compareAtPrice,
+      saleUnit,
       img,
       imgPublicId,
       isActive,
@@ -882,6 +888,12 @@ export const ProductModel = {
       price: targetType === "COMBO" ? price : isTypeChange ? null : undefined,
       compareAtPrice:
         targetType === "COMBO" ? compareAtPrice : isTypeChange ? null : undefined,
+      // Espejo del ternario de `price`, con UNIT donde aquel pone null: la columna es
+      // NOT NULL, así que "volver al default" acá es UNIT, no ausencia. Al pasar a COMBO
+      // se resetea (un producto que se vendía por kilo y se convierte en combo deja de
+      // venderse por kilo); si ya era COMBO, `undefined` = no tocar, que es lo que
+      // ignora el request que entre por el costado del Zod.
+      saleUnit: targetType === "PRODUCTO" ? saleUnit : isTypeChange ? DEFAULT_SALE_UNIT : undefined,
       img,
       imgPublicId,
       isActive,
@@ -1034,6 +1046,11 @@ export const ProductModel = {
         name: product.name,
         img: product.img,
         type: product.type,
+        // El combo es siempre UNIT, pero sus COMPONENTES no: el panel los lista con
+        // precio, y "18000" no dice lo mismo si ese componente se vende por kilo.
+        saleUnit: product.saleUnit,
+        saleUnitLabel: product.saleUnitLabel,
+        saleUnitStep: product.saleUnitStep,
         minQty,
         maxQty,
         allowedVariantId,

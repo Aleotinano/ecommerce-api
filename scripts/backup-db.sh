@@ -4,7 +4,7 @@
 # Corre en el HOST (no adentro de un contenedor): habla con el servicio `postgres`
 # vía `docker compose exec`. Pensado para cron:
 #
-#   0 3 * * * /home/ubuntu/e-commerce-express/scripts/backup-db.sh >> /home/ubuntu/backup.log 2>&1
+#   0 3 * * * /home/ubuntu/omise-api/scripts/backup-db.sh >> /home/ubuntu/backup.log 2>&1
 #
 # KEEP_DAYS controla la retención (14 por defecto).
 
@@ -25,14 +25,14 @@ fi
 KEEP_DAYS="${KEEP_DAYS:-14}"
 DEST="${BACKUP_DIR:-backups}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-OUT="${DEST}/ecommerce-${STAMP}.sql.gz"
+OUT="${DEST}/omise-${STAMP}.sql.gz"
 
 mkdir -p "$DEST"
 
 # -T: sin TTY (cron no tiene una). El gzip corre en el host, así que el archivo
 # queda acá aunque el contenedor no monte ningún volumen de backups.
 docker compose -f docker-compose.prod.yml exec -T postgres \
-  pg_dump -U "${POSTGRES_USER:-ecommerce}" -d "${POSTGRES_DB:-ecommerce}" \
+  pg_dump -U "${POSTGRES_USER:-omise}" -d "${POSTGRES_DB:-omise}" \
   | gzip >"$OUT"
 
 # `set -o pipefail` ya hace fallar el pipe de arriba si pg_dump muere, pero un
@@ -46,6 +46,11 @@ fi
 
 # La rotación va DESPUÉS de validar: si el dump de hoy falló, no queremos haber
 # borrado ya el más viejo que todavía sirve.
-find "$DEST" -name 'ecommerce-*.sql.gz' -mtime "+${KEEP_DAYS}" -delete
+#
+# Los dos prefijos a propósito: los dumps anteriores al rename a `omise`
+# (2026-09-03) se llaman `ecommerce-*`, y si la rotación mirara sólo el prefijo
+# nuevo se quedarían en el disco para siempre.
+find "$DEST" \( -name 'omise-*.sql.gz' -o -name 'ecommerce-*.sql.gz' \) \
+  -mtime "+${KEEP_DAYS}" -delete
 
 echo "[backup] ok: $OUT ($(du -h "$OUT" | cut -f1))"

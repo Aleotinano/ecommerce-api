@@ -33,7 +33,7 @@ lado: backend
 > | Plataforma → tenant | nosotros al dueño del comercio | la del `.env` (`SMTP_*`) |
 > | Tenant → su comprador | el comercio a quien le compró | la del tenant, en `TenantConfig` |
 >
-> Hoy **los dos consumidores son del segundo eje**: `sendStatusEmail` (`services/orders.js`) le
+> Hoy **los dos consumidores son del segundo eje**: `sendStatusEmail` (`services/orders/internal/notify.js`) le
 > escribe al comprador, y la verificación de cuenta se dispara desde el registro del storefront
 > (`controllers/store/auth.js`), también clientes finales. El primer eje **no tiene ningún consumidor
 > todavía** — no existe un "tu tienda está lista" ni un aviso de credenciales vencidas.

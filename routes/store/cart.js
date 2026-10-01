@@ -4,12 +4,13 @@ import { optionalStoreAuth } from "../../middleware/auth.js";
 import { resolveCartOwner } from "../../middleware/guestCart.js";
 import { validate } from "../../middleware/validate.js";
 import { productIdParam } from "../../schemas/product.schema.js";
-import { cartItemBody } from "../../schemas/cart.schema.js";
+import { cartItemBody, cartQuantityBody } from "../../schemas/cart.schema.js";
 import { comboSelectionBody } from "../../schemas/combo.schema.js";
 
 export const storeCartRouter = Router();
 
 const validateItem = validate({ params: productIdParam, body: cartItemBody });
+const validateQuantity = validate({ params: productIdParam, body: cartQuantityBody });
 const validateComboBody = validate({ params: productIdParam, body: comboSelectionBody });
 
 // Carrito accesible sin login: optionalStoreAuth deja pasar con o sin token
@@ -21,4 +22,6 @@ storeCartRouter.get("/", cartController.getCart);
 storeCartRouter.post("/combo/:productId", validateComboBody, cartController.addCombo);
 storeCartRouter.post("/:productId", validateItem, cartController.add);
 storeCartRouter.patch("/:productId", validateItem, cartController.remove);
+// FIJA la cantidad (ver routes/cart.js): el verbo de un input numérico de kilos.
+storeCartRouter.put("/:productId", validateQuantity, cartController.setQuantity);
 storeCartRouter.delete("/", cartController.clear);

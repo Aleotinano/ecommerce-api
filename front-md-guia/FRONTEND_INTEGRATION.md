@@ -165,7 +165,7 @@ El storefront NO usa cookies. Cada request protegida necesita `Authorization: Be
 | GET/POST/PATCH/DELETE | `/variants/*` | ADMIN/STAFF | solo productos `VARIANTE` |
 | GET/POST/PATCH/DELETE | `/cart/*` | cookie | rutas por `:productId`, no `:variantId` — ver [FRONTEND_PRODUCT_TYPES.md](FRONTEND_PRODUCT_TYPES.md) |
 | POST/GET | `/orders` | cookie | GET query: `status, limit, offset` |
-| GET | `/orders/all` | ADMIN/STAFF | query: `status, search, limit, offset` |
+| GET | `/orders/all` | ADMIN/STAFF | query: `status, search, limit, offset`. Cada fila trae `statusChangedAt` — ver [FRONTEND_ORDER_SLA.md](FRONTEND_ORDER_SLA.md) |
 | GET | `/orders/:id` | cookie | incluye `timeline` |
 | PATCH | `/orders/:id` | ADMIN/STAFF | `{ status, note? }` — `NEW`/`PROCESSING`/`READY`/`COMPLETED`/`CANCELLED`, solo hacia adelante |
 | GET/POST | `/orders/:id/payments` | ADMIN/STAFF | libro de cobros — ver [FRONTEND_ORDER_TRACKING.md](FRONTEND_ORDER_TRACKING.md) §1.3 |
@@ -296,11 +296,22 @@ Una lista vacía significa **todo habilitado**, no "ninguno".
 **`cashRegisterEnabled` (2026-07-29)** se suma a esa lista de solo-lectura y es la llave del módulo de
 caja: con `false` toda la sección `/cash-register` responde 404 y no hay que mostrarla. Prendido,
 además, **cobrar sin turno abierto falla** (`409 CASH_SESSION_NOT_OPEN`) — impacta las pantallas de
-órdenes, ver [FRONTEND_CASH_REGISTER.md](FRONTEND_CASH_REGISTER.md) §6.
+órdenes, ver [FRONTEND_CASH_REGISTER.md](FRONTEND_CASH_REGISTER.md) §6. Desde 2026-08-20 un tenant
+creado con perfil de tienda **nace con la caja prendida**; los de `carta`, no.
+
+> **Todos los flags de config, en un solo lugar:**
+> [FRONTEND_STORE_FLAGS.md](FRONTEND_STORE_FLAGS.md) — qué esconde cada campo de `GET /store/config`,
+> cuáles hace cumplir el backend y cuáles son solo del front, más por qué un `PATCH` con el payload
+> completo del `GET` devuelve 400.
 
 `GET /store/products` → **array** de productos (sin wrapper de paginación). `GET /store/products/:id` → objeto producto. `GET /store/categories` → array.
 
 > **Órdenes — seguimiento y monitoreo:** shapes del `timeline`, filtros (`status`/`search`), paginación y `PATCH /orders/:id` con `note` están en [FRONTEND_ORDER_TRACKING.md](FRONTEND_ORDER_TRACKING.md).
+
+> **Semáforo de tiempo del tablero (2026-08-24):** `statusChangedAt` en cada fila de `/orders/all`
+> (desde cuándo la orden está en el estado en el que está — **no** uses `createdAt` ni `updatedAt`) y
+> los umbrales por estado en `orderSlaTargets` de la config, en
+> [FRONTEND_ORDER_SLA.md](FRONTEND_ORDER_SLA.md).
 
 > **Comprobantes de transferencia (2026-07-30):** adjuntar la captura o el PDF del banco a una orden,
 > el estado intermedio "hay comprobante, falta confirmar" (`receiptsCount` en el listado,

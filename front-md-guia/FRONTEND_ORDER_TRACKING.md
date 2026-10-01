@@ -66,8 +66,10 @@ Las respuestas de órdenes del **panel** (no las del storefront) traen tres camp
     { "code": "ADDRESS_MISSING", "message": "Falta la dirección de entrega" }
   ],
   "payment": { "total": 10000, "paid": 5000, "pending": 5000, "settled": false,
-               "expected":  { "CASH": 10000, "TRANSFER": 0 },
-               "byChannel": { "CASH": 5000, "TRANSFER": 0, "GATEWAY": 0 } }
+               "expected":         { "CASH": 10000, "TRANSFER": 0 },
+               "byChannel":        { "CASH": 5000, "TRANSFER": 0, "GATEWAY": 0 },
+               "pendingByChannel": { "CASH": 5000, "TRANSFER": 0 },
+               "cash": { "changeFor": null, "change": null } }
 }
 ```
 
@@ -77,6 +79,10 @@ de dejar que la persona apriete y se coma un 409. Los `code` son los mismos que 
 `TRANSFER_NOT_CONFIRMED`. `blockers: []` + `canProduce: true` = no le falta nada.
 
 `payment.paid` es la **suma real de lo cobrado** (ver §1.3), no una estimación.
+
+`pendingByChannel` (lo que falta por vía) y `cash` (con cuánto abona el cliente y el vuelto) son lo
+que arma el bloque de cobro de la card, con un botón de confirmar por método. Están explicados en
+[FRONTEND_ORDER_PAYMENT_BREAKDOWN.md](FRONTEND_ORDER_PAYMENT_BREAKDOWN.md).
 
 ### 1.3 Libro de cobros (2026-07-29)
 
@@ -176,7 +182,7 @@ Query params (todos opcionales):
 | Param | Tipo | Default | Descripción |
 |-------|------|---------|-------------|
 | `status` | enum | — | filtra por un estado: `NEW` \| `PROCESSING` \| `READY` \| `COMPLETED` \| `CANCELLED`. **Chip de filtro** → seteá este param. "Todos" = omitirlo. |
-| `search` | string | — | nombre de **cliente (username)** o de **producto**. Case-insensitive, substring. |
+| `search` | string | — | nombre del **cliente** (`contactName`, o el `username` si tiene cuenta), su **teléfono** o el nombre de un **producto**. Case-insensitive, substring. El teléfono se guarda normalizado (`5492644123456`), así que buscar los últimos dígitos alcanza. |
 | `limit` | int | `10` | máx `100`. |
 | `offset` | int | `0` | desplazamiento para paginar. |
 
@@ -199,6 +205,15 @@ Respuesta `{ orders: [...] }` (cada item incluye `usuario`, **sin** `timeline`):
   ]
 }
 ```
+
+> [!warning] `usuario` es `null` en casi todos los pedidos (2026-09-05)
+> Solo lo traen los de un cliente **con cuenta**. Invitado, bot y mostrador nacen sin dueño, así que
+> el nombre para mostrar sale de **`contactName`** (y el contacto, de `contactPhone`). Mostrá
+> `usuario?.username ?? contactName ?? "Sin nombre"`.
+>
+> Hasta ahora la venta de mostrador quedaba colgada de la cuenta del admin que la cargaba, y por eso
+> el tablero mostraba a **todos** los clientes del local con su nombre. Quién la cargó se lee en el
+> `timeline` del detalle, no acá.
 
 ### `PATCH /orders/:id` — cambiar estado
 

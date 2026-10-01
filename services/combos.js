@@ -12,7 +12,7 @@ const selectionKey = (s) => `${s.productId}::${s.variantId ?? ""}`;
  * (`ComboAllowedCategory`, min/maxQty = TOTAL DEL GRUPO, con miembros explícitos
  * opcionales — sin miembros, toda la categoría). El mínimo de cada grupo se exige
  * SIEMPRE, aunque la selección no incluya nada de esa categoría. Compartido por
- * `services/cart.js` (agregar al carrito) y `services/orders.js` (`priceItems`,
+ * `services/cart.js` (agregar al carrito) y `services/orders/internal/pricing.js` (`priceItems`,
  * al pasar a orden) para no duplicar la regla.
  *
  * Cada componente elegido es un producto PRODUCTO de la whitelist (nunca COMBO — sin

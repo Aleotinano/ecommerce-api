@@ -5,8 +5,17 @@ distintos**, así que la cookie de sesión es cross-site y puede morir en tres l
 diferentes. Esta guía separa cuál.
 
 El backend ya está del lado correcto: `controllers/users.js` emite la cookie con
-`httpOnly`, `Secure` y `SameSite=None` en producción, sin `domain`, y el preflight vuelve
-con `Access-Control-Allow-Credentials: true`. Si algo falla, falla del browser para acá.
+`httpOnly`, `Secure` y `SameSite=None`, sin `domain`, y el preflight vuelve con
+`Access-Control-Allow-Credentials: true`. Si algo falla, falla del browser para acá.
+
+> [!note] También aplica contra el backend LOCAL
+> Los atributos se derivan del `Origin` de cada request, no de `NODE_ENV`. Si el panel
+> corre en un site distinto de `localhost` —el hostname del Funnel, un deploy de
+> Vercel, `panel.localhost:4001`— apuntado a `http://localhost:4000`, la cookie sale
+> igual `Secure; SameSite=None`, y `Secure` sobre `http://localhost` funciona porque los
+> browsers tratan a localhost como contexto seguro. Sólo un panel en `localhost:<puerto>`
+> pelado recibe `SameSite=Strict`. Antes esto estaba fijo en `Strict` fuera de
+> producción, y era exactamente el síntoma del paso 3: login 200, todo lo demás 401.
 
 ---
 

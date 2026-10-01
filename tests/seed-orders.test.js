@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 const prisma = (await import("../lib/prisma.js")).default;
 const { evaluateOrder, derivePaymentStatus } = await import(
-  "../services/order-state.js"
+  "../services/orders/state.js"
 );
 const { seedOrdersForUser } = await import("../prisma/lib/seed-helpers.js");
 const { seedTenants } = await import("./helpers.js");
@@ -50,6 +50,21 @@ beforeAll(async () => {
         items: [{ sku: SKU, quantity: 2 }],
       },
       { status: "CANCELLED", daysAgo: 6, paymentMethod: "TRANSFER", items: [{ sku: SKU, quantity: 1 }] },
+      // La entrega completa: coordenadas, envío cobrado y el link de Maps en vez
+      // de la calle escrita (hay clientes que solo mandan eso).
+      {
+        status: "READY",
+        daysAgo: 1,
+        paymentMethod: "CASH",
+        fulfillmentMethod: "DELIVERY",
+        addressMapsUrl: "https://maps.app.goo.gl/ejemplo",
+        addressLat: -31.5352,
+        addressLng: -68.531,
+        contactName: "Vecina del 4B",
+        contactPhone: "5492644500999",
+        deliveryFee: 1500,
+        items: [{ sku: SKU, quantity: 1 }],
+      },
     ],
   });
 });
@@ -107,6 +122,41 @@ describe("órdenes de demo", () => {
         expect(order.payments.every((p) => p.channel === "TRANSFER")).toBe(true);
       }
     }
+  });
+
+  // `Order.total` incluye el envío: si alguien "limpia" esa suma, la hoja de ruta
+  // le dice al repartidor que cobre menos de lo que la caja espera.
+  it("el envío está sumado al total, y solo lo cobra una entrega", async () => {
+    const orders = await seededOrders();
+    const conEnvio = orders.filter((o) => o.deliveryFee != null);
+    expect(conEnvio.length).toBe(1);
+
+    for (const order of conEnvio) {
+      expect(order.fulfillmentMethod).toBe("DELIVERY");
+
+      const mercaderia = await prisma.orderItem
+        .findMany({ where: { orderId: order.id } })
+        .then((items) => items.reduce((sum, i) => sum + i.price * i.quantity, 0));
+
+      expect(order.total).toBe(mercaderia + order.deliveryFee);
+    }
+
+    // Un PICKUP no puede cobrar envío: lo impide un CHECK de la base, y el helper
+    // descarta el campo antes de que la base tenga que defenderse.
+    for (const order of orders.filter((o) => o.fulfillmentMethod !== "DELIVERY")) {
+      expect(order.deliveryFee).toBeNull();
+    }
+  });
+
+  it("la entrega guarda coordenadas y contacto", async () => {
+    const [entrega] = (await seededOrders()).filter((o) => o.addressLat != null);
+
+    expect(entrega.addressLng).not.toBeNull();
+    // Sin calle escrita pero con link: alcanza para que no la trabe ADDRESS_MISSING.
+    expect(entrega.addressText).toBeNull();
+    expect(entrega.addressMapsUrl).toContain("maps.app.goo.gl");
+    expect(entrega.contactName).toBe("Vecina del 4B");
+    expect(entrega.contactPhone).toBe("5492644500999");
   });
 
   it("el desglose del mixto suma el total exacto", async () => {

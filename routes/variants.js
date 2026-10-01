@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { variantsController } from "../controllers/variants.js";
-import { requireRole } from "../middleware/role.js";
+import { requirePermission } from "../middleware/permission.js";
+import { PERMISSIONS } from "../lib/permissions.js";
 import { verifyToken } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import {
@@ -17,7 +18,6 @@ import {
 
 export const variantRouter = Router();
 
-const roleRequired = ["ADMIN", "STAFF"];
 
 const validation = {
   productId: validate({ params: variantParams }),
@@ -30,7 +30,7 @@ const validation = {
 variantRouter.get(
   "/",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CATALOGO),
   validation.list,
   variantsController.getAllForTenant
 );
@@ -38,7 +38,7 @@ variantRouter.get(
 variantRouter.get(
   "/:productId",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CATALOGO),
   validation.productId,
   variantsController.getAll
 );
@@ -46,7 +46,7 @@ variantRouter.get(
 variantRouter.post(
   "/:productId",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CATALOGO),
   uploadImage,
   normalizeMultipartBody,
   validation.create,
@@ -56,7 +56,7 @@ variantRouter.post(
 variantRouter.patch(
   "/:productId/:id",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CATALOGO),
   uploadImage,
   normalizeMultipartBody,
   requireBodyOrImage,
@@ -67,7 +67,7 @@ variantRouter.patch(
 variantRouter.delete(
   "/:productId/:id",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CATALOGO),
   validation.id,
   variantsController.delete
 );

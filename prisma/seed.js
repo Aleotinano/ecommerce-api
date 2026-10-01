@@ -447,7 +447,7 @@ async function main() {
     }
     console.log();
   }
-  console.log(`acme: ${ACME_PRODUCTS.length} productos, carrito con ${ACME_CART.length} items, ${acmeOrders} órdenes`);
+  console.log(`acme: ${ACME_PRODUCTS.length} productos, carrito con ${ACME_CART.length} items, ${acmeOrders.length} órdenes`);
   console.log(`mesa-dulce: ${mesaDulceProducts} productos, ${mesaDulceOrders} órdenes (seña)`);
   console.log();
 

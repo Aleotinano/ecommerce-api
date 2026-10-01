@@ -37,6 +37,10 @@ model Tenant {
   cashSessions           CashRegisterSession[]
   cashMovements          CashMovement[]
   orderReceipts          OrderReceipt[]
+  deliveryTiers          DeliveryTier[]
+  couriers               Courier[]
+  deliveryRuns           DeliveryRun[]
+  courierSettlements     CourierSettlement[]
 }
 
 model TenantConfig {
@@ -80,14 +84,14 @@ model TenantConfig {
   // @repo/shared y así evolucionan sin migración. La validación de entrada está
   // en tenant-config.schema.js, y el storefront vuelve a normalizar al renderizar
   // (normalizeStoreTheme) porque estos valores terminan en un atributo `style`.
-  themeAccent      String?
-  themeRadius      String?
-  themeFontDisplay String?
-  themeFontBody    String?
+  themeAccent        String?
+  themeRadius        String?
+  themeFontDisplay   String?
+  themeFontBody      String?
   // Peso por rol ("400".."700"). Lo hereda todo el texto que no fija el suyo.
   themeWeightDisplay String?
   themeWeightBody    String?
-  themeDensity     String?
+  themeDensity       String?
 
   // Overrides de estilo por sección (nav/hero/catalog/footer). JSON y no columnas
   // porque son 4 secciones x 6 ejes: 24 columnas nullables para algo que casi
@@ -150,7 +154,7 @@ model TenantConfig {
   depositEnabled    Boolean @default(false)
   depositPercentage Int     @default(50)
 
-  // Módulo de caja (services/cash-register.js). Opt-in por tenant: con el flag en
+  // Módulo de caja (services/cash-register/index.js). Opt-in por tenant: con el flag en
   // false NADA cambia — los endpoints devuelven 404 y los cobros de órdenes no
   // exigen turno abierto. Prendido, confirmar un cobro sin caja abierta FALLA, y
   // por eso también es de solo lectura para el tenant: apagarlo o prenderlo cambia
@@ -159,16 +163,71 @@ model TenantConfig {
   // Se setea con `node prisma/set-cash-register.js <slug> on|off`.
   cashRegisterEnabled Boolean @default(false)
 
-  // Turnos con horario del tenant: `[{ label, from: "HH:MM", to: "HH:MM" }]`, ej.
-  // mañana 08–14, tarde 14–20, noche 20–02 (`to < from` = cruza la medianoche).
-  // Con esto cargado, un cobro en horario ABRE el turno solo si no hay ninguno
-  // abierto (ver `ensureScheduledSession`), y el turno queda con fecha de
-  // vencimiento. JSON y no tabla por el mismo motivo que `themeSections`: son 1 a 4
-  // filas de tres campos, y la forma la valida Zod.
+  // A qué hora arranca cada turno de caja: `{ "morning": "06:00",
+  // "afternoon": "13:00", "night": "20:00" }`. null = los defaults del código
+  // (DEFAULT_SHIFT_STARTS en services/cash-register/shifts.js).
   //
-  // Sí lo edita el tenant: un horario mal puesto no bloquea cobros —la apertura
-  // automática solo DESBLOQUEA— así que no es una regla de plata.
-  cashSchedule Json?
+  // Tres horas de INICIO y no tres rangos `from`/`to`: así el día queda partido en
+  // tres sin huecos ni solapes POSIBLES, y no hace falta validar solapamiento ni
+  // tratar la medianoche como caso especial (la franja de un momento es "el último
+  // inicio que quedó atrás", mirando en círculo).
+  //
+  // Solo decide qué turno viene PRESUGERIDO al abrir la caja: quien abre puede
+  // elegir otro. No abre turnos, no los vence, no los cierra y no bloquea ningún
+  // cobro — nada que ver con el `cashSchedule` que se borró en
+  // 20260904120000_cash_register_simplify. Por eso lo edita el tenant: un horario
+  // mal puesto solo sugiere un nombre equivocado.
+  cashShiftStarts Json?
+
+  // Envío a domicilio cobrado por escalones de distancia (DeliveryTier). Opt-in
+  // por tenant, misma clase que cashRegisterEnabled: apagado (default) NADA
+  // cambia — la orden DELIVERY nace con `deliveryFee: null` y el envío se
+  // coordina por fuera, que es exactamente lo que pasa hoy. Prendido, el
+  // checkout de la tienda EXIGE coordenadas (assertDeliveryCoords) y cobra según
+  // el escalón que alcance. Es de solo lectura para el tenant por lo mismo que
+  // storeMode: prenderlo sin escalones cargados deja TODA dirección fuera de
+  // zona (OUT_OF_DELIVERY_RANGE) y el tenant se queda sin ventas de delivery sin
+  // un error que se lo explique.
+  deliveryPricingEnabled Boolean @default(false)
+
+  // Origen del cálculo: dónde está el local. NO se deriva de `contactAddress`
+  // (texto libre, sin geocoding server-side — ver Order.addressMapsUrl). Van las
+  // dos juntas o ninguna, y con `deliveryPricingEnabled` en true son obligatorias
+  // (CHECK en la migración): sin origen no hay distancia que medir.
+  deliveryOriginLat Float?
+  deliveryOriginLng Float?
+
+  // Haversine (lib/geo.js) da la distancia en línea recta; la calle real suele
+  // ser 1.2–1.4x más larga. Este factor corrige una en la otra sin depender de
+  // ninguna API de ruteo. Acotado a [1,3] por CHECK: abajo de 1 cobraría menos
+  // que la línea recta, arriba de 3 es un dedo pegado en el teclado.
+  deliveryDistanceFactor Float @default(1.3)
+
+  // Envío bonificado a partir de este monto de MERCADERÍA (no del total: el
+  // umbral no puede depender del envío que está por decidirse). null = sin
+  // bonificación. Cuando aplica, `Order.deliveryFee` queda en 0 — no en null:
+  // "envío gratis calculado" y "envío a coordinar" son hechos distintos.
+  deliveryFreeFrom Float?
+
+  // Cuánto tiempo tolera el negocio que una orden se quede en cada estado, en
+  // minutos enteros e indexado por código de estado (services/orders/statuses.js):
+  // `{ "NEW": { "warn": 5, "late": 10 }, "PROCESSING": { "warn": 20, "late": 35 } }`.
+  // Es lo que decide el color del badge de tiempo en el tablero del admin.
+  //
+  // El reloj se mide desde `statusChangedAt` (la última transición), no desde que
+  // entró la orden — ver el listado en controllers/orders.js.
+  //
+  // null o `{}` = el tenant no configuró semáforo y el tablero sale neutro. Un
+  // estado AUSENTE del mapa tampoco se pinta: el semáforo se prende donde el
+  // tenant lo pidió, no en todo el tablero por defecto. Por eso no hay default ni
+  // backfill en la migración.
+  //
+  // Sí lo edita el tenant, a diferencia de los campos de flujo de venta: es su
+  // tolerancia operativa, cambia con la temporada, y un umbral mal puesto no
+  // bloquea ninguna venta — solo cambia un color. JSON y no tabla por el mismo
+  // motivo que `themeSections`: son hasta 5 filas de dos enteros, y la forma la
+  // valida Zod al escribir.
+  orderSlaTargets Json?
 
   // WhatsApp Business: el `phone_number_id` del numero de la marca (Meta Graph
   // API). Identifica al tenant cuando llega un mensaje por el webhook de WhatsApp.
@@ -202,6 +261,138 @@ model TenantConfig {
   @@index([tenantId])
 }
 
+// Escalón de precio de envío por distancia. Mismo criterio de diseño que
+// `PromoTier`: el precio del envío no es una fórmula, es una tabla que el
+// negocio entiende y edita ("hasta 5 km, $1500"). Se toma el PRIMER escalón
+// cuyo `maxKm` alcanza la distancia corregida (`pickDeliveryTier`,
+// services/delivery/pricing.js); más allá del último escalón la dirección
+// está fuera de zona y el pedido se rechaza (OUT_OF_DELIVERY_RANGE) sugiriendo
+// PICKUP.
+//
+// Cuelga del tenant directo y NO de una entidad "política de envío": un tenant
+// tiene UNA tabla de escalones, no varias. Por eso el @@unique es
+// (tenantId, maxKm) y no (policyId, maxKm) como en PromoTier.
+model DeliveryTier {
+  id        Int      @id @default(autoincrement())
+  tenantId  Int
+  maxKm     Float
+  price     Float
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, maxKm])
+  @@index([tenantId])
+}
+
+// Repartidor del tenant. Tabla SUELTA a propósito: no es un `User` y no entra
+// al enum `Role`. Un repartidor no se loguea, no ve pedidos y no tiene
+// permisos — darle una fila en User obligaría a inventarle email, password y
+// verificación para algo que solo necesita nombre y teléfono. El "acceso" del
+// repartidor es el link de WhatsApp que le manda el admin al despachar
+// (lib/whatsapp-link.js, buildCourierWhatsappLink).
+model Courier {
+  id       Int     @id @default(autoincrement())
+  tenantId Int
+  name     String
+  // Normalizado a internacional sin "+" al escribir (normalizeCustomerPhone,
+  // con la característica del tenant), igual que Order.contactPhone: es la
+  // razón de ser de la tabla — sin teléfono usable no hay link de wa.me que
+  // mandarle.
+  phone    String
+  isActive Boolean @default(true)
+  notes    String?
+
+  // La cuenta con la que el repartidor entra a «Mis envíos». Opcional: un
+  // repartidor sin cuenta sigue funcionando como siempre, con el link de WhatsApp.
+  // La tabla no se funde con User porque de ella cuelgan las vueltas, las
+  // rendiciones y el teléfono del wa.me, que existen tenga cuenta o no.
+  userId Int? @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user        User?               @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  tenant      Tenant              @relation(fields: [tenantId], references: [id])
+  orders      Order[]
+  runs        DeliveryRun[]
+  settlements CourierSettlement[]
+
+  @@unique([tenantId, phone])
+  @@index([tenantId])
+}
+
+// Una SALIDA de un repartidor: lo que se lleva en un viaje. Es lo que separa
+// «Por salir» (`departedAt` null) de «En camino», y lo que permite asignarle
+// pedidos a un cadete que ya está en la calle sin meterlos en el viaje que ya
+// arrancó: van a su vuelta «por salir», que es una sola por cadete (índice único
+// PARCIAL sobre `courierId` WHERE `departedAt` IS NULL, declarado solo en la
+// migración, mismo motivo que "UserAddress_user_default_key").
+//
+// Una vuelta no se cierra: termina cuando no le quedan pedidos en camino, y eso
+// se DERIVA de sus órdenes (services/orders/delivery-state.js). Un `closedAt`
+// sería una segunda copia de lo mismo que alguien se olvida de sellar.
+//
+// Los relojes del tablero se miden POR VUELTA y no por pedido: medidos por
+// pedido, un cadete que va entregando normal se pintaba entero de naranja.
+model DeliveryRun {
+  id           Int       @id @default(autoincrement())
+  tenantId     Int
+  courierId    Int
+  // Reloj de «Sin salir hace Xm».
+  createdAt    DateTime  @default(now())
+  createdById  Int?
+  departedAt   DateTime?
+  departedById Int?
+  // Reloj de «Sin novedades hace Xm»: lo corre cada cosa que pasa en la vuelta
+  // (la salida, una entrega, un «no estaba», un reintento). Se guarda en vez de
+  // derivarse del máximo de los sellos de sus órdenes porque esos sellos se van
+  // con la orden: un pedido que se deja para la próxima o una entrega que se
+  // deshace se llevarían la novedad y el reloj retrocedería.
+  lastEventAt  DateTime  @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  courier Courier @relation(fields: [courierId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  orders  Order[]
+
+  // Destino de la FK compuesta (Order.deliveryRunId, Order.courierId): es lo que
+  // hace que la base garantice que el cadete de la orden es el de su vuelta.
+  @@unique([id, courierId])
+  @@index([tenantId, courierId])
+}
+
+// La plata que un repartidor le entrega al local por lo que cobró: parcial en
+// cualquier momento, o al terminar. Completa en lote las órdenes que rinde —ahí
+// recién entra el cobro al libro y a la caja—, porque «entregado» NO es
+// COMPLETED: la plata de una entrega sigue en el bolsillo del cadete hasta acá.
+//
+// Los montos son SNAPSHOT del momento de la rendición, mismo criterio que el
+// arqueo de `CashRegisterSession`. `difference` = recibido − esperado (negativo =
+// faltó plata), y distinta de cero exige nota (CHECK en la migración). Se llama
+// «Diferencia de rendición» y no faltante/sobrante: esas palabras son del arqueo.
+model CourierSettlement {
+  id            Int      @id @default(autoincrement())
+  tenantId      Int
+  courierId     Int
+  expectedCash  Float
+  transferTotal Float
+  receivedCash  Float
+  difference    Float
+  note          String?
+  // Turno en el que entró la plata. Null con la caja apagada. Sin FK, mismo
+  // criterio que `Order.cashSessionId`: es un hecho histórico.
+  cashSessionId Int?
+  createdById   Int?
+  createdAt     DateTime @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  courier Courier @relation(fields: [courierId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  orders  Order[]
+
+  @@unique([id, courierId])
+  @@index([tenantId, courierId])
+}
+
 model User {
   id       Int    @id @default(autoincrement())
   tenantId Int
@@ -215,16 +406,23 @@ model User {
   // puede ser "off". Se normaliza en lib/phone.js antes de guardar — acá nunca
   // entra texto libre. NO es una credencial: no se loguea con esto ni tiene
   // unique, dos personas de la misma casa pueden compartir número.
-  phone    String?
+  phone String?
 
   emailVerified              Boolean   @default(false)
   emailVerificationTokenHash String?
   emailVerificationExpiresAt DateTime?
 
+  // Una cuenta del equipo se DESACTIVA, no se borra: sus cobros, aperturas de caja
+  // y entregas marcadas la nombran. Desactivada no entra, y como los permisos se
+  // leen de la base en cada request (middleware/permission.js), deja de entrar en
+  // el momento, sin esperar a que venza su token.
+  isActive Boolean @default(true)
+
   cart      Cart?
   orders    Order[]
   addresses UserAddress[]
   tenant    Tenant        @relation(fields: [tenantId], references: [id])
+  courier   Courier?
 
   @@unique([tenantId, username])
   @@unique([tenantId, email])
@@ -237,7 +435,7 @@ model User {
 // snapshot histórico. Order NO tiene FK acá a propósito — borrar una dirección
 // jamás puede alterar un pedido ya cerrado, así que el borrado es físico.
 model UserAddress {
-  id       Int    @id @default(autoincrement())
+  id       Int @id @default(autoincrement())
   tenantId Int
   userId   Int
 
@@ -303,6 +501,32 @@ enum ProductType {
   COMBO
 }
 
+// En qué unidad se vende un producto: qué SIGNIFICAN `ProductVariant.price` y el
+// `quantity` de una línea. Con `KG`, el precio de la variante es el precio del kilo y
+// un `quantity = 1.5` son kilo y medio.
+//
+// UNA sola unidad canónica por dimensión, y los decimales van en la cantidad. No hay
+// `GRAM`: medio kilo es `0.5` con `KG`. Tener las dos significaba que el mismo peso se
+// podía escribir de dos formas —"1500 g" y "1,5 kg"— y el sistema solo representaba
+// una; el precio de esa simetría era una tabla de conversiones en cada consumidor.
+//
+// Las cuatro primeras se CUENTAN (`quantity` entero), las tres últimas se MIDEN
+// (`quantity` con hasta 3 decimales). Esa partición vive en `CONTINUOUS_SALE_UNITS`
+// (helpers/sale-unit.js), junto con los rótulos y el paso de suma — el único lugar
+// donde el enum se vuelve palabra y número.
+//
+// Enum cerrado y no texto libre porque "Kg" / "kg." / "kilo" tipeados a mano no
+// agrupan, no filtran y no se imprimen igual.
+enum SaleUnit {
+  UNIT
+  DOZEN
+  PACK
+  PORTION
+  KG
+  LITER
+  METER
+}
+
 model Product {
   id                 Int                 @id @default(autoincrement())
   tenantId           Int
@@ -332,6 +556,16 @@ model Product {
   orderItems         OrderItem[]
 
   type ProductType
+
+  // En qué unidad se vende. Cambia lo que SIGNIFICAN los números, no cómo se calculan:
+  // el total sigue siendo precio * cantidad y el stock se descuenta igual. Vive acá y
+  // no en ProductVariant porque las variantes son presentaciones del MISMO producto y
+  // todas se pesan igual (dos presentaciones que se vendieran en unidades distintas ya
+  // son dos productos). NOT NULL con default UNIT = exactamente lo que hacían todas las
+  // filas hasta la migración `20260915120000_product_sale_unit`. Un COMBO es SIEMPRE
+  // UNIT (se vende de a uno, su precio es fijo por combo): lo rechaza el Zod, lo fuerza
+  // ProductModel y lo garantiza un CHECK que vive solo en el SQL de esa migración.
+  saleUnit SaleUnit @default(UNIT)
 
   // Combos: producto compuesto de otros productos, el cliente elige la selección
   // dentro del whitelist de `comboOptions` respetando comboMinItems/comboMaxItems
@@ -517,7 +751,10 @@ model ProductVariant {
   // normalizan (orden por `position`) en el service, nunca se escriben crudas.
   attributes  Json        @default("{}")
   price       Float
-  stock       Int
+  // `Float` y no `Int` porque el stock está expresado en la unidad de venta del producto
+  // (ver `Product.saleUnit`): 12 unidades, pero también 12,5 kilos. Se redondea al gramo
+  // con `roundQuantity` (helpers/sale-unit.js) en todo lo que lo escribe.
+  stock       Float
   sku         String
   img         String?
   imgPublicId String?
@@ -579,7 +816,10 @@ model CartItem {
   cartId    Int
   productId Int
   variantId Int?
-  quantity  Int             @default(1)
+  // Expresada en la unidad de venta del producto (ver `Product.saleUnit`): con `KG`, un
+  // 1.5 son kilo y medio. Solo las unidades continuas admiten decimales — lo valida el
+  // service, que es el único que conoce el producto de la línea.
+  quantity  Float           @default(1)
   createdAt DateTime        @default(now())
   cart      Cart            @relation(fields: [cartId], references: [id])
   product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -621,10 +861,17 @@ model Order {
 
   // Desglose del pago mixto: cuánto va en efectivo y cuánto por transferencia.
   // Solo se llenan si paymentMethod = MIXED, y su suma debe igualar `total`.
-  // La suma se valida en el service (services/orders.js), no en Zod: el total
+  // La suma se valida en el service (services/orders/), no en Zod: el total
   // se calcula server-side desde el carrito, el cliente nunca lo fija.
   cashAmount     Float?
   transferAmount Float?
+
+  // Con cuánto abona el cliente en efectivo ("abona con $20.000"), para que el
+  // panel muestre el vuelto a preparar antes de que la persona llegue. Lo carga
+  // el cliente en el checkout y NO se recalcula después; el vuelto no se guarda,
+  // se deriva de lo que falta cobrar en efectivo (`paymentSummary`, en
+  // services/orders/state.js). Null = no lo dijo, que es el caso normal.
+  cashChangeFor Float?
 
   // Transferencia: la confirma un asistente humano tras revisarla a mano —
   // no hay verificación automática. Solo aplica si paymentMethod ∈
@@ -652,6 +899,20 @@ model Order {
   // es DELIVERY hace falta al menos uno de los dos. No hay geocoding
   // server-side: el link se guarda tal cual y solo se valida el host.
   addressMapsUrl    String?
+
+  // Envío: monto PACTADO, snapshot. Mismo criterio que `depositAmount` — no se
+  // recalcula después desde `DeliveryTier`, así que cambiar la tabla de precios
+  // no altera una orden ya tomada.
+  //
+  //   null = no se cobró envío (PICKUP, tenant sin cobro de envío, orden vieja
+  //          de antes de esta columna, o venta de mostrador/bot donde el admin
+  //          todavía no lo cargó a mano en la revisión)
+  //   0    = envío bonificado, calculado (ver TenantConfig.deliveryFreeFrom)
+  //
+  // `total` INCLUYE este monto: es lo que el cliente paga, y todo el motor de
+  // caja (expectedByChannel, buildSettlementEntries, el vuelto) deriva de
+  // `total`. El subtotal de mercadería es el derivado: `total - (deliveryFee ?? 0)`.
+  deliveryFee Float?
 
   // Procedencia + revisión (solo las órdenes ADMIN nacen ya validadas: las de
   // BOT y STORE las carga el cliente y necesitan el OK de un humano).
@@ -693,7 +954,7 @@ model Order {
   // Estadísticas, que asumen que todo estado es un paso del flujo.
   //
   // Lo sella el CIERRE DEL TURNO DE CAJA y solo sobre estados terminales
-  // (COMPLETED/CANCELLED, ver ARCHIVABLE_STATUSES en services/orders.js). Una
+  // (COMPLETED/CANCELLED, ver ARCHIVABLE_STATUSES en services/orders/archive.js). Una
   // orden abierta no se archiva nunca: esconderla es exactamente cómo se pierde
   // un pedido, y que se vea vieja en el tablero ES la alarma.
   //
@@ -712,16 +973,80 @@ model Order {
   // histórico y no puede arrastrar un cascade.
   cashSessionId Int?
 
+  // Despacho: quién se llevó el pedido y cuándo. NO es un estado — agregar
+  // DISPATCHED a `OrderStatus` rompería el pipeline congelado de
+  // `ORDER_STATUS_CODES`, los contadores del tablero, la distribución de
+  // Estadísticas y `orderSlaTargets`, que asumen que todo estado es un paso del
+  // flujo. Mismo razonamiento (y misma forma) que `archivedAt`/`archivedById`:
+  // un pedido puede estar READY sin repartidor asignado, y uno despachado sigue
+  // READY hasta que se RINDE (COMPLETED), no hasta que se entrega.
+  //
+  // `dispatchedAt` es cuándo se le ASIGNÓ; cuándo salió es de la vuelta
+  // (`DeliveryRun.departedAt`), porque sale el viaje entero y no cada pedido.
+  //
+  // Los tres viajan juntos (CHECK en la migración): `dispatchedById` puede ser
+  // null (un script, o un despacho sin sesión), pero repartidor sin fecha —o al
+  // revés— es una fila a medio escribir.
+  courierId      Int?
+  dispatchedAt   DateTime?
+  dispatchedById Int?
+
+  courier Courier? @relation(fields: [courierId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  // Reparto: en qué vuelta va y qué pasó en la puerta. El estado de reparto NO
+  // se guarda: lo deriva `deliveryStateOf` (services/orders/delivery-state.js)
+  // de estos sellos y de la vuelta, igual que `paymentStatus` sale del libro.
+  //
+  // La vuelta se referencia con FK COMPUESTA (deliveryRunId, courierId): la base
+  // rechaza una orden de Cris colgada de la vuelta de Pau.
+  deliveryRunId Int?
+  // Orden de la parada dentro de la vuelta. «Reintentar al final» la manda atrás.
+  runPosition   Int?
+
+  // «No estaba»: el ÚLTIMO intento fallido. `retryQueuedAt` es la resolución
+  // «Reintentar al final» (sigue en camino); «Dejar para la próxima» limpia los
+  // tres y mueve la orden a la vuelta por salir del mismo cadete.
+  attemptFailedAt     DateTime?
+  attemptFailedReason String?
+  retryQueuedAt       DateTime?
+
+  // Entregado ≠ completado: la entrega solo se sella. Completar mete el cobro en
+  // la caja, y esa plata sigue en el bolsillo del cadete hasta la rendición.
+  // `deliveredBy` dice quién la marcó («Marcó Admin 14:40»). Si la marcó el
+  // repartidor desde «Mis envíos», el quién es el cadete de la orden y
+  // `deliveredById` queda null (CHECK `Order_delivered_check`).
+  deliveredAt   DateTime?
+  deliveredById Int?
+  deliveredBy   DeliveryActor?
+  // Lo que contestó «¿Cómo pagó?». Columna propia y no `paymentMethod`, que es
+  // lo PACTADO: pisarlo con TRANSFER hacía que completar exigiera la
+  // transferencia confirmada. Es el canal que la rendición le pasa al libro.
+  collectedVia  PaymentChannel?
+
+  // El stock bajó al ENTREGAR, no al completar: la mercadería ya se fue, y
+  // esperar a la rendición dejaba el catálogo vendiendo durante horas algo que
+  // no está. Con el sello puesto, COMPLETED no lo descuenta de nuevo.
+  stockCommittedAt DateTime?
+
+  courierSettlementId Int?
+
+  deliveryRun       DeliveryRun?       @relation(fields: [deliveryRunId, courierId], references: [id, courierId], onDelete: Restrict, onUpdate: Restrict)
+  courierSettlement CourierSettlement? @relation(fields: [courierSettlementId, courierId], references: [id, courierId], onDelete: Restrict, onUpdate: Restrict)
+
   @@index([tenantId])
   @@index([tenantId, archivedAt])
   @@index([tenantId, cashSessionId])
+  @@index([tenantId, dispatchedAt])
+  @@index([tenantId, courierId])
+  @@index([deliveryRunId])
+  @@index([courierSettlementId])
 }
 
 // Libro de cobros de la orden: UNA FILA POR COBRO. Es lo que permite responder
 // "¿cuánto se cobró de esta orden y por qué vía?" — antes el dinero solo existía
 // como sellos (`depositConfirmedAt`, `transferConfirmedAt`, `paymentConfirmedAt`),
 // banderas con fecha que no dicen monto. `Order.paymentStatus` pasa a DERIVARSE de
-// estas filas (`derivePaymentStatus`, services/order-state.js) y se cachea en la
+// estas filas (`derivePaymentStatus`, services/orders/state.js) y se cachea en la
 // columna para que los listados puedan seguir filtrando por SQL.
 //
 // El software sigue sin gestionar dinero: nadie verifica que la plata entró. Esto
@@ -743,8 +1068,8 @@ model OrderPayment {
   confirmedAt   DateTime @default(now())
   createdAt     DateTime @default(now())
 
-  order    Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  tenant   Tenant         @relation(fields: [tenantId], references: [id])
+  order    Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  tenant   Tenant           @relation(fields: [tenantId], references: [id])
   receipts OrderReceipt[]
 
   @@index([orderId])
@@ -774,7 +1099,7 @@ model OrderReceipt {
   orderId  Int
 
   // Se llena cuando un humano CONFIRMA usando este archivo (ver `linkReceiptIds`
-  // en services/orders.js). Null = evidencia cargada, todavía sin confirmar.
+  // en services/orders/internal/payment-ledger.js). Null = evidencia cargada, todavía sin confirmar.
   // NO es unique a propósito: el cliente puede mandar dos capturas de la misma
   // transferencia, y las dos son evidencia de ese mismo cobro.
   orderPaymentId Int?
@@ -819,7 +1144,7 @@ model OrderReceipt {
   @@index([orderId])
   @@index([tenantId])
   @@index([orderPaymentId])
-  // Lo usa la purga por antigüedad (`purgeExpired`, services/order-receipts.js).
+  // Lo usa la purga por antigüedad (`purgeExpired`, services/orders/receipts.js).
   @@index([tenantId, createdAt])
 }
 
@@ -844,7 +1169,10 @@ model OrderItem {
   orderId   Int
   productId Int
   variantId Int?
-  quantity  Int
+  // En la unidad de venta del producto, igual que `CartItem.quantity`. `price` es el
+  // precio POR esa unidad, así que el subtotal sigue siendo precio * cantidad — con la
+  // salvedad de que ahora es Float * Float y hay que pasarlo por `roundMoney`.
+  quantity  Float
   price     Float
   note      String?
   order     Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -865,7 +1193,7 @@ model OrderItem {
 }
 
 // ---------------------------------------------------------------------------
-// Caja registradora (services/cash-register.js)
+// Caja registradora (services/cash-register/index.js)
 // ---------------------------------------------------------------------------
 
 // Catálogo de etiquetas de movimiento del tenant. Mismo patrón que
@@ -876,12 +1204,12 @@ model OrderItem {
 // No se borra una etiqueta con movimientos (FK Restrict + chequeo explícito): se
 // desactiva. Un movimiento de hace tres meses tiene que seguir diciendo qué era.
 model CashCategory {
-  id       Int    @id @default(autoincrement())
+  id       Int                 @id @default(autoincrement())
   tenantId Int
   key      String // slug estable: "sueldos", "insumos"
   label    String // display: "Sueldos", "Insumos"
-  // A qué dirección aplica: "Sueldos" no es un ingreso jamás. Se valida al crear
-  // el movimiento (CASH_CATEGORY_KIND_MISMATCH).
+  // A qué dirección aplica: "Sueldos" no es un ingreso jamás. Es una pista para
+  // ordenar el picker del panel — el backend ya no la valida.
   applies  CashCategoryApplies @default(EXPENSE)
   position Int                 @default(0)
   isActive Boolean             @default(true)
@@ -919,44 +1247,33 @@ model CashRegisterSession {
   tenantId Int
   status   CashSessionStatus @default(OPEN)
 
-  // Los dos saldos con los que arranca el turno. Pueden ser NEGATIVOS: no porque
-  // alguien los declare así (Zod lo rechaza) sino porque arrastran el cierre anterior,
-  // y un turno que terminó con el esperado en negativo —falta registrar un ingreso—
-  // tiene que seguir mostrando ese desvío en vez de que la caja lo redondee a 0.
-  openingAmount Float // efectivo declarado al abrir
-  // La caja lleva DOS saldos continuos: el efectivo del cajón y lo que hay en la
-  // cuenta. El local piensa su caja con esas dos columnas. Default 0 por los turnos
-  // anteriores a que existiera este saldo (ahí las transferencias solo se acumulaban
-  // dentro de cada turno).
-  openingTransferAmount Float @default(0)
-  // Nullable por la apertura automática: cuando la abre el horario no hay persona
-  // detrás. En una apertura manual siempre está.
+  // Cuál de los tres turnos del día es. Lo elige quien abre la caja, con el que
+  // corresponde a la hora ya presugerido (`TenantConfig.cashShiftStarts`).
+  //
+  // Es solo un NOMBRE: no abre turnos, no los vence y no bloquea ningún cobro — la
+  // caja es 100% manual. Existe porque el `id` no sirve de rótulo (es un
+  // autoincrement global de la tabla: el primer turno de un local puede ser el #487)
+  // y "el turno de la tarde" es como lo nombra la gente.
+  //
+  // Nullable por los turnos anteriores a esta columna: backfillearlos sería inventar
+  // en qué franja se abrieron.
+  shift CashShift?
+
+  // El efectivo declarado al abrir. Puede ser NEGATIVO: no porque alguien lo declare
+  // así (Zod lo rechaza) sino porque arrastra el cierre anterior, y un turno que
+  // terminó con el esperado en negativo —falta registrar un ingreso— tiene que seguir
+  // mostrando ese desvío en vez de que la caja lo redondee a 0.
+  openingAmount Float
+  // Nullable por los turnos que abrió el horario cuando la caja tenía apertura
+  // automática. La abre siempre una persona: hoy nunca viene en null.
   openedById    Int?
   openedAt      DateTime @default(now())
   openingNote   String?
-
-  // Quién lo abrió: una persona o el horario del tenant (`cashSchedule`). Mismo
-  // criterio que `StatusTrigger` en el historial de órdenes: nadie tiene que
-  // adivinar si esto lo hizo un humano.
-  trigger CashSessionTrigger @default(MANUAL)
-
-  // Nombre y fin del turno del horario que lo abrió, MATERIALIZADOS al abrir (como
-  // los perfiles de venta): editar el horario no puede mover retroactivamente el
-  // vencimiento de un turno que ya está corriendo. Null en los turnos manuales sin
-  // horario configurado.
-  label     String?
-  expiresAt DateTime?
 
   // Todo lo del cierre es null mientras status = OPEN (CHECK en la migración).
   closedById  Int?
   closedAt    DateTime?
   closingNote String?
-
-  // Turno cerrado SIN que nadie contara la plata: lo cierra el sistema cuando venció
-  // y ya arrancó el siguiente. `countedCashAmount`/`cashDifference` quedan en null a
-  // propósito —"nunca se contó" y "contó y no cuadró" son cosas distintas— y el
-  // CHECK de completitud del cierre lo admite solo en este caso.
-  closedWithoutCount Boolean @default(false)
 
   // Snapshots calculados AL CERRAR, no se recalculan nunca (mismo criterio que
   // `Order.depositAmount` y el precio de `OrderItem`): si mañana se corrige un
@@ -976,18 +1293,6 @@ model CashRegisterSession {
   // un snapshot. Los dos quedan en null cuando nadie contó.
   withdrawnCashAmount Float? // caja grande: lo que se retira
   pettyCashAmount     Float? // caja chica: lo que queda
-
-  // El mismo arqueo, para el saldo de transferencias. `expectedTransferAmount` SÍ
-  // incluye la apertura (`openingTransferAmount` + `transferTotal`): son dos números
-  // distintos y confundirlos duplica plata.
-  //
-  // El conteo de transferencias es OPCIONAL: un local que no chequea el banco al
-  // cerrar deja `countedTransferAmount`/`transferDifference` en null en vez de firmar
-  // una diferencia que nadie miró. Por eso el CHECK de completitud del cierre no los
-  // exige (y los turnos anteriores a esta columna tampoco los tienen).
-  expectedTransferAmount Float?
-  countedTransferAmount  Float?
-  transferDifference     Float?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1015,7 +1320,7 @@ model CashMovement {
   // no pasa por el cajón y contarla rompería el arqueo.
   channel   PaymentChannel
   // SIEMPRE positivo (CHECK en la migración); el signo lo aporta `type` vía
-  // CASH_MOVEMENT_SIGN (services/cash-register-math.js).
+  // CASH_MOVEMENT_SIGN (services/cash-register/math.js).
   amount    Float
 
   // Etiqueta del movimiento: obligatoria en los manuales (lo exige Zod), null en
@@ -1028,12 +1333,17 @@ model CashMovement {
   // Presentes solo en movimientos derivados de una orden. Sin FK a propósito,
   // mismo criterio que UserAddress↔Order: el movimiento es un hecho histórico de
   // caja y no puede depender de que la orden siga existiendo.
-  orderId Int?
+  orderId        Int?
   // La fila del libro que originó este movimiento. UNIQUE = idempotencia
   // estructural del enganche: ni dos requests concurrentes pueden anotar el mismo
   // cobro dos veces. Postgres admite varios NULL en un índice único, así que los
   // movimientos manuales no se estorban entre sí.
   orderPaymentId Int? @unique
+
+  // La rendición que originó el movimiento: la «Diferencia de rendición» de un
+  // cadete entra al turno como movimiento propio, o el arqueo la mostraría como
+  // faltante del cajón. Sin FK, mismo criterio que `orderId`.
+  courierSettlementId Int?
 
   note        String?
   createdById Int?
@@ -1047,6 +1357,7 @@ model CashMovement {
   @@index([sessionId])
   @@index([orderId])
   @@index([categoryId])
+  @@index([courierSettlementId])
 }
 
 model ContentSuggestion {
@@ -1140,13 +1451,13 @@ enum SuggestionSource {
 // Eje de producción. READY es opcional en el camino (PROCESSING -> COMPLETED sigue
 // siendo válido): es el momento en que el pedido está terminado y se le avisa al
 // cliente, que hasta ahora quedaba tapado dentro de PROCESSING. El stock se sigue
-// descontando SOLO en COMPLETED. Transiciones válidas: services/order-state.js.
+// descontando SOLO en COMPLETED. Transiciones válidas: services/orders/state.js.
 //
 // `NEW` se llamó `PENDING` hasta 2026-07-31. Es lo que siempre fue —la bandeja de
 // entrada: nadie puede volver acá y el motor saca la orden sola en cuanto deja de
 // faltarle algo—, pero "pendiente" se leía como "trabada" y el panel terminaba
 // traduciéndolo a "Nueva" al mostrarlo. Los textos de cada estado (panel, cliente,
-// email) viven en un solo lugar: services/order-status.js.
+// email) viven en un solo lugar: services/orders/statuses.js.
 enum OrderStatus {
   NEW
   PROCESSING
@@ -1206,11 +1517,19 @@ enum PaymentChannel {
 }
 
 // Qué representa la fila del libro. `REFUND` es el único con signo negativo, y lo
-// aporta `PAYMENT_SIGN` (services/order-state.js), no el número guardado.
+// aporta `PAYMENT_SIGN` (services/orders/state.js), no el número guardado.
 enum OrderPaymentKind {
   DEPOSIT // seña
   PAYMENT // cobro (parcial o total)
-  REFUND  // devolución al cliente
+  REFUND // devolución al cliente
+}
+
+// Quién marcó una entrega. `COURIER` = el repartidor desde «Mis envíos»: no guarda
+// `deliveredById` (el cadete es el de la orden), y así «Marcó Cris» no se confunde
+// con un admin sin sesión.
+enum DeliveryActor {
+  STAFF
+  COURIER
 }
 
 enum CashSessionStatus {
@@ -1218,15 +1537,18 @@ enum CashSessionStatus {
   CLOSED
 }
 
-// Quién abrió el turno. "Vencido" NO es un estado: se deriva de `expiresAt < now`
-// sobre un turno OPEN, así no hace falta un job que lo escriba.
-enum CashSessionTrigger {
-  MANUAL
-  AUTO
+// Los tres turnos del día: matutino, vespertino y nocturno (`SHIFT_LABELS` en
+// services/cash-register/shifts.js es el único lugar donde el enum se vuelve
+// palabra). Enum cerrado y no texto libre: el nombre del turno entra en reportes, y
+// "Tarde" / "tarde" / "TARDE" tipeados a mano no agrupan.
+enum CashShift {
+  MORNING
+  AFTERNOON
+  NIGHT
 }
 
 // Tipo de movimiento de caja. El signo NO se guarda: lo deriva
-// CASH_MOVEMENT_SIGN (services/cash-register-math.js) a partir de este enum, y
+// CASH_MOVEMENT_SIGN (services/cash-register/math.js) a partir de este enum, y
 // `amount` es SIEMPRE positivo. Guardar montos con signo invita a que un caller
 // escriba -50 en un ingreso y nadie se entere hasta el arqueo.
 //
@@ -1235,21 +1557,24 @@ enum CashSessionTrigger {
 enum CashMovementType {
   ORDER_DEPOSIT // seña cobrada de una orden                       → +
   ORDER_PAYMENT // cobro de una orden                              → +
-  ORDER_REFUND  // devolución al cliente                           → −
-  INCOME        // ingreso manual (aporte de cambio, venta suelta) → +
-  EXPENSE       // egreso manual (sueldos, insumos, retiro)        → −
+  ORDER_REFUND // devolución al cliente                           → −
+  INCOME // ingreso manual (aporte de cambio, venta suelta) → +
+  EXPENSE // egreso manual (sueldos, insumos, retiro)        → −
 }
 
-// Dirección a la que aplica una etiqueta de caja. BOTH existe para las que van en
-// los dos sentidos ("Ajuste", "Otro").
+// Dirección a la que aplica una etiqueta de caja. Es una PISTA para el picker del
+// panel, no una regla: el backend no la valida contra el tipo del movimiento.
 enum CashCategoryApplies {
   INCOME
   EXPENSE
-  BOTH
 }
 
+// Qué puede hacer cada uno NO se decide acá: lo dice el mapa rol → permisos de
+// lib/permissions.js, que es la única copia. `STAFF` es el Encargado.
 enum Role {
   ADMIN
   STAFF
+  CASHIER
+  COURIER
   CUSTOMER
 }

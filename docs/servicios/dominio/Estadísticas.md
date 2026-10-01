@@ -35,7 +35,7 @@ No tiene modelo propio — agrega datos de `Order`/`OrderItem`/`Product` (ver [[
   todavía no es venta. (`NEW` se llamaba `PENDING` hasta 2026-07-31, ver [[Órdenes]].)
 - **El panel de estados cubre todo el enum, y ya no a mano.** `ORDER_STATUS_KEYS`
   (`services/stats/constants.js`) dejó de ser una lista propia: es `ORDER_STATUS_CODES`, del catálogo
-  de [[Órdenes]] (`services/order-status.js`). Tiene que listar los cinco estados de `OrderStatus`,
+  de [[Órdenes]] (`services/orders/statuses.js`). Tiene que listar los cinco estados de `OrderStatus`,
   `READY` incluido, porque `buildOrderStatusPanel` arma
   la distribución mapeando esa lista, así que un estado que falte suma al `totalOrders` pero no
   aparece en el panel y los porcentajes dejan de cerrar en 100.
@@ -66,8 +66,7 @@ dato nuevo.
 **`caja`** — `null` si el tenant no tiene el módulo habilitado, y **no** un panel en cero: cero
 egresos por no llevar caja no es lo mismo que cero egresos. Cuando existe:
 `{ turnos, turnosCerrados, turnoAbierto, ingresosManuales, egresos, porEtiqueta,
-egresosPorEtiqueta, diferenciaAcumulada, turnosConDiferencia, turnosSinArqueo,
-resultadoAproximado }`.
+egresosPorEtiqueta, diferenciaAcumulada, turnosConDiferencia, resultadoAproximado }`.
 
 - **`porEtiqueta`** cubre **toda** la plata desde que los movimientos de orden llevan etiqueta
   reservada ("Venta", "Devolución"): su suma coincide con el neto. **`egresosPorEtiqueta`** es el mismo

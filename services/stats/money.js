@@ -1,5 +1,5 @@
-import { MONEY_EPS, PAYMENT_SIGN } from "../order-state.js";
-import { summarizeMovements } from "../cash-register-math.js";
+import { MONEY_EPS, PAYMENT_SIGN } from "../orders/state.js";
+import { summarizeMovements } from "../cash-register/math.js";
 import { round } from "./utils.js";
 
 /**
@@ -17,7 +17,7 @@ import { round } from "./utils.js";
 
 /**
  * Resume filas del libro de cobros de VARIAS órdenes. `paymentSummary`
- * (order-state.js) hace esto para una orden sola y contra su total; acá no hay
+ * (orders/state.js) hace esto para una orden sola y contra su total; acá no hay
  * total contra el que comparar, solo plata que entró y salió en una ventana.
  */
 export function summarizePayments(payments = []) {
@@ -89,10 +89,6 @@ export function buildCashPanel({ sessions = [], cobrado = 0 }) {
   const ingresosManuales = round(byType.INCOME ?? 0);
 
   const cerrados = sessions.filter((session) => session.status === "CLOSED");
-  // Los cerrados SIN conteo no tienen arqueo (`cashDifference` es null) y por eso no
-  // suman a la diferencia. Se cuentan aparte a propósito: "todos los turnos cerraron
-  // bien" con la mitad sin contar es una mentira por omisión.
-  const sinArqueo = cerrados.filter((session) => session.closedWithoutCount);
   const diferenciaAcumulada = round(
     cerrados.reduce((total, session) => total + (session.cashDifference ?? 0), 0)
   );
@@ -125,9 +121,6 @@ export function buildCashPanel({ sessions = [], cobrado = 0 }) {
     turnosConDiferencia: cerrados.filter(
       (session) => Math.abs(session.cashDifference ?? 0) > MONEY_EPS
     ).length,
-    // Turnos que el sistema cerró por vencimiento, sin que nadie contara. Si esto
-    // crece, la diferencia acumulada dice cada vez menos.
-    turnosSinArqueo: sinArqueo.length,
 
     // Cobrado menos lo que salió del local. Es un resultado **de caja**: la
     // mercadería está incluida si se carga como egreso (etiquetas "Insumos" /

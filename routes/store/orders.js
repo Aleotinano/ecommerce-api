@@ -9,7 +9,10 @@ import {
 } from "../../schemas/order.schema.js";
 import { optionalStoreAuth, verifyStoreToken } from "../../middleware/auth.js";
 import { resolveCartOwner } from "../../middleware/guestCart.js";
-import { orderTrackLimiter } from "../../middleware/rateLimit.js";
+import {
+  orderTrackLimiter,
+  guestCheckoutLimiter,
+} from "../../middleware/rateLimit.js";
 import { createError } from "../../helpers/error.js";
 
 export const storeOrdersRouter = Router();
@@ -17,7 +20,7 @@ export const storeOrdersRouter = Router();
 // OrderController.create es compartido con la ruta admin (routes/orders.js), que
 // crea órdenes ya validadas por un humano. Las que entran por acá las carga el
 // cliente: quedan como STORE y no pasan a producción sin review (ver el guard
-// ORDER_NOT_REVIEWED en services/orders.js).
+// ORDER_NOT_REVIEWED en services/orders/state.js).
 function markStoreOrigin(req, _res, next) {
   req.orderOrigin = "STORE";
   next();
@@ -54,10 +57,16 @@ function rejectExplicitItems(req, _res, next) {
 // emita antes la cookie de invitado ni resuelva un carrito. Y va antes de
 // `validate` porque "acá no van items" es mejor diagnóstico que "tu items está
 // mal formado".
+//
+// `guestCheckoutLimiter` queda en el medio por las dos mitades del mismo criterio:
+// después de `optionalStoreAuth` porque necesita saber si hay sesión para saltear a
+// los logueados, y antes de `resolveCartOwner` para que un 429 no deje emitida una
+// cookie de invitado que nadie va a usar.
 storeOrdersRouter.post(
   "/",
   rejectExplicitItems,
   optionalStoreAuth,
+  guestCheckoutLimiter,
   resolveCartOwner,
   markStoreOrigin,
   validate({ body: orderCreate }),

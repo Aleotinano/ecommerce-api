@@ -19,6 +19,7 @@ describe("resolveProfile", () => {
       fulfillmentMethodsEnabled: ["DELIVERY"],
       depositEnabled: false,
       depositPercentage: 50,
+      cashRegisterEnabled: true,
     });
   });
 
@@ -60,9 +61,10 @@ describe("resolveProfile", () => {
 });
 
 describe("todos los perfiles", () => {
-  it("todos declaran las cinco claves de flujo", () => {
+  it("todos declaran las seis claves de flujo", () => {
     for (const [name, values] of Object.entries(TENANT_PROFILES)) {
       expect(Object.keys(values).sort(), `perfil ${name}`).toEqual([
+        "cashRegisterEnabled",
         "depositEnabled",
         "depositPercentage",
         "fulfillmentMethodsEnabled",
@@ -79,6 +81,17 @@ describe("todos los perfiles", () => {
       (name) => TENANT_PROFILES[name].depositEnabled
     );
     expect(conSeña).toEqual(["produccion-por-sena"]);
+  });
+
+  it("los perfiles que venden traen la caja prendida; carta no", () => {
+    // La caja es el único campo del perfil que NO repite el default de la columna
+    // (ver el describe de abajo). La regla es simple: si el tenant vende, cobra, y
+    // cobrar sin caja deja el arqueo fuera de la operación desde el día uno.
+    for (const [name, values] of Object.entries(TENANT_PROFILES)) {
+      expect(values.cashRegisterEnabled, `perfil ${name}`).toBe(
+        values.storeMode === "SHOP"
+      );
+    }
   });
 });
 
@@ -132,5 +145,17 @@ describe("el perfil por defecto coincide con los @default() de Prisma", () => {
   it("storeMode", () => {
     // El default de la columna es texto entre comillas en el schema.
     expect(defaultScalar("storeMode").replace(/"/g, "")).toBe(estandar.storeMode);
+  });
+
+  it("cashRegisterEnabled es la excepción, y lo es a propósito", () => {
+    // El único campo donde el perfil y la columna dicen cosas distintas. La
+    // columna cubre al tenant que todavía no tiene fila de config —y ahí `false`
+    // es lo correcto, porque prender la caja cambia si se puede cobrar—; el perfil
+    // describe cómo queremos que arranque una tienda, y ahí la respuesta es que sí.
+    //
+    // Este test existe para que la divergencia sea deliberada y no un olvido: si
+    // alguien alinea uno de los dos lados, falla y lee el porqué.
+    expect(defaultScalar("cashRegisterEnabled")).toBe("false");
+    expect(estandar.cashRegisterEnabled).toBe(true);
   });
 });

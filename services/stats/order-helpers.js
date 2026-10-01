@@ -1,9 +1,17 @@
-﻿/** Determina si una orden debe considerarse venta cerrada para analytics. */
+﻿import { roundQuantity } from "../../helpers/sale-unit.js";
+
+/** Determina si una orden debe considerarse venta cerrada para analytics. */
 export const isCompletedOrder = (order) => order.status === "COMPLETED";
 
-/** Suma las unidades de todos los items de una orden. */
+/**
+ * Suma las cantidades de todos los items de una orden.
+ *
+ * Ojo con leerlo como "unidades": desde que cada producto declara su unidad de venta
+ * esto suma peras con manzanas (12 kg + 18 u. dan "30"). Sigue sirviendo como tamaño
+ * relativo de un pedido, que es para lo único que se usa.
+ */
 export const getOrderUnits = (order) =>
-  order.orderItems.reduce((total, item) => total + item.quantity, 0);
+  roundQuantity(order.orderItems.reduce((total, item) => total + item.quantity, 0));
 
 /** Obtiene el total de ingresos de ordenes completadas. */
 export const sumCompletedRevenue = (orders) =>

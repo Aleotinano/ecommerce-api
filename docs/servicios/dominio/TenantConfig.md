@@ -1,7 +1,7 @@
 ---
 tags: [servicio, dominio/tenant-config]
 estado: estable
-ultima-revision: 2026-07-22
+ultima-revision: 2026-09-02
 lado: backend
 ---
 
@@ -52,13 +52,32 @@ Campos por grupo:
     (`POST /orders`) y los borradores del bot siguen funcionando**: en modo carta el pedido se
     cierra por fuera —WhatsApp, mostrador—, así que impedirle al local registrar su propia venta
     sería romperle la [[Caja]], no protegerlo.
-- **Caja**: `cashRegisterEnabled` (default `false`) — habilita el módulo de [[Caja]]. **No lo edita el
-  tenant**: prendido, cobrar sin turno abierto falla, así que es de la misma clase que los cuatro de
-  arriba. No es parte de un perfil: se setea con `node prisma/set-cash-register.js <slug> on|off`.
-- **Turnos de caja**: `cashSchedule` (`Json?`, default `null`) — `[{ label, from: "HH:MM",
-  to: "HH:MM" }]`, hasta 6 turnos sin solapar. **Esto sí lo edita el tenant**: es su horario de
-  atención, cambia con la temporada, y un horario mal puesto no puede bloquear una venta porque la
-  apertura automática solo **desbloquea** cobros. Ver [[Caja]] → "Turnos con horario".
+- **Envío por distancia** (2026-09-02): `deliveryPricingEnabled` (default `false`, NO lo edita el
+  tenant — misma clase que `storeMode`: prenderlo sin escalones cargados deja toda dirección fuera
+  de zona) + cuatro parámetros que SÍ edita el tenant porque solo cambian el precio, nunca si la
+  venta se puede hacer: `deliveryOriginLat`/`deliveryOriginLng` (dónde está el local; van las dos
+  juntas o ninguna, CHECK en la migración), `deliveryDistanceFactor` (default `1.3`, corrige la
+  línea recta de haversine a la calle real), `deliveryFreeFrom` (envío gratis desde tanto de
+  mercadería, `null` = sin bonificación). Se prende/apaga con
+  `node prisma/set-delivery-pricing.js <slug> on|off` (exige origen y al menos un `DeliveryTier`
+  cargados). Ver [[Órdenes]] → "Envío por escalones de distancia + despacho a repartidores".
+- **Caja**: `cashRegisterEnabled` (default de columna `false`) — habilita el módulo de [[Caja]]. **No
+  lo edita el tenant**: prendido, cobrar sin turno abierto falla, así que es de la misma clase que los
+  cuatro de arriba. Desde 2026-08-20 **es parte del perfil** y los perfiles de tienda lo traen en
+  `true`, así que un tenant nuevo que vende nace con caja; reaplicar un perfil solo puede prenderla,
+  nunca apagarla (ver [[Perfiles de flujo de venta]]). Para apagarla, `node
+  prisma/set-cash-register.js <slug> off`.
+- **Horario de los turnos de caja**: `cashShiftStarts` (`Json?`, default `null`) —
+  `{ "morning": "06:00", "afternoon": "13:00", "night": "20:00" }`: a qué hora **arranca** cada
+  turno. `null` = esos mismos defaults. **Lo edita el tenant**: solo decide qué turno viene
+  presugerido al abrir la caja (matutino / vespertino / nocturno), no abre turnos ni bloquea cobros.
+  Tres horas de inicio y no rangos, así el día se parte en tres sin solapes posibles; lo único que se
+  rechaza es que dos arranquen a la misma hora. Ver [[Caja]] → "El turno tiene nombre".
+- **Tiempos de entrega (SLA del tablero)**: `orderSlaTargets` (`Json?`, default `null`) — minutos
+  por código de estado, `{ "NEW": { "warn": 5, "late": 10 }, "PROCESSING": { "warn": 20,
+  "late": 35 } }`. Deciden el color del badge de tiempo de cada card en el tablero de órdenes del
+  admin. **Lo edita el tenant**, a diferencia de los campos de flujo de venta. Ver "El semáforo del
+  tablero" más abajo y [[Órdenes]].
 
 ## Reglas de negocio / invariantes
 
@@ -133,6 +152,41 @@ existen, que el tenant no los escribe, y que el default (`estandar`) coincide ex
   rechaza en la capa de validación, antes de llegar al controller/whitelist.
 - **Cache**: `TenantConfigModel.get` cachea 600s (`wrap`, key `t<tenantId>:config`); toda escritura
   (`update`, `uploadLogo`, `deleteLogo`) invalida esa key.
+
+### El semáforo del tablero: `orderSlaTargets` (2026-08-24)
+
+Cuánto tiempo tolera el negocio que una orden se quede en cada estado, en minutos enteros e
+indexado por código de estado ([[Órdenes]] → "Catálogo de estados"):
+
+```json
+{ "NEW": { "warn": 5, "late": 10 }, "PROCESSING": { "warn": 20, "late": 35 } }
+```
+
+`warn` es cuándo la card se pone naranja, `late` cuándo se pone roja. Lo consume el tablero del
+admin, que ya trae el cálculo y el badge; hasta acá no tenía de dónde sacar los umbrales.
+
+- **Es un mapa parcial, y el default es no pintar nada.** `null` o `{}` = este tenant no configuró
+  semáforo y el tablero sale neutro. Un estado **ausente** del mapa tampoco se pinta: el semáforo se
+  prende donde el tenant lo pidió, no en todo el tablero por defecto. Por eso la migración no lleva
+  default ni backfill — todos los tenants existentes quedan neutros, que es lo correcto.
+- **Lo edita el tenant**, a diferencia del flujo de venta: es su tolerancia
+  operativa, cambia con la temporada, y un umbral mal puesto **no traba ninguna venta** — solo
+  cambia un color. Va por el `PATCH /tenant-config/:tenantId` de siempre, no por un endpoint propio.
+- **Las claves se validan contra `ORDER_STATUS_CODES`** (`services/orders/statuses.js`, la misma fuente
+  que sirve `GET /order-statuses`): un código que no existe se rechaza con 400 en vez de guardarse y
+  no pintar nunca nada. Se aceptan los cinco, incluidos los terminales.
+- **`warn < late`** es invariante del umbral, con `.strict()` sobre el objeto: una clave desconocida
+  se rechaza en vez de guardarse como basura que después nadie lee.
+- **Cuidado con el `null`**: es un campo `Json?`, así que está en `JSON_NULLABLE_FIELDS`
+  (`services/tenant-config.js`) para que limpiar los umbrales escriba `Prisma.DbNull` y no el
+  *valor* JSON `null`. Sin eso se viola el CHECK `TenantConfig_order_sla_targets_object_check` y el
+  PATCH devuelve 500 — el mismo bug que ya se comió `themeSections`.
+- **No se usa `z.record(z.enum(...))`**: en Zod 4 un record con clave enum exige que estén **todas**
+  las claves, así que guardar solo `NEW` fallaría pidiendo los otros cuatro. Es la misma trampa
+  documentada en `themeSections`.
+
+El reloj contra el que se miden estos umbrales **no** es `createdAt`: es `statusChangedAt`, que el
+listado del backoffice devuelve por fila. Ver [[Órdenes]] → "Endpoints".
 
 ## Endpoints
 

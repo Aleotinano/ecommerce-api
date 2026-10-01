@@ -112,6 +112,94 @@ describe("isolation cross-tenant", () => {
 
     expect(res.status).toBe(403);
   });
+
+  it("GET /couriers devuelve solo los repartidores del tenant logueado", async () => {
+    await prisma.courier.createMany({
+      data: [
+        { tenantId: acme.id, name: "Repartidor Acme", phone: "5492641000001" },
+        { tenantId: shopco.id, name: "Repartidor Shopco", phone: "5492641000002" },
+      ],
+    });
+
+    const acmeRes = await request(app).get("/couriers").set("Cookie", acmeCookie);
+    const shopcoRes = await request(app).get("/couriers").set("Cookie", shopcoCookie);
+
+    expect(acmeRes.body.map((c) => c.name)).toContain("Repartidor Acme");
+    expect(acmeRes.body.map((c) => c.name)).not.toContain("Repartidor Shopco");
+    expect(shopcoRes.body.map((c) => c.name)).toContain("Repartidor Shopco");
+    expect(shopcoRes.body.map((c) => c.name)).not.toContain("Repartidor Acme");
+  });
+
+  it("acme lee un repartidor de shopco por id → 404 COURIER_NOT_FOUND", async () => {
+    const shopcoCourier = await prisma.courier.create({
+      data: { tenantId: shopco.id, name: "Solo shopco", phone: "5492641000003" },
+    });
+
+    const res = await request(app)
+      .get(`/couriers/${shopcoCourier.id}`)
+      .set("Cookie", acmeCookie);
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("COURIER_NOT_FOUND");
+  });
+
+  it("GET /delivery/tiers devuelve solo los escalones propios", async () => {
+    await prisma.deliveryTier.deleteMany({ where: { tenantId: { in: [acme.id, shopco.id] } } });
+    await prisma.deliveryTier.createMany({
+      data: [
+        { tenantId: acme.id, maxKm: 5, price: 1500 },
+        { tenantId: shopco.id, maxKm: 8, price: 3000 },
+      ],
+    });
+
+    const acmeRes = await request(app).get("/delivery/tiers").set("Cookie", acmeCookie);
+    const shopcoRes = await request(app).get("/delivery/tiers").set("Cookie", shopcoCookie);
+
+    expect(acmeRes.body.map((t) => t.maxKm)).toEqual([5]);
+    expect(shopcoRes.body.map((t) => t.maxKm)).toEqual([8]);
+  });
+
+  it("misma coordenada, distinto X-Tenant-Slug → cotizaciones distintas (el origen sale del tenant resuelto)", async () => {
+    await prisma.tenantConfig.upsert({
+      where: { tenantId: acme.id },
+      update: { deliveryPricingEnabled: true, deliveryOriginLat: -34.6083, deliveryOriginLng: -58.3712 },
+      create: {
+        tenantId: acme.id,
+        deliveryPricingEnabled: true,
+        deliveryOriginLat: -34.6083,
+        deliveryOriginLng: -58.3712,
+      },
+    });
+    await prisma.tenantConfig.upsert({
+      where: { tenantId: shopco.id },
+      update: { deliveryPricingEnabled: true, deliveryOriginLat: -31.5, deliveryOriginLng: -68.5 },
+      create: {
+        tenantId: shopco.id,
+        deliveryPricingEnabled: true,
+        deliveryOriginLat: -31.5,
+        deliveryOriginLng: -68.5,
+      },
+    });
+
+    const point = { lat: -34.61, lng: -58.38 }; // cerca de acme, lejísimos de shopco
+    const acmeRes = await request(app)
+      .post("/store/delivery/quote")
+      .set("X-Tenant-Slug", "acme")
+      .send(point);
+    const shopcoRes = await request(app)
+      .post("/store/delivery/quote")
+      .set("X-Tenant-Slug", "shopco")
+      .send(point);
+
+    expect(acmeRes.status).toBe(200);
+    // Shopco está a cientos de km de ese punto (fuera de cualquier escalón
+    // que tenga cargado): la cotización se rechaza — prueba justamente que el
+    // origen usado fue el de shopco, no el de acme.
+    expect(shopcoRes.status).toBe(400);
+    expect(["OUT_OF_DELIVERY_RANGE", "DELIVERY_PRICING_NOT_CONFIGURED"]).toContain(
+      shopcoRes.body.error.code
+    );
+  });
 });
 
 describe("register multi-tenant", () => {

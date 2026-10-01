@@ -2,6 +2,7 @@ import prisma from "../lib/prisma.js";
 import { createError } from "../helpers/error.js";
 import { resolveProductStock, resolveVariantForProduct } from "../helpers/price.js";
 import { validateComboSelection } from "./combos.js";
+import { assertValidQuantity, roundQuantity } from "../helpers/sale-unit.js";
 
 // Dueño del carrito: userId (autenticado) o guestId (cookie de invitado) — nunca
 // ambos ni ninguno, ver constraint CHECK en la migración de Cart. `where` usa el
@@ -213,17 +214,96 @@ export const CartModel = {
       );
     }
 
-    if (item.quantity === 1) {
+    // Antes era `=== 1`: con cantidades fraccionadas la última resta no siempre aterriza
+    // en 1 exacto, así que la condición es "lo que queda ya no es vendible".
+    const remaining = roundQuantity(item.quantity - 1);
+    if (remaining <= 0) {
       await prisma.cartItem.delete({ where: { id: item.id } });
       return { deleted: true };
     }
 
     const updated = await prisma.cartItem.update({
       where: { id: item.id },
-      data: { quantity: { decrement: 1 } },
+      data: { quantity: remaining },
+      // El producto va para que el controller pueda rotular la cantidad restante con
+      // su unidad de venta ("2 kg" y no "2"), igual que el resto de las respuestas.
+      include: { product: true },
     });
 
     return { deleted: false, cartItem: updated };
+  },
+
+  /**
+   * Fija la cantidad de una línea, en vez de sumar o restar de a uno. Existe porque un
+   * producto que se vende por peso se pide escribiendo "1,75", no apretando "+" siete
+   * veces: el front manda el número del input y esta función lo deja tal cual.
+   *
+   * `quantity: 0` borra la línea — es lo que hace un input que se vacía, y evita que el
+   * front tenga que elegir entre PUT y DELETE según el valor.
+   */
+  async setQuantity({ tenantId, userId, guestId, productId, variantId, quantity }) {
+    return prisma.$transaction(async (tx) => {
+      const product = await tx.product.findFirst({
+        where: { id: productId, tenantId },
+        include: { variants: true },
+      });
+
+      if (!product) {
+        throw createError("Producto no encontrado", "PRODUCT_NOT_FOUND", 404);
+      }
+
+      const cart = await tx.cart.findFirst({
+        where: cartOwnerFilter({ tenantId, userId, guestId }),
+        select: { id: true },
+      });
+      if (!cart) {
+        throw createError("No se encontró el carrito", "CART_NOT_FOUND", 404);
+      }
+
+      // Mismo criterio de resolución que `add` y `remove`: sin variante explícita va la
+      // principal, y un combo no resuelve ninguna (su línea tiene variantId null).
+      let resolvedVariantId = variantId ?? null;
+      if (resolvedVariantId == null) {
+        resolvedVariantId = product.variants.find((v) => v.isDefault)?.id ?? null;
+      }
+
+      const item = await tx.cartItem.findFirst({
+        where: { cartId: cart.id, productId, variantId: resolvedVariantId },
+      });
+      if (!item) {
+        throw createError(
+          "No se encontró el producto en el carrito",
+          "PRODUCT_NOT_IN_CART",
+          404
+        );
+      }
+
+      const target = roundQuantity(quantity);
+
+      if (target <= 0) {
+        await tx.cartItem.delete({ where: { id: item.id } });
+        return { deleted: true };
+      }
+
+      assertValidQuantity(target, product, createError);
+
+      const variant = product.variants.find((v) => v.id === resolvedVariantId) ?? null;
+      const stock = resolveProductStock(product, variant);
+      // COMBO devuelve `null`: no tiene stock propio, se valida sobre sus componentes.
+      if (stock != null && target > stock) {
+        const error = createError("Stock insuficiente", "INSUFFICIENT_STOCK", 409);
+        error.details = { productId, solicitado: target, disponible: stock };
+        throw error;
+      }
+
+      const updated = await tx.cartItem.update({
+        where: { id: item.id },
+        data: { quantity: target },
+        include: { product: true },
+      });
+
+      return { deleted: false, cartItem: updated };
+    });
   },
 
   async clear({ tenantId, userId, guestId }) {
@@ -294,9 +374,11 @@ export const CartModel = {
         const variant =
           guestItem.product?.variants?.find((v) => v.id === guestItem.variantId) ?? null;
         const stock = resolveProductStock(guestItem.product, variant) ?? 0;
-        const mergedQuantity = Math.min(
-          existing.quantity + guestItem.quantity,
-          Math.max(stock, existing.quantity)
+        const mergedQuantity = roundQuantity(
+          Math.min(
+            existing.quantity + guestItem.quantity,
+            Math.max(stock, existing.quantity)
+          )
         );
 
         await tx.cartItem.update({

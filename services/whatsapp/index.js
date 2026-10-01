@@ -1,16 +1,3 @@
-/**
- * Fachada del canal de WhatsApp: `WhatsappModel`.
- *
- * Orquesta un mensaje entrante de WhatsApp REUSANDO el motor del chatbot web
- * (`ChatModel`): resuelve el tenant por `phone_number_id`, aplica rate-limit por
- * wa_id, recupera el history corto de Redis, llama a ChatModel como un visitante
- * ANONIMO (sin user -> sin getMyOrderStatus, igual que el web anonimo) y envia la
- * respuesta de vuelta por la Graph API. NO reescribe el bot ni las tools.
- *
- * Se invoca DESPUES de responder 200 al webhook (fire-and-forget en esta etapa).
- * Por eso captura sus propios errores: nunca debe propagar (no hay request viva).
- * NOTA(prod): conviene mover este procesamiento a una cola en vez de fire-and-forget.
- */
 import { ChatModel } from "../chat/index.js";
 import { DEFAULTS } from "../../config.js";
 import { logger } from "../../lib/logger.js";
@@ -24,17 +11,6 @@ import { sendTextMessage } from "./graph-api.js";
 const log = logger.child({ module: "whatsapp:model" });
 
 export const WhatsappModel = {
-  /**
-   * Procesa un unico mensaje de texto entrante de punta a punta.
-   *
-   * @param {object} p
-   * @param {string} p.phoneNumberId  Numero de la marca que recibio (del payload).
-   * @param {string} p.waId           wa_id del remitente (cliente anonimo).
-   * @param {string} p.wamid          id del mensaje en el payload de Meta (dedup).
-   * @param {string} p.text           Texto del mensaje.
-   * @param {string|null} [p.profileName]  Nombre de perfil del remitente (si vino).
-   * @param {Date}   [p.now]
-   */
   async processInbound({
     phoneNumberId,
     waId,
@@ -101,12 +77,20 @@ export const WhatsappModel = {
 
       // 6. Persistimos el turno solo si se envio, para mantener continuidad.
       if (sent) {
-        await appendTurn({ tenantId, waId, userMessage: message, assistantReply: reply });
+        await appendTurn({
+          tenantId,
+          waId,
+          userMessage: message,
+          assistantReply: reply,
+        });
       }
     } catch (err) {
       // Post-200: no hay request viva. Logueamos y tragamos (incluye 429/503 del
       // cost-guard: degrada en silencio para el usuario de WhatsApp).
-      log.error({ err: err.message, phoneNumberId }, "fallo procesando mensaje de WhatsApp");
+      log.error(
+        { err: err.message, phoneNumberId },
+        "fallo procesando mensaje de WhatsApp",
+      );
     }
   },
 };

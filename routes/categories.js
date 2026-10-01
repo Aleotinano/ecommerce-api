@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { CategoryController } from "../controllers/categories.js";
 import { verifyToken } from "../middleware/auth.js";
-import { requireRole } from "../middleware/role.js";
+import { requirePermission } from "../middleware/permission.js";
+import { PERMISSIONS } from "../lib/permissions.js";
 import { validate } from "../middleware/validate.js";
 import {
   normalizeMultipartBody,
@@ -13,7 +14,6 @@ import { validateId } from "../schemas/id.schema.js";
 
 export const categoriesRouter = Router();
 
-const roleRequired = ["ADMIN", "STAFF"];
 
 const validation = {
   create: validate({ body: createCategory }),
@@ -35,7 +35,7 @@ categoriesRouter.get(
 categoriesRouter.post(
   "/",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CATALOGO),
   uploadImage,
   normalizeMultipartBody,
   validation.create,
@@ -45,7 +45,7 @@ categoriesRouter.post(
 categoriesRouter.patch(
   "/:id",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CATALOGO),
   uploadImage,
   normalizeMultipartBody,
   requireBodyOrImage,
@@ -56,7 +56,7 @@ categoriesRouter.patch(
 categoriesRouter.delete(
   "/:id",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CATALOGO),
   validation.id,
   CategoryController.delete
 );

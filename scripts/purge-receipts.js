@@ -1,14 +1,14 @@
 import prisma from "../lib/prisma.js";
 import { logger } from "../lib/logger.js";
 import { RECEIPT_RETENTION_MONTHS } from "../lib/storage/index.js";
-import { OrderReceiptModel } from "../services/order-receipts.js";
+import { OrderReceiptModel } from "../services/orders/receipts.js";
 
 /**
  * Retención de comprobantes: borra del proveedor los que superaron la ventana
  * (12 meses por defecto) y deja las filas en soft-delete.
  *
  * **Es un script, no un job del proceso.** El proyecto no tiene scheduler y tiene
- * una postura escrita en contra (ver services/cash-register-schedule.js): un job
+ * una postura escrita en contra (ver services/cash-register/schedule.js): un job
  * perdido adentro del server es algo que se puede "no ejecutar" sin que nadie se
  * entere. Esto se engancha al cron del host, donde o está en el crontab o no está.
  *

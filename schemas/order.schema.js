@@ -1,10 +1,12 @@
 import { z } from "zod";
 
+import { isHttpUrl } from "../lib/url.js";
+
 import { dayBoundary } from "./date.schema.js";
 import { comboSelectionEntry } from "./combo.schema.js";
 
 // READY = "listo para retirar/enviar". Es un paso opcional entre PROCESSING y
-// COMPLETED (ver services/order-state.js): un panel viejo que no lo ofrezca
+// COMPLETED (ver services/orders/state.js): un panel viejo que no lo ofrezca
 // sigue funcionando igual.
 const ORDER_STATUSES = [
   "NEW",
@@ -39,7 +41,7 @@ export function isGoogleMapsUrl(value) {
     return false;
   }
 
-  if (url.protocol !== "https:" && url.protocol !== "http:") return false;
+  if (!isHttpUrl(value)) return false;
   if (!MAPS_HOSTS.includes(url.hostname)) return false;
 
   // google.com y goo.gl sirven cualquier cosa: en esos exigimos el path /maps.
@@ -107,6 +109,28 @@ function checkFulfillmentConsistency(data, ctx) {
         });
       }
     }
+  }
+}
+
+/**
+ * "Abona con $X": solo tiene sentido si en esta orden entra efectivo. Con
+ * `TRANSFER` no hay nada que devolver, y aceptarlo dejaría al panel mostrando un
+ * vuelto sobre plata que nunca va a pasar por el cajón.
+ *
+ * Que el monto ALCANCE para cubrir el efectivo esperado no se valida acá: el total
+ * lo calcula el server desde el carrito, así que ese chequeo vive en
+ * `OrderModel.create` (tira `CASH_CHANGE_TOO_LOW`), al lado del de los montos del
+ * pago mixto y por el mismo motivo.
+ */
+function checkCashChangeFor(data, ctx) {
+  if (data.cashChangeFor == null) return;
+
+  if (data.paymentMethod === "TRANSFER") {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["cashChangeFor"],
+      message: "cashChangeFor no aplica cuando el pago es solo por transferencia",
+    });
   }
 }
 
@@ -192,9 +216,11 @@ const orderCreateItem = z.object({
     .int("variantId debe ser entero")
     .positive("variantId inválido")
     .optional(),
+  // Sin `.int()`: si la cantidad puede tener decimales depende de la UNIDAD DE VENTA del
+  // producto (ver Product.saleUnit), y el schema no conoce el producto. Esa regla la
+  // aplica el service — mismo reparto que `variantId`, acá arriba.
   quantity: z.coerce
     .number({ invalid_type_error: "quantity debe ser un número" })
-    .int("quantity debe ser entero")
     .positive("quantity debe ser mayor a 0"),
   note: z
     .string()
@@ -233,9 +259,18 @@ export const orderCreate = z
       .array(orderCreateItem)
       .min(1, "items no puede estar vacío")
       .optional(),
+    // Va acá y NO en `fulfillmentFields` a propósito: ese bloque lo comparte
+    // `orderReview`, y el vuelto es un dato que da el cliente al comprar, no algo
+    // que el panel corrija después.
+    cashChangeFor: z.coerce
+      .number({ invalid_type_error: "cashChangeFor debe ser un número" })
+      .positive("cashChangeFor debe ser mayor a 0")
+      .nullable()
+      .optional(),
     ...fulfillmentFields,
   })
-  .superRefine(checkFulfillmentConsistency);
+  .superRefine(checkFulfillmentConsistency)
+  .superRefine(checkCashChangeFor);
 
 export const orderStatus = z.object({
   status: z.enum(ORDER_STATUSES, {
@@ -261,9 +296,10 @@ export const orderReview = z
             .number({ invalid_type_error: "id debe ser un número" })
             .int("id debe ser entero")
             .positive("id inválido"),
+          // Ver el comentario de `quantity` en `orderCreateItem`: la regla de entero
+          // depende del producto y la aplica el service.
           quantity: z.coerce
             .number({ invalid_type_error: "quantity debe ser un número" })
-            .int("quantity debe ser entero")
             .positive("quantity debe ser mayor a 0"),
           // Observación libre de la línea (ej. "sin nueces"), distinta de la nota
           // de la orden (`orderStatus.note`, hasta 500 caracteres).
@@ -289,9 +325,31 @@ export const orderReview = z
         }),
       })
       .optional(),
+    // Override manual del envío — SOLO acá, no en `fulfillmentFields`
+    // (compartido con `orderCreate`): el cliente nunca fija precios, pero el
+    // admin sí lo puede cargar a mano cuando el tenant no cotiza solo
+    // (mostrador, bot). `null` limpia el envío explícitamente; el CHECK de la
+    // DB exige que solo pueda quedar cargado si el método final es DELIVERY —
+    // services/orders/use-cases/review.js lo limpia si pasa a PICKUP.
+    deliveryFee: z.coerce
+      .number({ invalid_type_error: "deliveryFee debe ser un número" })
+      .nonnegative("deliveryFee no puede ser negativo")
+      .nullable()
+      .optional(),
     ...fulfillmentFields,
   })
   .superRefine(checkFulfillmentConsistency);
+
+// Despacho: asignarle un repartidor a una orden DELIVERY (POST
+// /orders/:id/dispatch). No es un cambio de estado — ver el comentario de
+// `Order.courierId` en prisma/schema.prisma — así que no comparte schema con
+// `orderStatus`.
+export const orderDispatch = z.object({
+  courierId: z.coerce
+    .number({ required_error: "courierId es requerido", invalid_type_error: "courierId debe ser un número" })
+    .int("courierId debe ser un número entero")
+    .positive("courierId inválido"),
+});
 
 // Vía por la que entra la plata en una fila del libro de cobros. `GATEWAY`
 // (MercadoPago) no se acepta por HTTP: esas filas las escribe el webhook, nadie
@@ -300,6 +358,38 @@ const MANUAL_CHANNELS = ["CASH", "TRANSFER"];
 
 const paymentChannel = z.enum(MANUAL_CHANNELS, {
   errorMap: () => ({ message: "channel debe ser CASH o TRANSFER" }),
+});
+
+// «No estaba» (POST /orders/:id/delivery/failed). El motivo es opcional: en la
+// puerta nadie escribe un párrafo, y exigirlo haría que el admin no lo marque.
+// `.default({})` en los dos de acá: sin cuerpo JSON, Express deja `req.body` en
+// undefined, y un POST sin nada que decir es el caso normal.
+export const orderDeliveryFailed = z
+  .object({
+    reason: z
+      .string({ invalid_type_error: "El motivo debe ser texto" })
+      .trim()
+      .max(300, "El motivo no puede superar 300 caracteres")
+      .nullable()
+      .optional(),
+  })
+  .default({});
+
+// «Marcar entregado» con la respuesta a «¿Cómo pagó?». Sin `channel` vale el
+// pactado; el service responde PAYMENT_CHANNEL_REQUIRED si no hay de dónde sacarlo.
+export const orderDelivered = z
+  .object({
+    channel: paymentChannel.optional(),
+  })
+  .default({});
+
+// «Actualizar ubicación»: un link de Maps, con la misma whitelist que el alta.
+export const orderLocation = z.object({
+  addressMapsUrl: z
+    .string({ required_error: "addressMapsUrl es requerido" })
+    .trim()
+    .max(500, "addressMapsUrl no puede superar 500 caracteres")
+    .refine(isGoogleMapsUrl, "addressMapsUrl debe ser un link de Google Maps"),
 });
 
 const paymentNote = z
@@ -377,6 +467,13 @@ const orderStatusFilter = z
 
 export const orderQuery = z.object({
   status: orderStatusFilter,
+  fulfillmentMethod: z
+    .enum(FULFILLMENT_METHODS, {
+      errorMap: () => ({
+        message: "fulfillmentMethod debe ser DELIVERY o PICKUP",
+      }),
+    })
+    .optional(),
   search: z.string().optional(),
   limit: z.coerce
     .number()

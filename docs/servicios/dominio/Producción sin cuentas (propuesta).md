@@ -113,7 +113,7 @@ número.
 Se decidió **no agregar ninguna columna de IP a `Order`**. No sirve como factor (arriba), para
 control de abuso alcanza el balde con TTL del rate limiter, y una IP en la misma fila que el nombre,
 el teléfono y la dirección deja de ser un log para ser **registro comercial**: entra en los backups,
-sobrevive años y es candidata permanente a colarse en la planilla de `services/orders-export.js`,
+sobrevive años y es candidata permanente a colarse en la planilla de `services/orders/export.js`,
 que el tenant se baja y manda por mail.
 
 ### Lo que se pierde, dicho en voz alta
@@ -157,7 +157,7 @@ que el tenant se baja y manda por mail.
 
 **Este es el hueco real, y hoy está roto en silencio.**
 
-`sendStatusEmail` (`services/orders.js`) y `notifyAutoAdvance` sacan el destinatario de
+`sendStatusEmail` (`services/orders/internal/notify.js`) y `notifyAutoAdvance` sacan el destinatario de
 `order.user.email`. En una orden de invitado `userId` es `null`, así que **`email` es `undefined` y
 la función retorna sin hacer nada**. El cliente no recibe ningún aviso: ni "en preparación", ni
 "listo para retirar". No falla, no loguea nada raro — simplemente no manda.

@@ -4,11 +4,22 @@ lado: contrato
 
 # Checkout: entrega, pago y pedido por WhatsApp
 
-> Última actualización: 2026-08-11.
+> Última actualización: 2026-09-05.
 > Cubre `POST /store/orders` (y su gemelo de backoffice `POST /orders`), que desde 2026-07-23 **ya
 > no acepta un body vacío**. Si tu front todavía manda `POST /store/orders` sin nada, recibe un 400.
 > Los dos comparten el schema `orderCreate`, pero **ya no son idénticos**: el de backoffice acepta
 > líneas explícitas en `items` y el de la tienda las ignora (§2).
+
+> [!warning] Breaking en `POST /orders` (mostrador, 2026-09-05)
+> - **Es solo de ADMIN/STAFF.** Con un token `CUSTOMER` responde 403; antes lo dejaba pasar, y esa
+>   orden esquivaba el review, el modo carta y las coordenadas de envío. El cliente compra por
+>   `POST /store/orders`, que no pide cuenta.
+> - **`items` pasó a ser obligatorio** (400 `ITEMS_REQUIRED`): la ruta ya no convierte el carrito de
+>   quien la llama, que era el del propio operador.
+> - **La orden ya no queda a nombre de quien la carga.** Sale con `usuario: null` y el cliente se
+>   identifica por `contactName`/`contactPhone`. Mandá `contactName`: sin él la orden queda sin
+>   nombre (antes se le pegaba el username del admin, y el tablero mostraba todas las ventas del
+>   local como suyas). Se puede completar después con `POST /orders/:id/review`.
 
 ---
 
@@ -115,6 +126,8 @@ el teléfono), `maps.google.com`, `google.com/maps`, `www.google.com/maps`, `goo
   "message": "Orden creada exitosamente",
   "order": {
     "id": 812,
+    // Siempre el nombre del CLIENTE (= contactName): el username de la cuenta si
+    // compró logueado, lo que tipeó si no. Nunca el de quien carga la venta.
     "user": "juana",
     "origin": "STORE",
     "status": "NEW",

@@ -13,7 +13,8 @@ el stock/precio y qué datos aplican. Sostiene tanto el panel admin (`/products`
 como el storefront (`/store/products`, solo activos salvo `optionalStoreAuth` admin-preview).
 
 ## Modelo de datos
-Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enum `ProductType`).
+Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `ProductType` y
+`SaleUnit`).
 
 - **`Product`** — `tenantId`, `name`, `description?`, `price: Float?` (**exclusivo de COMBO** — para
   PRODUCTO es siempre `null`, el precio vive en la variante default),
@@ -29,6 +30,31 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enum `Produ
   y en un PRODUCTO se rechaza. El día que un PRODUCTO necesite precio tachado, el campo espejo va en
   `ProductVariant`, que es donde vive su precio. Primer uso real: las 10 promos con "AHORRÁ $X"
   impreso de [[punto-healthy]].
+- **`saleUnit: SaleUnit`** (`UNIT | DOZEN | PACK | PORTION | KG | LITER | METER`, **NOT NULL**,
+  default `UNIT`; migraciones `20260915120000_product_sale_unit` y
+  `20260915140000_fractional_quantity`) — en qué unidad se vende. Define qué **significan**
+  `ProductVariant.price` y el `quantity` de una línea: con `KG`, el precio de la variante es el
+  precio del kilo y un `quantity = 1.5` son kilo y medio. Vive en `Product` y no en
+  `ProductVariant` porque las variantes son presentaciones del MISMO producto y todas se pesan
+  igual. Un **COMBO es siempre `UNIT`** (su precio es fijo por combo, no por kilo de combo): lo
+  rechaza `schemas/product.schema.js`, lo fuerza `ProductModel` y lo garantiza el CHECK
+  `Product_combo_sale_unit_check`. Cambiar la unidad de un producto ya cargado **no convierte
+  precio ni stock** — son datos cargados, no derivados, mismo criterio que `compareAtPrice`.
+- **Una sola unidad canónica por dimensión.** No existe `GRAM`: medio kilo es `0.5` con `KG`. Tener
+  las dos significaba que el mismo peso se escribía de dos formas ("1500 g" y "1,5 kg") y, con
+  `quantity` entero, el sistema solo podía representar una — elegir cuál no tenía respuesta buena
+  (en `KG` no se podía vender medio kilo; en `GRAM` el precio quedaba "$24 el gramo" y el carrito
+  sumaba de a 1 gramo). La migración `20260915140000_fractional_quantity` eliminó `GRAM`,
+  `MILLILITER` y `CENTIMETER`, y puso los decimales donde corresponden: en la cantidad.
+- **Cantidad y stock son `Float`** (`CartItem.quantity`, `OrderItem.quantity`,
+  `ProductVariant.stock`), pero **solo las unidades continuas** (`KG`, `LITER`, `METER`) admiten
+  decimales — las que se cuentan siguen exigiendo entero. Esa regla depende del producto, no de la
+  columna, así que no la puede cuidar la base ni Zod: la aplica el service
+  (`assertValidQuantity` en `helpers/sale-unit.js`, llamada desde `priceItems` y desde el carrito).
+  El tope de precisión es el gramo (`QUANTITY_DECIMALS = 3`).
+- **`saleUnitStep`** — de a cuánto suma la UI (1 para lo que se cuenta, 0.25 para `KG`/`LITER`,
+  0.1 para `METER`). Es una **pista de UI, no una regla**: el backend NO exige que la cantidad sea
+  múltiplo del paso, porque una venta de mostrador de 1,37 kg salida de una balanza es legítima.
 - **`type: ProductType`** (`PRODUCTO | COMBO`, **NOT NULL**) — fuente única de verdad de qué forma
   tiene el producto. Colapsado desde los 3 valores originales (`UNIDAD`/`VARIANTE`/`COMBO`) — ver
   Deuda técnica.
@@ -43,6 +69,29 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enum `Produ
 | --- | --- | --- | --- | --- |
 | **PRODUCTO** | por variante (`ProductVariant.price`; la default es el precio "de lista") | por variante | ≥1 (la default; más si hay ejes de elección reales) | cualquier producto vendible por sí mismo — simple (una sola variante, `attributes: {}`) o con opciones (talle, sabor…) |
 | **COMBO** | `Product.price` (fijo) | sin stock propio, ver [[Combos]] | vacío | producto compuesto de otros productos |
+
+> [!warning] El subtotal de una línea va SIEMPRE por `lineSubtotal`
+> `helpers/price.js` expone `lineSubtotal(price, quantity)` = `roundMoney(price * quantity)`, y hay
+> **nueve** sitios que lo usan: el total de la orden (`services/orders/internal/pricing.js` — el
+> único lugar donde se decide cuánto sale un pedido), cuatro respuestas de `controllers/orders.js`,
+> el Excel, dos acumuladores de estadísticas y el texto de WhatsApp. Mientras `quantity` fue entero
+> daba igual y ninguno redondeaba; con cantidad fraccionada `24000 * 0.136` da
+> `3264.0000000000005`, y si un solo sitio redondeara distinto que el total, los subtotales de una
+> pantalla dejarían de sumar lo que se cobró. Dos tolerancias acompañan: `MONEY_EPS` en la
+> comparación de envío gratis (`services/delivery/pricing.js`) y `QTY_EPS` en el escalón de promo
+> (`services/promos.js`).
+
+> [!note] `saleUnitLabel` y `saleUnitStep` son campos COMPUTADOS, no columnas
+> `lib/prisma.js` extiende el cliente (`$extends` → `result`) para que todo producto que salga de
+> Prisma traiga `saleUnitLabel` ("kg", "u.") y `saleUnitStep` (1, 0.25) al lado de `saleUnit`,
+> resueltos contra `SALE_UNIT_LABELS` y `SALE_UNIT_STEPS` de `helpers/sale-unit.js` — el único lugar donde el enum se vuelve palabra.
+> Es el primer `$extends` del repo y existe para que las siete consultas que devuelven el catálogo
+> —y la octava que se agregue— lo traigan sin que nadie se acuerde. **Dos cosas que no cubre**: un
+> `select` explícito es una lista cerrada y hay que pedirle los dos campos a mano (ver
+> `services/variants.js`), y los payloads que se arman campo por campo usan `saleUnitLabel()` del
+> helper (`controllers/orders.js`, `controllers/cart.js`, `services/chat/tools.js`,
+> `lib/whatsapp-link.js`). **Una regla nueva**: un producto leído por Prisma no se puede reusar como
+> `data` de un write — `update({ data: { ...product } })` explota con "Unknown arg saleUnitLabel".
 
 > [!note] Precio/stock efectivo
 > `getProductPrice(variant, product)` y `resolveProductStock(product, variant)`

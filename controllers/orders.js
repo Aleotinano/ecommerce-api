@@ -1,9 +1,21 @@
-import { OrderModel } from "../services/orders.js";
-import { OrderReceiptModel } from "../services/order-receipts.js";
-import { evaluateOrder } from "../services/order-state.js";
-import { getStatusMeta } from "../services/order-status.js";
-import { buildOrderWhatsappLink } from "../lib/whatsapp-link.js";
+import { OrderModel } from "../services/orders/index.js";
+import { can, PERMISSIONS } from "../lib/permissions.js";
+import { OrderReceiptModel } from "../services/orders/receipts.js";
+import { staffActor } from "../services/orders/use-cases/delivery.js";
+import { evaluateOrder } from "../services/orders/state.js";
+import { getStatusMeta } from "../services/orders/statuses.js";
+import {
+  collectionOf,
+  deliveryStateOf,
+  publicDeliveryStatus,
+} from "../services/orders/delivery-state.js";
+import {
+  buildOrderWhatsappLink,
+  buildCourierWhatsappLink,
+} from "../lib/whatsapp-link.js";
 import { sendXlsx } from "../helpers/xlsx.js";
+import { lineSubtotal, roundMoney } from "../helpers/price.js";
+import { DEFAULT_SALE_UNIT, saleUnitLabel, saleUnitStep } from "../helpers/sale-unit.js";
 import {
   cleanupUploadedReceipt,
   getUploadedReceiptFile,
@@ -12,7 +24,7 @@ import { logger } from "../lib/logger.js";
 
 const log = logger.child({ module: "orders-controller" });
 
-// Estado de la orden según el motor (services/order-state.js): qué le falta para
+// Estado de la orden según el motor (services/orders/state.js): qué le falta para
 // producirse y cómo viene el dinero. Va en las respuestas del backoffice para que
 // el panel pueda deshabilitar el botón CON EL MOTIVO en vez de dejar que la
 // persona apriete y se coma un 409.
@@ -21,20 +33,68 @@ function stateOf(order) {
   return { payment, blockers, canProduce };
 }
 
+// El estado público de reparto (PENDING / EN_ROUTE / DELIVERED), el que lee el
+// storefront. Sale del mismo `deliveryStateOf` que el tablero, así el cliente y el
+// admin no pueden ver cosas distintas. `null` = no aplica (retiro, o cancelada).
+function deliveryStatusOf(order) {
+  return publicDeliveryStatus(deliveryStateOf(order));
+}
+
+// El reparto completo, para el staff: en qué vuelta va, los dos relojes, qué pasó
+// en la puerta y cuánto trae el cadete de esta orden. `collect` sale de la misma
+// cuenta que después usa la rendición (`collectionOf`), así la suma del tablero es
+// la que el backend va a esperar.
+function deliveryOf(order) {
+  const deliveryState = deliveryStateOf(order);
+
+  return {
+    deliveryState,
+    deliveryRun: order.deliveryRun
+      ? {
+          id: order.deliveryRun.id,
+          createdAt: order.deliveryRun.createdAt,
+          departedAt: order.deliveryRun.departedAt,
+          lastEventAt: order.deliveryRun.lastEventAt,
+        }
+      : null,
+    runPosition: order.runPosition,
+    attemptFailedAt: order.attemptFailedAt,
+    attemptFailedReason: order.attemptFailedReason,
+    retryQueuedAt: order.retryQueuedAt,
+    deliveredAt: order.deliveredAt,
+    deliveredBy: order.deliveredBy,
+    deliveredById: order.deliveredById,
+    collectedVia: order.collectedVia,
+    courierSettlementId: order.courierSettlementId,
+    collect: deliveryState ? collectionOf(order) : null,
+  };
+}
+
 // Cómo se entrega y cómo se paga: el mismo bloque va en casi todas las
 // respuestas de orden, así que se arma en un solo lugar.
 function fulfillmentOf(order) {
   return {
     fulfillmentMethod: order.fulfillmentMethod,
+    deliveryStatus: deliveryStatusOf(order),
     addressText: order.addressText,
     addressLat: order.addressLat,
     addressLng: order.addressLng,
     addressDetails: order.addressDetails,
     addressMapsUrl: order.addressMapsUrl,
+    // Snapshot pactado (null = no se cobró envío: PICKUP, tenant sin cobro, o
+    // mostrador/bot que el admin todavía no cargó a mano). `itemsSubtotal` es
+    // el derivado: `order.total` incluye el envío, así que se resta acá para
+    // no tener una tercera columna monetaria en la DB.
+    deliveryFee: order.deliveryFee,
+    itemsSubtotal: roundMoney(order.total - (order.deliveryFee ?? 0)),
     paymentMethod: order.paymentMethod,
     paymentNote: order.paymentNote,
     cashAmount: order.cashAmount,
     transferAmount: order.transferAmount,
+    // Con cuánto abona el cliente. El VUELTO no va acá sino en `payment.cash`
+    // (stateOf): es un derivado de lo que todavía falta cobrar, y este bloque
+    // guarda lo pactado, no lo calculado.
+    cashChangeFor: order.cashChangeFor,
     // Contacto de quien recibe. Va acá —y no solo en el listado— para que la
     // respuesta del review traiga el teléfono recién cargado y el panel lo
     // muestre sin recargar.
@@ -49,18 +109,60 @@ function fulfillmentOf(order) {
 // respuesta. Devuelve null si el tenant no tiene un teléfono usable.
 function buildWhatsappBlock(order) {
   try {
-    return buildOrderWhatsappLink({ order, config: order.tenant?.config ?? {} });
+    return buildOrderWhatsappLink({
+      order,
+      config: order.tenant?.config ?? {},
+    });
   } catch (error) {
     log.error(
       { err: error, orderId: order.id },
-      "no se pudo armar el link de WhatsApp del pedido"
+      "no se pudo armar el link de WhatsApp del pedido",
     );
     return null;
   }
 }
 
-// Composición de un combo (childItems, ver services/orders.js) para exponer en
-// las respuestas de orden — null si la línea no es un combo.
+// Best-effort igual que `buildWhatsappBlock`: `null` sin repartidor asignado,
+// sin haber intentado nada — no es un error, es el caso normal antes de
+// despachar.
+function buildCourierWhatsappBlock(order) {
+  if (!order.courier) return null;
+
+  try {
+    return buildCourierWhatsappLink({
+      order,
+      courier: order.courier,
+      config: order.tenant?.config ?? {},
+      // Cuánto cobrar al entregar: CASH → lo que falta del total; MIXED →
+      // solo la parte pactada en efectivo; TRANSFER ya confirmada → 0. Es la
+      // misma cuenta con la que después se le toma la rendición.
+      collect: collectionOf(order).CASH,
+    });
+  } catch (error) {
+    log.error(
+      { err: error, orderId: order.id },
+      "no se pudo armar el link de WhatsApp del repartidor",
+    );
+    return null;
+  }
+}
+
+// En qué unidad está expresada la `cantidad` de la línea. Mismo nombre que en el
+// catálogo A PROPÓSITO: el front ya mapea `saleUnit`/`saleUnitLabel` de un producto, y
+// dos nombres para el mismo dato terminan diciendo cosas distintas de la misma fila.
+// Se lee EN VIVO del producto, sin snapshot — igual que `nombre` e `image` acá abajo.
+// El rótulo lo computa la extensión de lib/prisma.js.
+function saleUnitOf(item) {
+  const unit = item.product?.saleUnit ?? DEFAULT_SALE_UNIT;
+  return {
+    saleUnit: unit,
+    saleUnitLabel: item.product?.saleUnitLabel ?? saleUnitLabel(unit),
+    saleUnitStep: item.product?.saleUnitStep ?? saleUnitStep(unit),
+  };
+}
+
+// Composición de un combo (childItems, ver services/orders/internal/pricing.js)
+// para exponer en las respuestas de orden — null si la línea no es un combo.
 function comboOf(item) {
   return item.childItems?.length
     ? item.childItems.map((child) => ({
@@ -68,6 +170,7 @@ function comboOf(item) {
         variantId: child.variantId,
         nombre: child.product?.name ?? child.variant?.sku,
         cantidad: child.quantity,
+        ...saleUnitOf(child),
         attributes: child.variant?.attributes ?? {},
       }))
     : null;
@@ -125,8 +228,9 @@ function customerOrderView(order) {
       nombre: item.product?.name ?? item.variant?.sku,
       description: item.product?.description,
       cantidad: item.quantity,
+      ...saleUnitOf(item),
       precioUnitario: item.price,
-      subtotal: item.price * item.quantity,
+      subtotal: lineSubtotal(item.price, item.quantity),
       attributes: item.variant?.attributes ?? {},
       image: item.variant?.img ?? item.product?.img ?? null,
       note: item.note,
@@ -143,15 +247,45 @@ function customerOrderView(order) {
   };
 }
 
+// Toda acción de reparto contesta lo mismo: la orden con su bloque de entrega y de
+// reparto, que es lo que el tablero necesita para repintar la fila sin recargar.
+async function respondDelivery(req, res, next, message, action) {
+  try {
+    const order = await action();
+
+    return res.json({
+      message,
+      order: {
+        id: order.id,
+        status: order.status,
+        paymentStatus: order.paymentStatus,
+        total: order.total,
+        ...fulfillmentOf(order),
+        ...stateOf(order),
+        courier: order.courier ? { id: order.courier.id, name: order.courier.name } : null,
+        dispatchedAt: order.dispatchedAt,
+        ...deliveryOf(order),
+        updatedAt: order.updatedAt,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export class OrderController {
   static async create(req, res, next) {
     try {
-      // `req.user` es null en el checkout de invitado (la ruta del storefront usa
-      // optionalStoreAuth): el dueño del carrito lo resuelve `resolveCartOwner`,
-      // que deja el guestId de la cookie en `req.cartOwner`. Las rutas de admin no
-      // pasan por ese middleware, así que ahí se arma desde el usuario del token.
-      const { id = null, username = null } = req.user ?? {};
-      const cartOwner = req.cartOwner ?? { userId: id, guestId: null };
+      // Quién carga la venta no es de quién es: el operador del mostrador no es
+      // el cliente.
+      const { id: actorId = null } = req.user ?? {};
+
+      // Sin `resolveCartOwner` —solo corre en el storefront— la orden nace sin
+      // dueño, igual que las del bot. Cayendo al usuario del token, toda venta
+      // de mostrador quedaba a nombre de quien atendía: el panel la mostraba
+      // como del admin, `contactName` caía a su username y el teléfono del
+      // cliente terminaba guardado en su cuenta.
+      const cartOwner = req.cartOwner ?? { userId: null, guestId: null };
       const {
         items,
         fulfillmentMethod,
@@ -164,6 +298,7 @@ export class OrderController {
         paymentNote,
         cashAmount,
         transferAmount,
+        cashChangeFor,
         contactPhone,
         contactName,
       } = req.body;
@@ -175,6 +310,9 @@ export class OrderController {
       const order = await OrderModel.create({
         tenantId: req.tenantId,
         cartOwner,
+        // Lo único que se pierde al sacar el userId del operador, y hace falta
+        // para saber quién cargó cada venta: queda en el historial.
+        actorId,
         // Las líneas explícitas son la puerta del mostrador y **solo** de él: por
         // `/store/orders` el pedido tiene que salir del carrito, que es lo único que
         // el cliente pudo llenar pasando por las validaciones de `cart.add`.
@@ -195,6 +333,7 @@ export class OrderController {
         paymentNote,
         cashAmount,
         transferAmount,
+        cashChangeFor,
         contactPhone,
         contactName,
       });
@@ -203,9 +342,10 @@ export class OrderController {
         message: "Orden creada exitosamente",
         order: {
           id: order.id,
-          // Sin cuenta no hay username: el pedido se identifica con el nombre que
-          // dio la persona, que es justamente lo que el invitado tiene que cargar.
-          user: username ?? order.contactName ?? null,
+          // El nombre del CLIENTE, nunca el de quien carga: salía del token, así
+          // que el mostrador se veía a sí mismo como comprador. Al cliente
+          // logueado el service ya le copia su username acá.
+          user: order.contactName ?? null,
           origin: order.origin,
           status: order.status,
           paymentStatus: order.paymentStatus,
@@ -218,8 +358,9 @@ export class OrderController {
             variantId: item.variantId,
             nombre: item.product?.name ?? item.variant?.sku,
             cantidad: item.quantity,
+            ...saleUnitOf(item),
             precio: item.price,
-            subtotal: item.price * item.quantity,
+            subtotal: lineSubtotal(item.price, item.quantity),
             attributes: item.variant?.attributes ?? {},
             note: item.note,
             combo: comboOf(item),
@@ -266,6 +407,7 @@ export class OrderController {
           variantId: item.variantId,
           nombre: item.product?.name ?? item.variant?.sku,
           cantidad: item.quantity,
+          ...saleUnitOf(item),
           precio: item.price,
           attributes: item.variant?.attributes ?? {},
           note: item.note,
@@ -281,12 +423,13 @@ export class OrderController {
 
   static async getUserOrders(req, res, next) {
     try {
-      const { status, search, limit, offset } = req.search;
+      const { status, search, fulfillmentMethod, limit, offset } = req.search;
 
       const orders = await OrderModel.getUserOrders({
         tenantId: req.tenantId,
         status,
         search,
+        fulfillmentMethod,
         limit,
         offset,
       });
@@ -313,6 +456,11 @@ export class OrderController {
         paymentStatus: order.paymentStatus,
         ...fulfillmentOf(order),
         ...stateOf(order),
+        courier: order.courier
+          ? { id: order.courier.id, name: order.courier.name }
+          : null,
+        dispatchedAt: order.dispatchedAt,
+        ...deliveryOf(order),
         transferConfirmedAt: order.transferConfirmedAt,
         paymentConfirmedAt: order.paymentConfirmedAt,
         // Cuántos comprobantes tiene, no cuáles: alcanza para badgear la fila
@@ -322,17 +470,29 @@ export class OrderController {
         total: order.total,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
+        // Desde cuándo la orden está en el estado en el que está: el reloj del
+        // semáforo del tablero (`orderSlaTargets` en la config del tenant). Ninguno
+        // de los otros dos timestamps sirve para eso — `createdAt` es la edad TOTAL
+        // de la orden, así que una que entró a la mañana se pinta roja apenas la
+        // mueven de columna; y `updatedAt` lo corre cualquier edición
+        // administrativa (confirmar una transferencia, cargar un comprobante), o
+        // sea que un trámite de dinero "resetea" el reloj de producción.
+        //
+        // El fallback a `createdAt` casi nunca aplica: toda orden nace con su fila
+        // "Pedido creado". Cubre las sembradas a mano sin historial.
+        statusChangedAt: order.statusHistory?.[0]?.createdAt ?? order.createdAt,
         productos: order.orderItems.map((item) => ({
           id: item.id,
           productId: item.productId,
           variantId: item.variantId,
           nombre: item.product?.name ?? item.variant?.sku,
           cantidad: item.quantity,
+          ...saleUnitOf(item),
           precio: item.price,
           // Mismo detalle de línea que el endpoint de detalle: el panel del admin
           // trabaja sobre esta lista, y sin imagen ni subtotal no puede mostrar
           // la ficha del producto al revisar el pedido.
-          subtotal: item.price * item.quantity,
+          subtotal: lineSubtotal(item.price, item.quantity),
           image: item.variant?.img ?? item.product?.img ?? null,
           attributes: item.variant?.attributes ?? {},
           note: item.note,
@@ -376,9 +536,6 @@ export class OrderController {
       const counts = await OrderModel.getStatusCounts({
         tenantId: req.tenantId,
         search,
-        // Para el turno que se abra solo al pedir el tablero: queda registrado quién
-        // estaba mirando, igual que en `GET /cash-register/current`.
-        actorId: req.user?.id ?? null,
       });
 
       return res.json({ counts });
@@ -392,9 +549,9 @@ export class OrderController {
       const { id: userId, role } = req.user;
       const { id: orderId } = req.params;
 
-      const isStaff = role === "ADMIN" || role === "STAFF";
+      const isStaff = can(role, PERMISSIONS.ORDENES);
 
-      // ADMIN/STAFF pueden ver cualquier orden del tenant (incluidas las BOT,
+      // Quien ve Órdenes puede ver cualquier orden del tenant (incluidas las BOT,
       // que nacen con userId null); el resto solo su propia orden.
       const order = isStaff
         ? await OrderModel.getOrderById({ tenantId: req.tenantId, orderId })
@@ -404,8 +561,8 @@ export class OrderController {
             orderId,
           });
 
-      // El staff ve lo mismo que el cliente MÁS el contacto y el estado del
-      // motor; el cliente, solo `customerOrderView`.
+      // El staff ve lo mismo que el cliente MÁS el contacto, el estado del
+      // motor y el despacho; el cliente, solo `customerOrderView`.
       return res.json({
         order: isStaff
           ? {
@@ -413,6 +570,14 @@ export class OrderController {
               contactPhone: order.contactPhone,
               contactName: order.contactName,
               ...stateOf(order),
+              courier: order.courier
+                ? { id: order.courier.id, name: order.courier.name }
+                : null,
+              dispatchedAt: order.dispatchedAt,
+              ...deliveryOf(order),
+              // El botón sigue ahí después de recargar el panel, sin tener
+              // que despachar de nuevo — null si todavía no hay repartidor.
+              courierWhatsapp: buildCourierWhatsappBlock(order),
             }
           : customerOrderView(order),
       });
@@ -461,7 +626,7 @@ export class OrderController {
 
       return res.json({
         // Del catálogo, no de una tabla local: el texto de un estado se escribe
-        // una sola vez (services/order-status.js).
+        // una sola vez (services/orders/statuses.js).
         message: `Orden ${getStatusMeta(status).admin.message} exitosamente`,
         order: {
           id: order.id,
@@ -488,6 +653,7 @@ export class OrderController {
         addressLng,
         addressDetails,
         addressMapsUrl,
+        deliveryFee,
         paymentMethod,
         paymentNote,
         cashAmount,
@@ -508,6 +674,7 @@ export class OrderController {
           addressLng,
           addressDetails,
           addressMapsUrl,
+          deliveryFee,
           paymentMethod,
           paymentNote,
           cashAmount,
@@ -522,7 +689,7 @@ export class OrderController {
         order: {
           id: order.id,
           // Ojo: la revisión puede haber destrabado la orden y dejarla ya en
-          // PROCESSING (avance automático, ver services/order-state.js). El
+          // PROCESSING (avance automático, ver services/orders/state.js). El
           // panel tiene que pintar lo que viene acá, no asumir que sigue en
           // PENDING.
           status: order.status,
@@ -532,6 +699,11 @@ export class OrderController {
           total: order.total,
           requiresDeposit: order.requiresDeposit,
           depositAmount: order.depositAmount,
+          // No es un campo de la orden: es un aviso de ESTE review cuando no
+          // se pudo recotizar el envío solo (fuera de zona, o sin escalones
+          // cargados) — ver services/orders/use-cases/review.js. `null` en el
+          // resto de las respuestas de orden, que no pasan por acá.
+          deliveryWarning: order.deliveryWarning ?? null,
           reviewedAt: order.reviewedAt,
           updatedAt: order.updatedAt,
           productos: order.orderItems.map((item) => ({
@@ -540,8 +712,9 @@ export class OrderController {
             variantId: item.variantId,
             nombre: item.product?.name ?? item.variant?.sku,
             cantidad: item.quantity,
+            ...saleUnitOf(item),
             precio: item.price,
-            subtotal: item.price * item.quantity,
+            subtotal: lineSubtotal(item.price, item.quantity),
             attributes: item.variant?.attributes ?? {},
             note: item.note,
             combo: comboOf(item),
@@ -551,6 +724,98 @@ export class OrderController {
     } catch (error) {
       next(error);
     }
+  }
+
+  static async dispatch(req, res, next) {
+    try {
+      const { id: orderId } = req.params;
+      const { courierId } = req.body;
+
+      const { order, courier } = await OrderModel.dispatchOrder({
+        tenantId: req.tenantId,
+        orderId,
+        courierId,
+        actorId: req.user.id,
+      });
+
+      return res.json({
+        message: "Orden despachada",
+        order: {
+          id: order.id,
+          courier: { id: courier.id, name: courier.name },
+          dispatchedAt: order.dispatchedAt,
+          ...deliveryOf(order),
+          // El admin lo aprieta para mandarle el pedido al repartidor. `null`
+          // si el teléfono del repartidor no normaliza — no puede tumbar el
+          // despacho, que ya quedó registrado.
+          courierWhatsapp: buildCourierWhatsappBlock(order),
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async markFailed(req, res, next) {
+    await respondDelivery(req, res, next, "Quedó marcado que no estaba", () =>
+      OrderModel.markFailed({
+        tenantId: req.tenantId,
+        orderId: req.params.id,
+        reason: req.body?.reason ?? null,
+        actor: staffActor(req.user.id),
+      }),
+    );
+  }
+
+  static async retry(req, res, next) {
+    await respondDelivery(req, res, next, "Va al final de la vuelta", () =>
+      OrderModel.queueRetry({
+        tenantId: req.tenantId,
+        orderId: req.params.id,
+        actor: staffActor(req.user.id),
+      }),
+    );
+  }
+
+  static async postpone(req, res, next) {
+    await respondDelivery(req, res, next, "Queda para la próxima salida", () =>
+      OrderModel.postponeDelivery({
+        tenantId: req.tenantId,
+        orderId: req.params.id,
+        actor: staffActor(req.user.id),
+      }),
+    );
+  }
+
+  static async markDelivered(req, res, next) {
+    await respondDelivery(req, res, next, "Entrega registrada", () =>
+      OrderModel.markDelivered({
+        tenantId: req.tenantId,
+        orderId: req.params.id,
+        channel: req.body?.channel,
+        actor: staffActor(req.user.id),
+      }),
+    );
+  }
+
+  static async undoDelivery(req, res, next) {
+    await respondDelivery(req, res, next, "La entrega se deshizo", () =>
+      OrderModel.undoDelivery({
+        tenantId: req.tenantId,
+        orderId: req.params.id,
+        actor: staffActor(req.user.id),
+      }),
+    );
+  }
+
+  static async updateLocation(req, res, next) {
+    await respondDelivery(req, res, next, "Ubicación actualizada", () =>
+      OrderModel.updateLocation({
+        tenantId: req.tenantId,
+        orderId: req.params.id,
+        addressMapsUrl: req.body.addressMapsUrl,
+      }),
+    );
   }
 
   static async confirmDeposit(req, res, next) {
@@ -654,7 +919,7 @@ export class OrderController {
     }
   }
 
-  /** Adjunta un comprobante SIN confirmar nada (ver services/order-receipts.js). */
+  /** Adjunta un comprobante SIN confirmar nada (ver services/orders/receipts.js). */
   static async addReceipt(req, res, next) {
     try {
       const receipt = await OrderReceiptModel.addReceipt({

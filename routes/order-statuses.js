@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { listPublicStatuses } from "../services/order-status.js";
+import { listPublicStatuses } from "../services/orders/statuses.js";
 
 export const orderStatusesRouter = Router();
 

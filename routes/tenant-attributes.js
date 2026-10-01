@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { TenantAttributeController } from "../controllers/tenant-attributes.js";
 import { verifyToken, attachUser } from "../middleware/auth.js";
-import { requireRole } from "../middleware/role.js";
+import { requirePermission } from "../middleware/permission.js";
+import { PERMISSIONS } from "../lib/permissions.js";
 import { validate } from "../middleware/validate.js";
 import {
   tenantAttributeParams,
@@ -10,7 +11,6 @@ import {
 
 export const tenantAttributesRouter = Router();
 
-const roleRequired = ["ADMIN"];
 
 const validation = {
   get: validate({ params: tenantAttributeParams }),
@@ -29,7 +29,7 @@ tenantAttributesRouter.get(
 tenantAttributesRouter.put(
   "/:tenantId",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CONFIGURACION),
   validation.setup,
   TenantAttributeController.setup
 );

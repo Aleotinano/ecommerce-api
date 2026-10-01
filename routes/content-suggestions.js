@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { ContentSuggestionController } from "../controllers/content-suggestions.js";
 import { verifyToken } from "../middleware/auth.js";
-import { requireRole } from "../middleware/role.js";
+import { requirePermission } from "../middleware/permission.js";
+import { PERMISSIONS } from "../lib/permissions.js";
 import { validate } from "../middleware/validate.js";
 import {
   suggestionRangeQuery,
@@ -12,13 +13,12 @@ import {
 
 export const contentSuggestionsRouter = Router();
 
-const roleRequired = ["ADMIN", "STAFF"];
 
 // Timeline: rango completo de dias (range=7|15|30, default 7)
 contentSuggestionsRouter.get(
   "/",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.SUGERENCIAS),
   validate({ query: suggestionRangeQuery }),
   ContentSuggestionController.getRange
 );
@@ -27,7 +27,7 @@ contentSuggestionsRouter.get(
 contentSuggestionsRouter.get(
   "/today",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.SUGERENCIAS),
   ContentSuggestionController.getToday
 );
 
@@ -35,7 +35,7 @@ contentSuggestionsRouter.get(
 contentSuggestionsRouter.get(
   "/products/:productId/angles",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.SUGERENCIAS),
   validate({ params: productIdParam }),
   ContentSuggestionController.getProductAngles
 );
@@ -44,7 +44,7 @@ contentSuggestionsRouter.get(
 contentSuggestionsRouter.post(
   "/products/:productId/generate",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.SUGERENCIAS),
   validate({ params: productIdParam, body: generateBody }),
   ContentSuggestionController.generateForProduct
 );
@@ -53,7 +53,7 @@ contentSuggestionsRouter.post(
 contentSuggestionsRouter.post(
   "/refine",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.SUGERENCIAS),
   validate({ body: refineBody }),
   ContentSuggestionController.refineProductCopy
 );

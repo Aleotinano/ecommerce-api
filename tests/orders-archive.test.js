@@ -2,16 +2,16 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
 
 const prisma = (await import("../lib/prisma.js")).default;
 await import("../app.js");
-const { OrderModel } = await import("../services/orders.js");
-const { CashRegisterModel } = await import("../services/cash-register.js");
+const { OrderModel } = await import("../services/orders/index.js");
+const { CashRegisterModel } = await import("../services/cash-register/index.js");
 const { archiveOrder, summarizeArchivable } = await import(
-  "../services/order-archive.js"
+  "../services/orders/archive.js"
 );
-const { TERMINAL_STATUSES } = await import("../services/order-state.js");
+const { TERMINAL_STATUSES } = await import("../services/orders/state.js");
 const { seedTenants, seedTenantConfig } = await import("./helpers.js");
 
 // Archivado de órdenes: sacar del tablero lo terminal sin sacarlo de la base, con
-// el TURNO DE CAJA como definición del día. Ver services/order-archive.js.
+// el TURNO DE CAJA como definición del día. Ver services/orders/archive.js.
 
 let acme;
 let adminId;
@@ -149,7 +149,7 @@ describe("cerrar el turno cierra el día", () => {
   it("previene lo que se lleva antes de firmar", async () => {
     const preview = await summarizeArchivable(prisma, { tenantId: acme.id });
 
-    expect(preview).toEqual({ toArchive: 3, staysOpen: 1, unpaid: 1 });
+    expect(preview).toEqual({ toArchive: 3, staysOpen: 1, unpaid: 1, unsettledDeliveries: [] });
   });
 
   it("archiva las terminales y deja las abiertas", async () => {
@@ -182,9 +182,12 @@ describe("cerrar el turno cierra el día", () => {
   });
 
   it("el turno siguiente arranca con la orden que quedó abierta", async () => {
-    // El cierre ya dejó la caja abierta (es continua): el "turno siguiente" es esa
-    // continuación, no una apertura nueva.
-    const nueva = await CashRegisterModel.getCurrent({ tenantId: acme.id });
+    // El cierre deja la caja cerrada: el turno siguiente lo abre una persona, y
+    // arranca sin órdenes propias pero con la que quedó abierta a la vista.
+    const nueva = await CashRegisterModel.open({
+      tenantId: acme.id,
+      openedById: adminId,
+    });
     const detail = await CashRegisterModel.getById({
       tenantId: acme.id,
       id: nueva.id,
@@ -195,6 +198,7 @@ describe("cerrar el turno cierra el día", () => {
       toArchive: 0,
       staysOpen: 1,
       unpaid: 0,
+      unsettledDeliveries: [],
     });
   });
 });
@@ -226,8 +230,7 @@ describe("tenant sin caja habilitada", () => {
   });
 
   it("los contadores no se caen aunque la caja esté apagada", async () => {
-    // `getStatusCounts` llama a `ensureScheduledSession` para que el día ruede sin
-    // entrar a Caja; con el flag apagado tiene que devolver null y seguir.
+    // El tablero no depende de la caja: con el flag apagado los contadores salen igual.
     const counts = await OrderModel.getStatusCounts({ tenantId: acme.id });
 
     expect(counts.COMPLETED).toBe(1);

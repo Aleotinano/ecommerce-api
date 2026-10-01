@@ -14,11 +14,10 @@ código se marca como `> [!todo] TBD`.
 > [!note] Estado de la documentación
 > - ✅ Documentados: [[Órdenes]], [[Sugerencias de contenido]], [[Productos]], [[TenantConfig]],
 >   [[Categorías]], [[Combos]], [[Variantes]], [[Carrito]], [[MercadoPago]], [[Estadísticas]], [[Roles]],
->   [[Direcciones]], [[Perfiles de flujo de venta]], [[Caja]], [[Cloudinary por tenant]]
+>   [[Direcciones]], [[Perfiles de flujo de venta]], [[Caja]], [[Cloudinary por tenant]], [[Despacho]]
 > - ⚠️ Implementado **sin doc de dominio**: Promos (descuento por cantidad, `services/promos.js` + `/promos`)
 > - 📐 Propuestas: [[Sugerencias de contenido — Imágenes (propuesta)]] (librería lista, feature no
 >   expuesta), [[Producción sin cuentas (propuesta)]] (plan puro, nada implementado),
->   [[Caja — día operativo (propuesta)]] (el modelo de [[Caja]] con la entidad Día y hora de corte),
 >   [[Insumos (propuesta)]] (el costo de mercadería que le falta a [[Caja]] para dar margen; nada
 >   implementado)
 > - 🟡 Stubs (pendientes de documentar): el resto
@@ -64,7 +63,7 @@ Dentro de "Deuda técnica" cada ítem se etiqueta por **tipo de acción**, para 
   (+ `variantId`, null solo para COMBO). `services/cart.js`.
 - [[Órdenes]] — creación de orden desde el carrito (con o sin cuenta), máquina de estados y libro de
   cobros (`OrderPayment`: una fila por cobro, con vía y monto; `paymentStatus` se deriva de ahí).
-  `services/orders.js` + `services/order-state.js` (motor puro: transiciones, `blockers`, resumen de
+  `services/orders/` (fachada `index.js` + use-cases) + `services/orders/state.js` (motor puro: transiciones, `blockers`, resumen de
   dinero y avance automático a `PROCESSING`).
 - [[Direcciones]] — libreta de direcciones del cliente del storefront (`UserAddress`), desacoplada de la
   orden: el checkout copia los campos como snapshot. `services/addresses.js`, `controllers/store/addresses.js`.
@@ -73,7 +72,10 @@ Dentro de "Deuda técnica" cada ítem se etiqueta por **tipo de acción**, para 
 - [[MercadoPago]] — integración de pagos (preferencias, webhook, `paymentStatus`). `services/mercadopago.js`.
 - [[Estadísticas]] — métricas y reportes del tenant (ventas, productos, ventanas temporales). `services/stats.js` + `services/stats/*`.
 - [[Usuarios y Auth]] — registro/login, verificación de email, usuarios del tenant. `services/users.js`, `controllers/store/auth.js`.
-- [[Roles]] — roles `ADMIN`/`STAFF`/`CUSTOMER` y autorización. `services/role.js`, `middleware/role.js`.
+- [[Roles]] — roles fijos Admin/Encargado/Cajero/Repartidor, el mapa único de permisos
+  (`lib/permissions.js`, `middleware/permission.js`) y «Personal» (`services/staff.js`, `/staff`).
+- [[Despacho]] — vueltas por cadete, entrega separada de la rendición, la diferencia de rendición en
+  caja. `services/orders/delivery-state.js`, `use-cases/delivery.js`, `use-cases/settlement.js`.
 - [[TenantConfig]] — configuración por tenant. Dos clases de campo: lo que edita el tenant (branding,
   contacto, SEO, políticas, tema, WhatsApp) y lo que configuramos nosotros (el flujo de venta).
   `services/tenant-config.js`.
@@ -89,12 +91,13 @@ Dentro de "Deuda técnica" cada ítem se etiqueta por **tipo de acción**, para 
 - [[WhatsApp]] — webhook de WhatsApp Business (Meta Graph API), resolución de tenant por número. `services/whatsapp/*`.
 - [[Combos]] — productos compuestos de otros productos, el cliente arma su propio combo eligiendo
   entre productos permitidos. `services/combos.js`, `services/productos.js`, `services/cart.js`,
-  `services/orders.js`. Ver también [[mesa dulce demo]].
+  `services/orders/`. Ver también [[mesa dulce demo]].
 - [[Caja]] — turno de caja física: apertura, movimientos, arqueo. Además del cobro de las órdenes
   (que cae solo, un movimiento por fila del libro), es el libro de la plata del local: sueldos,
   insumos y retiros con etiqueta del catálogo del tenant y destinatario. Opt-in por tenant
-  (`cashRegisterEnabled`, hoy apagado en todos). `services/cash-register.js` +
-  `services/cash-register-math.js` (puro), `prisma/set-cash-register.js`.
+  (`cashRegisterEnabled`, que los perfiles de tienda prenden al crear el tenant).
+  `services/cash-register/` (fachada + `internal/` + `use-cases/`, `math.js` puro),
+  `prisma/set-cash-register.js`.
 - [[Producción sin cuentas (propuesta)]] — cómo integrar que [[mesa dulce demo|Mesa Dulce]] opere sin
   registro ni login: qué endpoints de [[Usuarios y Auth]] se apagan, cómo se entregan las
   credenciales de admin, y por qué hoy **el invitado no recibe ningún mail de cambio de estado**.

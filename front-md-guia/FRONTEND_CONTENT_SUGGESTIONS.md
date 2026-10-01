@@ -60,7 +60,7 @@ toca la API de Meta — solo muestra, deja editar/copiar y listo.
       "description": "Gorra de gabardina con visera curva",
       "price": 8500,
       "img": "https://res.cloudinary.com/.../gorra.jpg",
-      "imgPublicId": "e-commerce-express/...",
+      "imgPublicId": "omise/...",
       "category": { "id": 3, "name": "Accesorios" }
     }
   }

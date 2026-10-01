@@ -14,12 +14,14 @@ export const createVariant = z.object({
       invalid_type_error: "El precio debe ser un número",
     })
     .positive("El precio debe ser mayor a 0"),
+  // El stock está expresado en la unidad de venta del producto, así que
+  // admite decimales cuando esa unidad se mide (12,5 kg). Sin `.int()` por el mismo
+  // motivo que `quantity`: la regla depende del producto y la aplica el service.
   stock: z.coerce
     .number({
       required_error: "El stock es requerido",
       invalid_type_error: "El stock debe ser un número",
     })
-    .int("El stock debe ser un número entero")
     .min(0, "El stock no puede ser negativo"),
   img: z
     .string({ invalid_type_error: "La imagen debe ser texto" })
@@ -44,7 +46,6 @@ export const updateVariant = z
       .optional(),
     stock: z.coerce
       .number({ invalid_type_error: "El stock debe ser un número" })
-      .int("El stock debe ser un número entero")
       .min(0, "El stock no puede ser negativo")
       .optional(),
     img: z

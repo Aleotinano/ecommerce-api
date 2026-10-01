@@ -110,7 +110,7 @@ El `DNSName` sale con la forma `<tu-host>.<tailnet>.ts.net`. **Ese valor va a
 ## 3. Clonar y configurar
 
 ```bash
-git clone <tu-repo> e-commerce-express && cd e-commerce-express
+git clone <tu-repo> omise-api && cd omise-api
 cp .env.example .env
 openssl rand -hex 24
 openssl rand -hex 32
@@ -192,6 +192,48 @@ compose**: lo que pongas en `.env` para esas cinco no se usa en producción.
 > sobre el panel.** No metas orígenes "por las dudas", y pensalo dos veces antes de
 > agregar dominios de preview deployments, que son efímeros y públicos.
 
+### Una entrada por tienda, o un patrón de subdominio
+
+Con las tiendas en `{tenant}.midominio.com`, enumerar una por una significa editar
+el `.env` y **reiniciar el backend** cada vez que entra un cliente. Para eso una
+entrada de `ORIGINS` puede ser un patrón:
+
+```ini
+ORIGINS=https://panel.midominio.com,https://*.midominio.com
+```
+
+El patrón vale por **un** label y respeta esquema y puerto. Lo único que se afloja
+es el subdominio:
+
+| origen | `https://*.midominio.com` |
+|---|---|
+| `https://mesa-dulce.midominio.com` | ✅ |
+| `https://midominio.com` (el apex) | ❌ — listalo aparte si lo necesitás |
+| `https://a.b.midominio.com` | ❌ |
+| `http://mesa-dulce.midominio.com` | ❌ — el esquema es parte del patrón |
+| `https://mesa-dulce.midominio.com:8443` | ❌ — el puerto también |
+| `https://malamidominio.com` | ❌ |
+| `https://midominio.com.atacante.test` | ❌ |
+
+Que corte en un nivel no es una limitación arbitraria: **Universal SSL gratis de
+Cloudflare cubre el apex y un nivel de subdominio**, así que `a.b.midominio.com`
+no llega con TLS válido de todos modos.
+
+> [!caution] El patrón tiene que colgar de un dominio propio
+> `https://*.com.ar` o `https://*.co.uk` no son un descuido cosmético: le dan
+> permiso de escritura sobre el panel a cualquiera que registre un dominio bajo
+> ese sufijo. **El arranque falla** con esas entradas, y con cualquier patrón mal
+> escrito (`*` en el medio, sin punto, sin esquema) — descartarlas en silencio
+> deja el mismo síntoma que no haberlas puesto, con el agravante de que el que las
+> escribió se cree cubierto. La validación corre en todo entorno, no sólo en
+> producción; ver `helpers/origin.js`.
+>
+> `https://*.midominio.com` sí es válido: dos labels donde el primero es un
+> dominio registrable.
+
+El patrón **no** exime de verificar con un preflight (más abajo, paso 4): que la
+lista tenga la forma correcta no prueba que el backend la haya leído.
+
 > [!caution] Detrás del rewrite de Vercel el síntoma es peor: catálogo que carga y
 > carrito que no
 > Con `browser → Vercel → Funnel → app` el browser habla *same-origin* contra
@@ -232,7 +274,7 @@ docker compose -f docker-compose.prod.yml ps
 Verificá **cada uno por separado**, no alcanza con que el contenedor esté `Up`:
 
 ```bash
-docker compose -f docker-compose.prod.yml exec postgres pg_isready -U ecommerce -d ecommerce
+docker compose -f docker-compose.prod.yml exec postgres pg_isready -U omise -d omise
 ```
 
 > Esperado: `accepting connections`. Si dice `no response`, todavía está
@@ -576,13 +618,13 @@ crontab -e
 ```
 
 ```cron
-0 3 * * * /home/<usuario>/e-commerce-express/scripts/backup-db.sh >> /home/<usuario>/backup.log 2>&1
+0 3 * * * /home/<usuario>/omise-api/scripts/backup-db.sh >> /home/<usuario>/backup.log 2>&1
 ```
 
 Restaurar:
 
 ```bash
-gzip -dc backups/ecommerce-20260811-030000.sql.gz | docker compose -f docker-compose.prod.yml exec -T postgres psql -U ecommerce -d ecommerce
+gzip -dc backups/omise-20260811-030000.sql.gz | docker compose -f docker-compose.prod.yml exec -T postgres psql -U omise -d omise
 ```
 
 > [!danger] Los backups viven en la misma máquina que la base
@@ -625,6 +667,82 @@ los reinicios del contenedor y de la máquina.
 
 ---
 
+## Renombrar los volúmenes o la base
+
+Los nombres de `volumes:` en `docker-compose.prod.yml` están fijados con `name:`,
+así que el stack se puede renombrar sin tocarlos. Renombrar **los volúmenes en
+sí** es otra cosa: no hay un `docker volume rename`, hay que **copiar los bytes**
+con el stack abajo. Lo mismo con el nombre de la base y del rol.
+
+> [!caution] Esto es downtime y toca los datos
+> El síntoma de hacerlo mal no es un error: Postgres arranca feliz contra un
+> directorio en blanco y la API responde 200 con la base vacía. No empieces sin
+> el backup del paso 1 verificado.
+
+El caso testigo es el rename de `ecommerce_*` a `omise_*` del 2026-09-03, con la
+base todavía en datos de prueba. Con datos reales, el paso 1 no es opcional.
+
+**1. Backup, y verificarlo.** El `.gz` tiene que abrir y traer los `CREATE TABLE`:
+
+```bash
+cd ~/omise-api && ./scripts/backup-db.sh
+gzip -t backups/omise-*.sql.gz && gzip -dc backups/omise-*.sql.gz | grep -c 'CREATE TABLE'
+```
+
+**2. Bajar el stack.** Sin `-v`, que borraría justamente los volúmenes:
+
+```bash
+docker compose -f docker-compose.prod.yml down
+```
+
+**3. Copiar cada volumen al nombre nuevo.** `docker volume rename` no existe; se
+crea el destino y se copia adentro de un contenedor efímero que monta los dos:
+
+```bash
+for v in postgres redis; do
+  docker volume create omise_${v}_data
+  docker run --rm \
+    -v ecommerce_${v}_data:/from -v omise_${v}_data:/to \
+    alpine sh -c 'cd /from && cp -a . /to'
+done
+```
+
+**4. Renombrar la base y el rol.** Solo si también cambiás `POSTGRES_DB` /
+`POSTGRES_USER` en el `.env`. Van contra la base `postgres`, porque no se puede
+renombrar aquello a lo que estás conectado, y el stack tiene que estar **abajo**:
+un `ALTER DATABASE ... RENAME` falla si hay una sola sesión abierta contra ella.
+
+```bash
+docker run --rm -v omise_postgres_data:/var/lib/postgresql/data \
+  -e POSTGRES_PASSWORD=irrelevante postgres:17-alpine \
+  sh -c 'docker-entrypoint.sh postgres & sleep 8;
+    psql -U ecommerce -d postgres -c "ALTER DATABASE ecommerce RENAME TO omise;";
+    psql -U ecommerce -d postgres -c "ALTER ROLE ecommerce RENAME TO omise;"'
+```
+
+Después actualizá `POSTGRES_DB` y `POSTGRES_USER` en el `.env` del server. Ojo:
+`ALTER ROLE ... RENAME` **borra la password** del rol si estaba guardada con
+`scram-sha-256`, así que va seguido de un `ALTER ROLE omise PASSWORD '<la de
+POSTGRES_PASSWORD>'` — si no, el backend arranca y no puede autenticarse.
+
+**5. Levantar y verificar** que los datos están, no solo que el contenedor vive:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml exec postgres \
+  psql -U omise -d omise -c '\dt' | head
+curl -s localhost:3001/health
+```
+
+**6. Recién con eso verde, borrar los volúmenes viejos.** Este es el único paso
+irreversible; dejalos una semana si no hay apuro de disco:
+
+```bash
+docker volume rm ecommerce_postgres_data ecommerce_redis_data
+```
+
+---
+
 ## Qué cambia entre dev y prod
 
 `docker-compose.prod.yml` **no es un override** de `docker-compose.yml`, y no
@@ -634,7 +752,7 @@ justamente lo que hay que hacer.
 
 | | dev (`docker-compose.yml`) | prod (`docker-compose.prod.yml`) |
 |---|---|---|
-| Postgres | puerto `5432` en `0.0.0.0`, password `ecommerce` | sin `ports:`, password de `.env` |
+| Postgres | puerto `5432` en `0.0.0.0`, password `omise` | sin `ports:`, password de `.env` |
 | Redis | puerto `6379` en `0.0.0.0`, **sin password** | sin `ports:`, `--requirepass` |
 | Backend | puerto `3001` en `0.0.0.0` | `127.0.0.1:3001`, alcanzable sólo por `tailscaled` |
 | TLS | no hay | Tailscale Funnel, certificado automático |

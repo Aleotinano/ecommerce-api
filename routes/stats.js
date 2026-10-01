@@ -1,18 +1,18 @@
 ﻿import { Router } from "express";
 import { StatsController } from "../controllers/stats.js";
 import { verifyToken } from "../middleware/auth.js";
-import { requireRole } from "../middleware/role.js";
+import { requirePermission } from "../middleware/permission.js";
+import { PERMISSIONS } from "../lib/permissions.js";
 import { validate } from "../middleware/validate.js";
 import { StatsQuery } from "../schemas/stats.schema.js";
 
 export const statsRouter = Router();
 
-const roleRequired = ["ADMIN", "STAFF"];
 
 statsRouter.get(
   "/dashboard",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.ESTADISTICAS),
   validate({ query: StatsQuery }),
   StatsController.get
 );

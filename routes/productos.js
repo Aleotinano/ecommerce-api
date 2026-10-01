@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { productsController } from "../controllers/productos.js";
-import { requireRole } from "../middleware/role.js";
+import { requirePermission } from "../middleware/permission.js";
+import { PERMISSIONS } from "../lib/permissions.js";
 import { verifyToken } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import {
@@ -18,7 +19,6 @@ import { validateId } from "../schemas/id.schema.js";
 
 export const productosRouter = Router();
 
-const roleRequired = ["ADMIN", "STAFF"];
 
 const validation = {
   create: validate({ body: createProduct }),
@@ -41,7 +41,7 @@ productosRouter.get("/options", verifyToken, productsController.getVariantOption
 productosRouter.get(
   "/stats",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CATALOGO),
   productsController.getStats
 );
 productosRouter.get("/:id", verifyToken, validation.id, productsController.getById);
@@ -55,7 +55,7 @@ productosRouter.get(
 productosRouter.post(
   "/",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CATALOGO),
   uploadImage,
   normalizeMultipartBody,
   validation.create,
@@ -65,7 +65,7 @@ productosRouter.post(
 productosRouter.patch(
   "/:id/category",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CATALOGO),
   validation.assignCategory,
   productsController.assignCategory
 );
@@ -73,7 +73,7 @@ productosRouter.patch(
 productosRouter.patch(
   "/:id",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CATALOGO),
   uploadImage,
   normalizeMultipartBody,
   requireBodyOrImage,
@@ -84,7 +84,7 @@ productosRouter.patch(
 productosRouter.delete(
   "/:id",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CATALOGO),
   validation.id,
   productsController.delete
 );

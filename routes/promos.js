@@ -1,14 +1,14 @@
 import { Router } from "express";
 import { PromoController } from "../controllers/promos.js";
 import { verifyToken } from "../middleware/auth.js";
-import { requireRole } from "../middleware/role.js";
+import { requirePermission } from "../middleware/permission.js";
+import { PERMISSIONS } from "../lib/permissions.js";
 import { validate } from "../middleware/validate.js";
 import { createPromo, updatePromo, promoQuery } from "../schemas/promo.schema.js";
 import { validateId } from "../schemas/id.schema.js";
 
 export const promosRouter = Router();
 
-const roleRequired = ["ADMIN", "STAFF"];
 
 const validation = {
   create: validate({ body: createPromo }),
@@ -24,7 +24,7 @@ promosRouter.get("/:id", verifyToken, validation.id, PromoController.getById);
 promosRouter.post(
   "/",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CATALOGO),
   validation.create,
   PromoController.create
 );
@@ -32,7 +32,7 @@ promosRouter.post(
 promosRouter.patch(
   "/:id",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CATALOGO),
   validation.update,
   PromoController.edit
 );
@@ -40,7 +40,7 @@ promosRouter.patch(
 promosRouter.delete(
   "/:id",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CATALOGO),
   validation.id,
   PromoController.delete
 );

@@ -1,4 +1,4 @@
-# Ecommerce API
+# Omise API
 
 Backend API para una plataforma de e-commerce, desarrollada con Node.js y orientada a buenas prácticas y uso real en producción.
 

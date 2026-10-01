@@ -1,17 +1,34 @@
+# Compose de DESARROLLO — solo para tu máquina. El de producción es
+# `docker-compose.prod.yml` y SIEMPRE se invoca con `-f`.
+#
+# `name:` explícito y distinto del de prod (`omise-api`). Sin esto el proyecto se
+# llamaba como el directorio — que en el server es también `omise-api` — y los dos
+# stacks quedaban a un caracter de pisarse. Ahora `docker compose ls` los distingue
+# de un vistazo, y los contenedores salen como `omise-api-dev-postgres-1`.
+
+name: omise-api-dev
+
 services:
   postgres:
     image: postgres:17-alpine
-    container_name: postgres_dev
     environment:
-      POSTGRES_DB: ecommerce
-      POSTGRES_USER: ecommerce
-      POSTGRES_PASSWORD: ecommerce
+      POSTGRES_DB: omise
+      POSTGRES_USER: omise
+      POSTGRES_PASSWORD: omise
     ports:
-      - "5432:5432"
+      # Atado a LOOPBACK a propósito, igual que redis y backend más abajo. El
+      # default de compose es `0.0.0.0`, y este archivo levantado por error en el
+      # SERVER —un `docker compose up -d` sin `-f docker-compose.prod.yml`—
+      # publicaba esta base con credenciales de dev (`omise/omise`) y el
+      # Redis de acá abajo SIN password, en la LAN entera y también en internet:
+      # compose mapea además en `[::]`, y sobre el IPv6 público no hay NAT que
+      # tape nada. Pasó el 2026-08-18 y estuvo 41 h así (ver docs/DEPLOY.md).
+      # En local no cambia nada: el cliente corre en la misma máquina.
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ecommerce -d ecommerce"]
+      test: ["CMD-SHELL", "pg_isready -U omise -d omise"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -19,9 +36,10 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: redis_dev
     ports:
-      - "6379:6379"
+      # Loopback: este Redis no tiene `--requirepass`. Ver el comentario de
+      # `postgres`; un Redis abierto es ejecución de código, no una fuga de datos.
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
@@ -32,10 +50,9 @@ services:
   #   docker compose run --rm migrate
   migrate:
     build: .
-    container_name: backend_migrate
     env_file: .env
     environment:
-      DATABASE_URL: postgres://ecommerce:ecommerce@postgres:5432/ecommerce
+      DATABASE_URL: postgres://omise:omise@postgres:5432/omise
     depends_on:
       postgres:
         condition: service_healthy
@@ -46,17 +63,18 @@ services:
 
   backend:
     build: .
-    container_name: backend_dev
     env_file: .env
     environment:
       # PORT explícito: pisa cualquier valor de PORT en .env (que es el .env
       # de dev local, y puede traer otro puerto) para que el contenedor
       # siempre escuche en el puerto que compose mapea al host.
       PORT: "3001"
-      DATABASE_URL: postgres://ecommerce:ecommerce@postgres:5432/ecommerce
+      DATABASE_URL: postgres://omise:omise@postgres:5432/omise
       REDIS_URL: redis://redis:6379
     ports:
-      - "3001:3001"
+      # Loopback: este contenedor lee el `.env` del directorio, que en el server
+      # es el de PRODUCCIÓN. Ver el comentario de `postgres`.
+      - "127.0.0.1:3001:3001"
     depends_on:
       postgres:
         condition: service_healthy

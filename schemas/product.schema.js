@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { createVariant } from "./variant.schema.js";
 import { SUGGESTION_ANGLES } from "./content-suggestion.schema.js";
+// Módulo PURO (sin DB ni red): importarlo desde un schema no arrastra nada.
+import { SALE_UNITS } from "../helpers/sale-unit.js";
 
 // Tope de la descripción de un producto. 600 y no 400 porque hay cartas que meten la
 // ficha nutricional dentro de la descripción (Punto Healthy: "PROTEÍNA 24G | GRASA 3G
@@ -138,8 +140,16 @@ export const createProduct = z
     // Solo aplica a PRODUCTO, junto con `price` (ver comentario de `price` arriba).
     stock: z.coerce
       .number({ invalid_type_error: "El stock debe ser un número" })
-      .int("El stock debe ser un número entero")
       .min(0, "El stock no puede ser negativo")
+      .optional(),
+    // En qué unidad se vende el producto (ver helpers/sale-unit.js). Opcional: sin
+    // esto se vende por unidad, que es lo que hacían todos hasta que existió la
+    // columna. No es `.nullable()` — la columna es NOT NULL y "sin unidad" no es un
+    // estado: un producto que no declara nada se vende por unidad.
+    saleUnit: z
+      .enum(SALE_UNITS, {
+        error: () => `La unidad de venta debe ser una de: ${SALE_UNITS.join(", ")}`,
+      })
       .optional(),
     img: z
       .string({ invalid_type_error: "La imagen debe ser texto" })
@@ -205,6 +215,13 @@ export const createProduct = z
           code: z.ZodIssueCode.custom,
           path: ["stock"],
           message: "El stock no aplica a combos",
+        });
+      }
+      if (data.saleUnit !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["saleUnit"],
+          message: "La unidad de venta no aplica a combos: un combo se vende por unidad",
         });
       }
       if (
@@ -276,6 +293,15 @@ export const updateProduct = z
       .positive("El precio de lista debe ser mayor a 0")
       .nullable()
       .optional(),
+    // En qué unidad se vende el producto (ver helpers/sale-unit.js). Opcional: sin
+    // esto se vende por unidad, que es lo que hacían todos hasta que existió la
+    // columna. No es `.nullable()` — la columna es NOT NULL y "sin unidad" no es un
+    // estado: un producto que no declara nada se vende por unidad.
+    saleUnit: z
+      .enum(SALE_UNITS, {
+        error: () => `La unidad de venta debe ser una de: ${SALE_UNITS.join(", ")}`,
+      })
+      .optional(),
     img: z
       .string({ invalid_type_error: "La imagen debe ser texto" })
       .url("La URL de la imagen no es válida")
@@ -328,6 +354,13 @@ export const updateProduct = z
         code: z.ZodIssueCode.custom,
         path: ["compareAtPrice"],
         message: "El precio de lista solo aplica a combos",
+      });
+    }
+    if (data.type === "COMBO" && data.saleUnit !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["saleUnit"],
+        message: "La unidad de venta no aplica a combos: un combo se vende por unidad",
       });
     }
     if (data.type === "COMBO" && Array.isArray(data.variants) && data.variants.length > 0) {

@@ -1,0 +1,140 @@
+/**
+ * Cambio de estado pedido a mano (o por el webhook de MercadoPago). Fuera de acá,
+ * `Order.status` solo lo escriben el avance automático de `state.js` y la
+ * rendición de un cadete, que completa con la misma `completeOrderInTx`.
+ */
+import prisma from "../../../lib/prisma.js";
+import { createError } from "../../../helpers/error.js";
+import { invalidateProductsCache } from "../../productos.js";
+import { assertCanProduce, assertTransition, PRODUCTION_STATUSES } from "../state.js";
+import { getStatusMeta } from "../statuses.js";
+import { orderItemsInclude } from "../internal/query.js";
+import { completeOrderInTx } from "../internal/complete.js";
+import { sendStatusEmail } from "../internal/notify.js";
+
+/**
+ * Cambio de estado PEDIDO A MANO (o por el webhook de MercadoPago). Las
+ * precondiciones ya no viven acá: las resuelve `services/orders/state.js`, que
+ * es el mismo módulo que usa el avance automático. Esta función solo valida la
+ * transición, aplica los efectos (stock, cache, mail) y registra el historial.
+ *
+ * @param {string} [p.trigger="MANUAL"] quién lo pidió, para el historial:
+ *   MANUAL (una persona) o GATEWAY (el webhook de MercadoPago). El avance
+ *   automático no pasa por acá, escribe AUTO desde `applyAutoAdvance`.
+ */
+export async function updateOrderStatus({
+  tenantId,
+  orderId,
+  status,
+  extraData = {},
+  changedById = null,
+  note = null,
+  trigger = "MANUAL",
+}) {
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, tenantId },
+    include: {
+      ...orderItemsInclude.include,
+      user: { select: { id: true, username: true, email: true } },
+      tenant: { select: { name: true } },
+    },
+  });
+
+  if (!order) {
+    throw createError("Orden no encontrada", "ORDER_NOT_FOUND", 404);
+  }
+
+  // Pedir el estado que la orden ya tiene no es un error: es un doble click.
+  // Se responde la orden sin registrar nada, igual que siempre.
+  if (order.status === status) {
+    return order;
+  }
+
+  assertTransition(order, status);
+
+  // Guard de "bueno para producir". CANCELLED queda libre: siempre se puede
+  // cancelar. El detalle de qué se exige está en `services/orders/state.js`,
+  // que es la misma fuente que consulta el panel para saber qué falta ANTES de
+  // apretar el botón.
+  if (PRODUCTION_STATUSES.includes(status)) {
+    assertCanProduce(order);
+  }
+
+  // La plata de una orden en reparto entra por la rendición del cadete, que es la
+  // que sabe cuánto trajo en la mano. Completarla desde acá la metería en la caja
+  // sin pasar por esa cuenta, y el cadete después «rendiría» algo ya cobrado.
+  if (status === "COMPLETED" && order.deliveryRunId != null) {
+    throw createError(
+      "La orden está en reparto: se completa al recibir la rendición del repartidor",
+      "ORDER_IN_DELIVERY_RUN",
+      409
+    );
+  }
+
+  // Cancelar una entregada dejaría el stock descontado y la plata en la calle sin
+  // nadie que la rinda. Primero se deshace la entrega.
+  if (status === "CANCELLED" && order.deliveredAt) {
+    throw createError(
+      "La orden ya se entregó: deshacé la entrega antes de cancelarla",
+      "ORDER_ALREADY_DELIVERED",
+      409
+    );
+  }
+
+  // No hace falta pasarle un canal a `completeOrderInTx`: `assertCanProduce` ya
+  // corrió recién y `FULFILLMENT_INCOMPLETE` bloquea cualquier orden sin
+  // `paymentMethod`, así que acá el canal siempre es derivable.
+  const { updated, stockDecremented } = await prisma.$transaction(async (tx) => {
+    if (status === "COMPLETED") {
+      const done = await completeOrderInTx(tx, {
+        tenantId,
+        order,
+        changedById,
+        note,
+        trigger,
+        extraData,
+      });
+      return { updated: done.order, stockDecremented: done.stockDecremented };
+    }
+
+    const result = await tx.order.update({
+      where: { id: orderId },
+      data: { ...extraData, status },
+      ...orderItemsInclude,
+    });
+
+    await tx.orderStatusHistory.create({
+      data: {
+        orderId,
+        fromStatus: order.status,
+        toStatus: status,
+        // Sin nota propia va la del catálogo (services/orders/statuses.js). Antes
+        // ese default lo mandaba el panel en cada PATCH: una tabla de textos del
+        // dominio viviendo en el cliente, y que el bot y los scripts no tenían
+        // —sus transiciones quedaban con el timeline mudo.
+        note: note ?? getStatusMeta(status).historyNote,
+        changedById,
+        trigger,
+      },
+    });
+
+    return { updated: result, stockDecremented: false };
+  });
+
+  // COMPLETED bajó `ProductVariant.stock`: el catálogo cacheado (`prod:*`, TTL
+  // 180 s) quedaría mostrando stock viejo — y con `showOutOfStock=false` eso es
+  // un producto agotado que el cliente sigue viendo. Mismo criterio que el resto
+  // de las escrituras: invalidar en el write, no esperar al TTL.
+  if (stockDecremented) {
+    await invalidateProductsCache(tenantId);
+  }
+
+  await sendStatusEmail({
+    orderId,
+    status,
+    email: order.user?.email,
+    tenantName: order.tenant?.name,
+  });
+
+  return updated;
+}

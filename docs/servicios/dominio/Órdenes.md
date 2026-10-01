@@ -1,11 +1,41 @@
 ---
 tags: [servicio, dominio/ordenes]
 estado: estable
-ultima-revision: 2026-07-31
+ultima-revision: 2026-09-28
 lado: backend
 ---
 
 # Órdenes
+
+> [!warning] Entregado ≠ completado: el despacho es por vueltas (2026-09-27)
+> Lo del bloque de abajo sobre el despacho quedó viejo. Asignar mete el pedido en una **vuelta** del
+> cadete; entregar solo sella `deliveredAt` (y baja el stock); la orden se completa —cobro al libro y
+> a la caja— cuando el cadete **rinde**. `PATCH /orders/:id` a `COMPLETED` sobre una orden en una
+> vuelta es 409 `ORDER_IN_DELIVERY_RUN`, y cancelar una entregada es 409 `ORDER_ALREADY_DELIVERED`.
+> El cuerpo de `updateOrderStatus` que completa vive ahora en `internal/complete.js`
+> (`completeOrderInTx`), para que la rendición complete varias en una sola transacción. Todo en
+> [[Despacho]].
+
+> [!note] Envío por escalones de distancia + despacho a repartidores (2026-09-02)
+> Dos cosas nuevas, atadas entre sí. **Envío**: `Order.deliveryFee` guarda el monto pactado (snapshot,
+> mismo criterio que `depositAmount`), y **`Order.total` pasa a incluir el envío** (mercadería +
+> envío) — todo el motor de caja (`expectedByChannel`, `paymentSummary`, el vuelto, el guard de
+> MIXED) sigue derivando de `total` sin tocarse. El precio sale de una tabla de escalones por
+> distancia (`DeliveryTier`, `services/delivery/`) calculada con haversine (`lib/geo.js`) desde el
+> origen del tenant (`TenantConfig.deliveryOriginLat/Lng`) — sin geocoding ni API de Google. Opt-in
+> por tenant (`TenantConfig.deliveryPricingEnabled`, se prende con
+> `node prisma/set-delivery-pricing.js`); apagado, nada cambia respecto de antes. Las coordenadas se
+> exigen SOLO en el checkout de la tienda (`assertDeliveryCoords`, `origin: STORE`); mostrador y bot
+> quedan exentos y el admin carga el envío a mano en la revisión. Cotización previa (antes de
+> confirmar el pedido): `POST /store/delivery/quote` (público) y `POST /delivery/quote` (backoffice).
+>
+> **Despacho**: `POST /orders/:id/dispatch` asigna un repartidor (`Courier`, tabla suelta sin login)
+> a una orden DELIVERY que ya puede producirse (reusa `assertCanProduce`, el mismo guard que
+> `PROCESSING`/`READY`). NO es un cambio de `OrderStatus` — es ortogonal a `READY`, mismo criterio
+> que el archivado — así que no genera fila de `OrderStatusHistory` ni dispara el email de estado.
+> La respuesta trae `courierWhatsapp`: un link `wa.me` (`lib/whatsapp-link.js`,
+> `buildCourierWhatsappLink`) con el pedido, la dirección, el mapa y cuánto cobrar (`pendingByChannel(order).CASH`,
+> que ya resuelve CASH/MIXED/TRANSFER sin lógica nueva). Ver [FRONTEND_DELIVERY.md](../../../front-md-guia/FRONTEND_DELIVERY.md).
 
 > [!note] `PENDING` → `NEW` y catálogo de estados (2026-07-31)
 > El primer estado pasó a llamarse **`NEW`**: es la bandeja de entrada —nadie puede volver ahí y el
@@ -17,7 +47,7 @@ lado: backend
 > Y con eso salió a la luz un problema más viejo: **la tabla de estados estaba escrita cinco veces**
 > (emails, toasts del panel, etiquetas de estadísticas, y una copia en cada frontend), así que agregar
 > `READY` había obligado a tocar cinco archivos. Ahora los nombres viven en
-> **`services/order-status.js`** y se sirven por `GET /order-statuses`. Ver "Catálogo de estados".
+> **`services/orders/statuses.js`** y se sirven por `GET /order-statuses`. Ver "Catálogo de estados".
 
 > [!note] Comprobantes de transferencia (2026-07-30)
 > El efectivo no se puede controlar; la transferencia sí, porque deja respaldo bancario. Hasta acá el
@@ -34,7 +64,7 @@ lado: backend
 > Ver "El libro de cobros".
 
 > [!note] Motor de estados (2026-07-29)
-> Las precondiciones para mover una orden salieron de `updateOrderStatus` a **`services/order-state.js`**,
+> Las precondiciones para mover una orden salieron de `updateOrderStatus` a **`services/orders/state.js`**,
 > un módulo puro que declara las transiciones y responde "¿qué le falta a esta orden?". Con eso:
 > las respuestas del backoffice traen `blockers`/`canProduce`/`payment`, la orden **entra sola a
 > `PROCESSING`** cuando se cumplen sus condiciones (revisión o confirmación de cobro), el historial
@@ -119,7 +149,9 @@ Fuente: `prisma/schema.prisma` (modelos `Order`, `OrderItem`, `OrderStatusHistor
     2026-07-26), `paymentMethod` (`OrderPaymentMethod?`: `CASH`/`TRANSFER`/`MIXED` — reemplaza el
     `String?` que existía antes y que **nunca seteaba código real**, solo placeholders de seed),
     `cashAmount`/`transferAmount` (desglose del pago mixto, 2026-07-26 — solo si `MIXED`, y su suma
-    debe igualar `total`), `paymentNote` (texto libre para aclarar el pago, ej. "transfiere el
+    debe igualar `total`), `cashChangeFor` (con cuánto abona el cliente en efectivo, 2026-08-26 — lo
+    carga el checkout y no se recalcula; el vuelto se deriva de lo que falta cobrar por la vía
+    `CASH`, no se guarda), `paymentNote` (texto libre para aclarar el pago, ej. "transfiere el
     lunes" — el software no gestiona el dinero, es solo información para quien revisa),
     `transferConfirmedById`/`transferConfirmedAt` (confirmación manual de que la transferencia
     llegó, independiente de `paymentStatus`/[[MercadoPago]] y de la seña),
@@ -163,7 +195,7 @@ Fuente: `prisma/schema.prisma` (modelos `Order`, `OrderItem`, `OrderStatusHistor
 
 > [!note] Scoping por `tenantId`
 > Toda lectura/escritura filtra por `tenantId` (`where: { ..., tenantId }` en
-> `services/orders.js`). El middleware inyecta `req.tenantId` a partir del subdominio o del header
+> `services/orders/`). El middleware inyecta `req.tenantId` a partir del subdominio o del header
 > `X-Tenant-Slug` (este último sí lo manda el cliente); en rutas con sesión se revalida contra el
 > `tenantId` del JWT. No hay scoping automático a nivel de Prisma — cada query de este servicio hace
 > el filtro a mano, por convención. Ver [[Multi-tenancy]].
@@ -173,21 +205,49 @@ Fuente: `prisma/schema.prisma` (modelos `Order`, `OrderItem`, `OrderStatusHistor
 - **El precio se resuelve server-side.** `priceItems()` resuelve `Product` (y su `variant` si es
   PRODUCTO — default o explícita) y llama `getProductPrice(variant, product)`; si no se puede
   resolver un precio, la orden se rechaza con `PRODUCT_NO_PRICE`
-  (`helpers/price.js`; [services/orders.js:119-128](services/orders.js#L119-L128)). El cliente nunca
+  (`helpers/price.js`; [services/orders/internal/pricing.js](services/orders/internal/pricing.js)). El cliente nunca
   envía precios.
 - **Pricing y stock branchean por `Product.type`.** Para `COMBO`, el ítem no tiene precio/stock
   propio: `priceItems()` valida la `comboSelection` contra la whitelist vía
   `validateComboSelection` (`services/combos.js`) y arma `comboChildren` multiplicando por
-  `item.quantity` ([services/orders.js:130-144](services/orders.js#L130-L144)); el chequeo de stock
+  `item.quantity` ([services/orders/internal/pricing.js](services/orders/internal/pricing.js)); el chequeo de stock
   de líneas normales se salta para combos, porque corre sobre los componentes
-  ([services/orders.js:99-117](services/orders.js#L99-L117)).
+  ([services/orders/internal/pricing.js](services/orders/internal/pricing.js)).
 - **Los combos se insertan como árbol.** `insertOrderItems()` crea primero las filas "padre" (líneas
   normales + una por combo comprado) y, si traen `comboChildren`, sus hijos con `parentItemId` y
-  `price: 0` en un segundo `createMany` ([services/orders.js:166-202](services/orders.js#L166-L202)).
+  `price: 0` en un segundo `createMany` ([services/orders/internal/pricing.js](services/orders/internal/pricing.js)).
 - **Creación atómica desde el carrito.** `OrderModel.create` corre dentro de `prisma.$transaction`:
   llama `priceItems` (valida catálogo/stock/precio, ver arriba), crea la orden en `NEW`, inserta
   los ítems, registra el historial inicial y **vacía el carrito** en la misma transacción
-  (`services/orders.js:262-326`).
+  (`services/orders/use-cases/create.js`).
+- **La venta de mostrador no tiene dueño** (2026-09-05). `Order.userId` es de quien COMPRA, no de
+  quien carga: solo lo llena `resolveCartOwner` (middleware/guestCart.js), que corre únicamente en
+  `/store/orders`. El mostrador cae al `null` explícito de `OrderController.create` y la orden nace
+  sin cuenta, igual que las del bot y las de invitado; el cliente se identifica por
+  `contactName`/`contactPhone`, y quién la cargó queda en el `changedById` de la fila "Pedido
+  creado" (`actorId`, el parámetro nuevo de `create`).
+  Antes acá caía el usuario del token, y de esa sola línea salían cinco síntomas: el tablero
+  mostraba **todas** las ventas del local a nombre del admin, `GET /orders` ("mis pedidos") se las
+  devolvía como propias, `contactName` caía a su `username`, `contactPhone` a su teléfono, y —lo
+  peor— si el admin no tenía número cargado, el `saveToUser` de `resolveContactPhone` **le escribía
+  en la cuenta el teléfono del cliente**.
+  Como el mostrador ahora es "sin cuenta", las dos exigencias de contacto pasaron a colgar del
+  ORIGEN y no de la ausencia de dueño (`origin === "STORE" && isGuest`): el invitado que compra solo
+  sigue teniendo que dar nombre y teléfono —es el único contacto que queda—, y el local sigue
+  pudiendo vender sin ellos, que es lo que dice `resolveContactPhone` desde siempre.
+  `origin: ADMIN` es el nombre histórico del enum y significa exactamente "venta de mostrador".
+- **`POST /orders` es solo del mostrador** (2026-09-05). Pide `requireRole(["ADMIN","STAFF"])` y
+  `items` (400 `ITEMS_REQUIRED`, `requireExplicitItems` en `routes/orders.js`, espejo del
+  `rejectExplicitItems` de la ruta de tienda). Sin el guard de rol, cualquier cuenta `CUSTOMER` con
+  token podía crear una orden `origin: ADMIN`, que es justamente la que no pasa por el review, ni
+  por el modo carta, ni por las coordenadas obligatorias de envío. El cliente compra por
+  `/store/orders`, que no pide cuenta desde el carrito de invitado.
+- **La búsqueda del tablero mira el contacto, no solo la cuenta** (2026-09-05). El `search` de
+  `GET /orders/all` suma `contactName` y `contactPhone` a `user.username` y al nombre de producto
+  (`services/orders/internal/query.js`). Buscar solo por cuenta dejaba fuera a invitado, bot y
+  mostrador —o sea, a casi todos—; con la venta de mostrador ya sin dueño, no quedaba nada que
+  matchear. El teléfono se guarda normalizado (`5492644123456`), así que un `contains` encuentra
+  igual al que tipea los últimos dígitos.
 - **Entrega y pago son obligatorios al crear, validados por Zod (no por el schema de Prisma).**
   `orderCreate` (`schemas/order.schema.js`) exige `fulfillmentMethod` + `paymentMethod` en el body de
   `POST /orders` y `POST /store/orders`; si `fulfillmentMethod = DELIVERY`, `addressText` pasa a ser
@@ -230,7 +290,7 @@ Fuente: `prisma/schema.prisma` (modelos `Order`, `OrderItem`, `OrderStatusHistor
 - **El stock se descuenta solo al pasar a `COMPLETED`**, no al crear la orden. Las líneas con stock
   real son las hojas: para un combo son sus `childItems`, para una línea normal es ella misma. El
   decremento va siempre contra `ProductVariant.stock` de la variante de la línea
-  (`decrementLineStock`, `services/orders.js:209-235`).
+  (`decrementLineStock`, `services/orders/internal/stock.js`).
   > [!note] Decremento condicional atómico (cierra la condición de carrera, no un `[bug]` pendiente)
   > El snapshot de `order.orderItems` leído antes de abrir la transacción solo se usa para saber **qué
   > líneas y qué cantidad** decrementar — nunca para decidir si hay stock suficiente. Esa decisión la
@@ -252,11 +312,11 @@ Fuente: `prisma/schema.prisma` (modelos `Order`, `OrderItem`, `OrderStatusHistor
   (→ `PAID_IN_FULL`, 2026-07-28). Ninguna de las dos mueve `status`.
 - **Notificación best-effort.** Tras actualizar el estado se envía un email al cliente
   (`buildOrderStatusEmail` → [[Mailer]]); si falla, se loguea pero **no rompe** la actualización
-  (`services/orders.js:553-568`).
+  (`sendStatusEmail`, `services/orders/internal/notify.js`).
 
 ## Máquina de estados
 
-Fuente: **`services/order-state.js`** (2026-07-29). Las transiciones y las precondiciones ya no viven
+Fuente: **`services/orders/state.js`** (2026-07-29). Las transiciones y las precondiciones ya no viven
 adentro de `updateOrderStatus`: se sacaron a un módulo aparte, **puro**, que responde tres cosas
 —¿esta transición es válida?, ¿qué le falta a la orden?, ¿corresponde avanzarla sola?— y que consumen
 por igual el servicio, el controller y el avance automático. Enum: `prisma/schema.prisma`
@@ -363,7 +423,7 @@ Lo que **no** se automatiza, a propósito:
 > existente. La seña es **opcional por tenant** (`TenantConfig.depositEnabled`, `depositPercentage`).
 
 **Alta del borrador (`OrderModel.createDraft`,
-[services/orders.js:811-903](services/orders.js#L811-L903)).** La crea el bot de [[WhatsApp]] vía
+[services/orders/use-cases/create-draft.js](services/orders/use-cases/create-draft.js)).** La crea el bot de [[WhatsApp]] vía
 la tool `createDraftOrder` (ver [[Chat de tienda]]). El bot solo pasa `items` ya resueltos a
 `{ productId, variantId?, quantity, note? }` (mergeados por producto+variante+nota antes de
 piecearlos); el server valida catálogo/precio (`priceItems`, **sin** chequeo de stock — es a-pedido),
@@ -418,6 +478,21 @@ cierra el saldo por acá), nunca pisando un `APPROVED`/`REJECTED`/`REFUNDED` de 
 `status` por sí misma. Igual que las otras dos confirmaciones, el software no verifica que la plata
 haya entrado: solo registra que un humano la dio por cobrada.
 
+**Cobrar una sola vía (2026-08-26).** Con `channel`, sobre una orden `MIXED`, `confirmPayment` anota
+únicamente lo que falta por esa vía y deja la otra esperando: es el caso de todos los días —se cobra
+el efectivo en la puerta y la transferencia sigue sin comprobante—. Dos detalles del diseño:
+
+- **El sello es de la orden, no del cobro.** `paymentConfirmedById`/`At` se escriben solo si estas
+  filas **saldan** la orden. Sellar al cobrar la mitad diría "cobro total confirmado" con la otra
+  mitad en el aire. El `paymentStatus`, en cambio, no necesita nada: ya se deriva del libro
+  (`DEPOSIT_PAID` mientras entró algo pero no todo).
+- **`channel` acota solo en `MIXED`.** En una orden `CASH` "cobrá el efectivo" y "cobrá todo" son lo
+  mismo, y una orden sin método pactado (las del bot) no espera nada por ninguna vía: acotar ahí
+  dejaría un cobro en cero, así que en esos casos `channel` sigue siendo lo que siempre fue, la vía
+  por la que entró la plata. Y si se pide una vía que ya no debe nada, la respuesta es "no hay nada
+  que cobrar" — nunca cobrar el remanente de la OTRA vía por el canal equivocado, que sería plata
+  bien cobrada y mal anotada, y un arqueo que no cierra.
+
 Camino típico de una orden del bot con seña y pago por transferencia:
 `createDraft (NEW, BOT, requiresDeposit, sin fulfillment/payment)` → `review` (humano valida,
 completa `fulfillmentMethod`/`addressText`/`paymentMethod`, opcional corrige cantidades) →
@@ -427,7 +502,7 @@ va a `READY`/`COMPLETED` con `PATCH /:id` a mano.
 
 ## Catálogo de estados (2026-07-31)
 
-Fuente: **`services/order-status.js`** (módulo puro, sin DB ni red, igual que `order-state.js`).
+Fuente: **`services/orders/statuses.js`** (módulo puro, sin DB ni red, igual que `order-state.js`).
 Es **el único lugar donde un estado tiene nombre**.
 
 Antes la misma tabla estaba escrita cinco veces: el copy de los emails (`lib/mailer.js`), los
@@ -450,7 +525,7 @@ Cada entrada declara:
 
 **`GET /order-statuses`** (router propio, montado en `app.js`) expone la proyección pública —sin
 `email` ni `historyNote`— más las `transitions`, que **no se declaran en el catálogo**: salen de
-`ORDER_TRANSITIONS` (`services/order-state.js`), que ya era la fuente de qué se puede mover a dónde.
+`ORDER_TRANSITIONS` (`services/orders/state.js`), que ya era la fuente de qué se puede mover a dónde.
 Con eso el panel arma el pipeline entero sin reescribir ninguna regla.
 
 Es la **única ruta sin auth y sin tenant** del sistema, y es deliberado: no hay adentro un dato de
@@ -479,7 +554,7 @@ Ahora cada cobro es **una fila** de `OrderPayment`, con vía y monto.
 ### Invariantes
 
 1. **`amount` siempre positivo** (`CHECK` en la migración). El signo lo aporta `PAYMENT_SIGN[kind]`
-   (`services/order-state.js`), donde solo `REFUND` es negativo. Guardar montos con signo invita a
+   (`services/orders/state.js`), donde solo `REFUND` es negativo. Guardar montos con signo invita a
    que alguien escriba −50 en un cobro y nadie se entere hasta que no cierran las cuentas.
 2. **`Order.paymentStatus` es un CACHE derivado del libro**, recalculado por `derivePaymentStatus`
    en la misma transacción cada vez que el libro cambia. Se mantiene como columna porque los
@@ -498,8 +573,15 @@ Ahora cada cobro es **una fila** de `OrderPayment`, con vía y monto.
    con una orden que todavía no tiene método definido, el estado normal de un pedido del bot sin
    revisar— hay que declararla, o sale `PAYMENT_CHANNEL_REQUIRED` (400). Adivinar es lo que después
    hace que un arqueo no cierre y nadie sepa por qué.
-5. **El libro viaja con la orden.** `payments` está en el `include` compartido de
-   `services/orders.js`, así que el motor trabaja con montos reales en todas partes. Si igual llegara
+5. **El resumen trae el desglose listo para pintar (2026-08-26).** Además de `expected` y
+   `byChannel`, `paymentSummary` publica `pendingByChannel` (lo que falta por vía) y `cash`
+   (`changeFor`: con cuánto abona el cliente — `Order.cashChangeFor`, cargado en el checkout — y
+   `change`: el vuelto). Con eso el tablero pinta el bloque de cobro entero **sin una llamada por
+   orden** a `/orders/:id/payments`. El vuelto se calcula contra lo que FALTA en efectivo, no contra
+   lo pactado: si ya se cobró una parte, baja solo. No se persiste — guardarlo sería tener dos
+   fuentes para la misma plata, y la de abajo cambia con cada cobro parcial.
+6. **El libro viaja con la orden.** `payments` está en el `include` compartido de
+   `services/orders/internal/query.js`, así que el motor trabaja con montos reales en todas partes. Si igual llegara
    sin cargar, `paymentSummary` estima desde los sellos y lo marca con `estimated: true` — es un
    fallback para que una query incompleta no invente blockers, no un modo de operación.
 
@@ -512,7 +594,7 @@ Los tres endpoints siguen existiendo, con sus mismos guards y sellos; lo que cam
 |---|---|
 | `confirmDeposit` | una fila `DEPOSIT` por `depositAmount`. Acepta `channel`; obligatorio si es `MIXED` o la orden no tiene método de pago |
 | `confirmTransfer` | una fila `PAYMENT`/`TRANSFER` por **lo que falte** por esa vía. Acepta `amount` para declarar lo que realmente entró — quien confirma está mirando el extracto bancario, el software no |
-| `confirmPayment` | las filas que falten para llegar al total, **una por vía**. Acepta `channel` para las órdenes sin método definido |
+| `confirmPayment` | las filas que falten para llegar al total, **una por vía**. Acepta `channel`: en una orden `MIXED` cobra SOLO esa vía (el botón "Confirmar" que el panel tiene abajo de cada método); en el resto es la vía para las órdenes sin método definido |
 
 Todo pasa por `applyPayments`, que en **una sola transacción** anota las filas, recalcula
 `paymentStatus` y corre el avance automático. No existe el estado intermedio "cobré pero no lo
@@ -532,7 +614,7 @@ que un cobro no pueda anotarse dos veces en el arqueo.
 **qué**. Un comprobante bancario es lo único que hace auditable una transferencia después del hecho
 — el efectivo no deja rastro, esto sí.
 
-Fuente: `services/order-receipts.js`, `lib/storage/`, modelo `OrderReceipt` en `prisma/schema.prisma`.
+Fuente: `services/orders/receipts.js`, `lib/storage/`, modelo `OrderReceipt` en `prisma/schema.prisma`.
 
 ### Por qué una tabla aparte
 
@@ -599,7 +681,7 @@ Tres decisiones que parecen detalles y no lo son:
   que alguien necesita mirar. Por eso `signedUrl`/`deleteFile` resuelven credenciales con
   `credentialsForCloudName(tenantId, cloudName)` y no con la cuenta configurada hoy. Es también el
   motivo por el que `signedUrl` es **async** (el `api_secret` del tenant sale de la DB) y `toPublic`
-  en `services/order-receipts.js` lo es con ella.
+  en `services/orders/receipts.js` lo es con ella.
 - **`deleteFile` manda `resource_type` **y** `type`.** `cloudinary.uploader.destroy` asume
   `image`/`upload` si no se los pasás: borrar un PDF (`raw`) o cualquier asset `authenticated` con
   los defaults responde "not found" **sin fallar**, y el archivo se queda. Es el modo de falla que no
@@ -634,8 +716,8 @@ No hay ninguna purga automática corriendo, y es una decisión, no un olvido:
 Existe igual la herramienta, **sin engancharse a nada**: `OrderReceiptModel.purgeExpired` +
 `pnpm receipts:purge` (idempotente, con `--months=N` y `--dry-run`). Está disponible por si algún
 cliente pide una política de borrado o si el volumen alguna vez lo justifica. Que la dispare el cron
-del host y no un job del proceso sigue el criterio de `services/cash-register-schedule.js`: un job
-perdido adentro del server es algo que se puede "no ejecutar" sin que nadie se entere.
+del host y no un job del proceso sigue el criterio del resto del repo (ver [[App]]): un job perdido
+adentro del server es algo que se puede "no ejecutar" sin que nadie se entere.
 
 > [!important] Hoy nada borra solo
 > `RECEIPT_RETENTION_MONTHS = 12` es el **default del script**, no una política que el sistema
@@ -743,7 +825,7 @@ solo el modelo.
 
 ## Archivado: el día lo cierra la caja (2026-08-01)
 
-`services/order-archive.js`. **Archivar es sacar una orden del tablero, no de la base.**
+`services/orders/archive.js`. **Archivar es sacar una orden del tablero, no de la base.**
 
 El tablero del backoffice agrupa por estado y no corta por fecha, así que "Entregadas" y
 "Canceladas" crecían para siempre: a los pocos días la pantalla dejaba de contestar la única
@@ -755,7 +837,7 @@ Tres decisiones:
   explícito (apertura → cierre) que existe justamente para no tener que definir "hoy" peleándose con
   las zonas horarias. Un corte de medianoche habría sido una segunda definición de lo mismo, peor.
 - **Solo se archiva lo terminal.** `ARCHIVABLE_STATUSES` sale de `TERMINAL_STATUSES`
-  (`services/order-state.js`), que a su vez se **deriva** de `ORDER_TRANSITIONS`: archivable =
+  (`services/orders/state.js`), que a su vez se **deriva** de `ORDER_TRANSITIONS`: archivable =
   estado del que no se sale. Una orden abierta no se esconde nunca, por vieja que sea — esconderla
   es cómo se pierde un pedido, y que se vea vieja en el tablero ES la alarma.
 - **No es un estado.** Agregar `ARCHIVED` al enum habría roto el pipeline congelado de
@@ -820,16 +902,16 @@ turnos no hay cierre, y el tablero se comporta exactamente como antes de esta fe
 
 | Método | Ruta | Qué hace | Auth / rol |
 | --- | --- | --- | --- |
-| POST | `/` | Crea una orden **desde el carrito del usuario o desde las líneas que venga en `items`** (ver "Dos fuentes de líneas"). Body **obligatorio** (`orderCreate`): `fulfillmentMethod` (`DELIVERY`/`PICKUP`) + `paymentMethod` (`CASH`/`TRANSFER`/`MIXED`); si `DELIVERY`, al menos uno de `addressText`\|`addressMapsUrl`; si `MIXED`, `cashAmount`+`transferAmount` (deben sumar el total); `addressLat`/`addressLng`/`addressDetails`/`paymentNote` opcionales. **Opcional**: `items` (`[{ productId, variantId?, quantity, note?, comboSelection? }]`, mínimo 1), que es como carga el mostrador. Por esta ruta la orden queda `origin = ADMIN` | Usuario autenticado |
+| POST | `/` | Crea una orden **desde el carrito del usuario o desde las líneas que venga en `items`** (ver "Dos fuentes de líneas"). Body **obligatorio** (`orderCreate`): `fulfillmentMethod` (`DELIVERY`/`PICKUP`) + `paymentMethod` (`CASH`/`TRANSFER`/`MIXED`); si `DELIVERY`, al menos uno de `addressText`\|`addressMapsUrl`; si `MIXED`, `cashAmount`+`transferAmount` (deben sumar el total); `addressLat`/`addressLng`/`addressDetails`/`paymentNote` opcionales, más `cashChangeFor` (con cuánto abona en efectivo: rechazado con `TRANSFER`, y si no cubre lo que se paga en efectivo sale `CASH_CHANGE_TOO_LOW`). **Opcional**: `items` (`[{ productId, variantId?, quantity, note?, comboSelection? }]`, mínimo 1), que es como carga el mostrador. Por esta ruta la orden queda `origin = ADMIN` | Usuario autenticado |
 | GET | `/` | Lista las órdenes **del propio usuario** (filtros `status`, `limit`, `offset`) | Usuario autenticado |
-| GET | `/all` | Lista **todas** las órdenes del tenant (filtro `search` por usuario/producto). **Sin las archivadas** (ver "Archivado") | `ADMIN` / `STAFF` |
+| GET | `/all` | Lista **todas** las órdenes del tenant (filtro `search` por usuario/producto). **Sin las archivadas** (ver "Archivado"). Cada fila trae `statusChangedAt` (2026-08-24, ver abajo) | `ADMIN` / `STAFF` |
 | GET | `/counts` | Cuántas órdenes hay **por estado** (`{ counts: { NEW: 3, … } }`), con todos los códigos presentes aunque estén en cero. Respeta el mismo `search` que `/all` — comparten el `where` (`buildAdminOrdersWhere`). Son los encabezados del tablero del admin, que pagina por columna y por lo tanto no puede sacar el total contando lo que trajo (2026-07-31). Cuenta **sin las archivadas**, igual que `/all`, y de paso hace rodar el turno de caja (2026-08-01, ver "Archivado"). Declarada **antes** de `/:id`, si no se la come la ruta de detalle | `ADMIN` / `STAFF` |
 | GET | `/:id` | Detalle de una orden con `timeline` de estados. `ADMIN`/`STAFF` ven **cualquier orden del tenant** (`getOrderById`, incluidas las BOT con `userId: null`); el resto solo la propia (`getUserOrderById`) — rama por rol en `controllers/orders.js:getById` | Usuario autenticado |
 | PATCH | `/:id` | Cambia el `status` (con `note` opcional). Solo hacia adelante; `READY` incluido | `ADMIN` / `STAFF` |
 | POST | `/:id/review` | Marca un pedido (BOT) como revisado; corrección inline opcional de cantidades, y opcionalmente completa/corrige entrega y pago (`orderReview`) | `ADMIN` / `STAFF` |
 | POST | `/:id/confirm-deposit` | Confirma la seña → `paymentStatus = DEPOSIT_PAID` (`orderConfirmDeposit`) | `ADMIN` / `STAFF` |
 | POST | `/:id/confirm-transfer` | Confirma que la transferencia llegó → sella `transferConfirmedById`/`At` (`orderConfirmTransfer`, 2026-07-23). Desde 2026-07-30 acepta **multipart** con el comprobante en el campo `receipt` (y/o `receiptIds` de los ya cargados): se enlazan a la fila del libro que genera. Con JSON puro funciona igual que antes | `ADMIN` / `STAFF` |
-| POST | `/:id/confirm-payment` | Da por cobrado el total: anota en el libro lo que falte, por vía, y sella `paymentConfirmedById`/`At`. Body opcional `channel` (`orderConfirmPayment`, 2026-07-28) | `ADMIN` / `STAFF` |
+| POST | `/:id/confirm-payment` | Da por cobrado el total: anota en el libro lo que falte, por vía, y sella `paymentConfirmedById`/`At` **si con eso la orden queda saldada**. Body opcional `channel` (`orderConfirmPayment`, 2026-07-28): sobre una orden `MIXED` cobra solo esa vía (2026-08-26) | `ADMIN` / `STAFF` |
 | POST | `/:id/payments` | Registra un cobro o una devolución en el libro: `{ kind, channel, amount, note? }` (`orderPaymentCreate`, 2026-07-29). Es la vía general — sirve para un pago parcial a cuenta o una devolución, que no encajan en ningún `confirm-*`. `channel: GATEWAY` no se acepta: esas filas las escribe el webhook | `ADMIN` / `STAFF` |
 | GET | `/:id/payments` | Libro de la orden + resumen (`payment`) + cuánto falta por vía (`pending`) | `ADMIN` / `STAFF` |
 | POST | `/:id/receipts` | Adjunta un comprobante (multipart, campo `receipt`: JPG/PNG/WEBP/AVIF/PDF, ≤10 MB, `note` opcional). **No confirma nada** (`orderReceiptCreate`, 2026-07-30) | `ADMIN` / `STAFF` |
@@ -840,6 +922,30 @@ turnos no hay cierre, y el tablero se comporta exactamente como antes de esta fe
 > **ya en `PROCESSING`**: si con esa acción se resolvió el último blocker, el motor la avanza en la
 > misma transacción. Las respuestas del backoffice traen `blockers`, `canProduce` y `payment` para
 > que el panel sepa qué falta sin tener que intentar la transición.
+
+#### `statusChangedAt`: el reloj del semáforo (2026-08-24)
+
+Cada fila de `/all` trae `statusChangedAt` (ISO): **desde cuándo la orden está en el estado en el
+que está**. Es lo que mide el semáforo de tiempo del tablero del admin contra los umbrales de
+`orderSlaTargets` ([[TenantConfig]] → "El semáforo del tablero").
+
+Existe porque ninguno de los dos timestamps que ya había sirve para eso:
+
+- **`createdAt`** es la edad **total** de la orden. Con ese dato, una orden que entró a la mañana se
+  pinta roja apenas la mueven a "Preparando", que es exactamente al revés de lo que hay que mostrar:
+  recién empezó a prepararse.
+- **`updatedAt`** lo corre **cualquier** edición administrativa —confirmar una transferencia,
+  adjuntar un comprobante—, así que un trámite de dinero le resetea el reloj de producción a una
+  orden que hace rato que espera.
+
+Sale de la **última fila de `OrderStatusHistory`**, que es la entrada al estado vigente. Que eso sea
+cierto lo garantiza que las únicas dos escrituras de `Order.status` —`OrderModel.updateStatus` y
+`applyAutoAdvance` (`services/orders/state.js`)— crean la fila en la misma transacción que el update.
+
+El listado se trae **solo esa fila** (`take: 1`, `select: { createdAt: true }`), no el timeline: el
+timeline entero sigue siendo del detalle (`GET /:id`). El `include` va en `getUserOrders` y no en
+`orderItemsInclude`, que lo comparten el detalle y la planilla. Si por lo que fuera no hubiera
+historial (una orden sembrada a mano), el controller cae a `createdAt`.
 
 ### Storefront — `routes/store/orders.js`
 
@@ -941,7 +1047,7 @@ Etiquetas por tipo de acción — ver convención en [[App]].
   storefront salían con `requiresDeposit: false` aunque el tenant cobrara seña, y esquivaban el guard
   `DEPOSIT_NOT_CONFIRMED`; solo `createDraft` (bot) y `reviewOrder` calculaban `depositAmount`. Hoy
   `OrderModel.create` trae `depositEnabled`/`depositPercentage` en el mismo `select` que ya pedía el
-  teléfono y resuelve `requiresDeposit` igual que los otros dos caminos (`services/orders.js`). Salió
+  teléfono y resuelve `requiresDeposit` igual que los otros dos caminos (`services/orders/use-cases/create.js`). Salió
   junto con los perfiles de flujo de venta, que obligaban a leer esa config ahí mismo. Esta entrada
   quedó abierta un par de semanas después de estar arreglada: `ARCHITECTURE.md` §11 sí lo tenía
   tachado.

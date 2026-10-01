@@ -1,7 +1,9 @@
 ﻿import { ORDER_STATUS_KEYS } from "./constants.js";
-import { getStatusMeta } from "../order-status.js";
+import { getStatusMeta } from "../orders/statuses.js";
 import { getOrderUnits, isCompletedOrder } from "./order-helpers.js";
 import { round } from "./utils.js";
+import { lineSubtotal } from "../../helpers/price.js";
+import { roundQuantity } from "../../helpers/sale-unit.js";
 
 // Acá queda SOLO el color: es un token de este panel, no del dominio (el listado
 // de órdenes pinta los mismos estados con otra paleta). El nombre sale del
@@ -114,8 +116,8 @@ export const buildRevenueByCategory = (orders) => {
         unitsSold: 0,
       };
 
-      existing.revenue += item.price * item.quantity;
-      existing.unitsSold += item.quantity;
+      existing.revenue = round(existing.revenue + lineSubtotal(item.price, item.quantity));
+      existing.unitsSold = roundQuantity(existing.unitsSold + item.quantity);
       categories.set(key, existing);
     }
   }
@@ -201,8 +203,8 @@ export const buildProductRanking = ({ orders, allProducts, lowStockThreshold }) 
         orders: new Set(),
       };
 
-      existing.revenue += item.price * item.quantity;
-      existing.unitsSold += item.quantity;
+      existing.revenue = round(existing.revenue + lineSubtotal(item.price, item.quantity));
+      existing.unitsSold = roundQuantity(existing.unitsSold + item.quantity);
       existing.orders.add(order.id);
 
       metricsByProduct.set(product.id, existing);

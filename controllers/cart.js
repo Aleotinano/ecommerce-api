@@ -1,6 +1,7 @@
 import prisma from "../lib/prisma.js";
 import { CartModel } from "../services/cart.js";
 import { getProductPrice, resolveProductStock } from "../helpers/price.js";
+import { DEFAULT_SALE_UNIT, saleUnitLabel, saleUnitStep } from "../helpers/sale-unit.js";
 import { getPromoTiersByProduct, pickPromoTier, applyPromoDiscount } from "../services/promos.js";
 
 // Este controller es compartido por /cart (admin, exige login vía verifyToken, sin
@@ -8,6 +9,18 @@ import { getPromoTiersByProduct, pickPromoTier, applyPromoDiscount } from "../se
 // fallback cubre el caso admin, siempre con userId.
 function resolveOwner(req) {
   return req.cartOwner ?? { userId: req.user.id, guestId: null };
+}
+
+// En qué unidad está expresada la `cantidad` que devuelven las respuestas cortas de
+// confirmación. Mismo nombre que en el catálogo y que en las líneas de orden: un solo
+// mapeo del lado del front. Sin esto el toast de "agregado" dice "3" para 3 kg.
+function saleUnitOf(product) {
+  const unit = product?.saleUnit ?? DEFAULT_SALE_UNIT;
+  return {
+    saleUnit: unit,
+    saleUnitLabel: product?.saleUnitLabel ?? saleUnitLabel(unit),
+    saleUnitStep: product?.saleUnitStep ?? saleUnitStep(unit),
+  };
 }
 
 export class cartController {
@@ -50,6 +63,13 @@ export class cartController {
                   name: item.product.name,
                   type: item.product.type,
                   img: item.product.img,
+                  // En qué unidad está expresado el `quantity` de más abajo, y a qué se
+                  // refiere `price`. Sin esto el carrito muestra "3" y "$18.000" para
+                  // algo que se vende por kilo, que es otra cosa. `saleUnitLabel` lo
+                  // computa la extensión de lib/prisma.js.
+                  saleUnit: item.product.saleUnit,
+                  saleUnitLabel: item.product.saleUnitLabel,
+                  saleUnitStep: item.product.saleUnitStep,
                 }
               : null,
             variant: item.variant
@@ -94,6 +114,7 @@ export class cartController {
           producto: cartItem.product?.name,
           productId: cartItem.productId,
           cantidad: cartItem.quantity,
+          ...saleUnitOf(cartItem.product),
           seleccion: cartItem.comboSelection,
         },
       });
@@ -130,6 +151,7 @@ export class cartController {
               }
             : null,
           cantidad: cartItem.quantity,
+          ...saleUnitOf(cartItem.product),
           stockRestante: stock != null ? stock - cartItem.quantity : null,
         },
       });
@@ -159,6 +181,38 @@ export class cartController {
       return res.json({
         message: "Cantidad reducida en 1",
         cantidadRestante: result.cartItem.quantity,
+        ...saleUnitOf(result.cartItem.product),
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Fija la cantidad de una línea. Ver `CartModel.setQuantity`: es el verbo que usa un
+  // input numérico, y el único que sirve para un producto que se vende por peso.
+  static async setQuantity(req, res, next) {
+    try {
+      const { userId, guestId } = resolveOwner(req);
+      const productId = req.params.productId;
+      const { variantId, quantity } = req.body ?? {};
+
+      const result = await CartModel.setQuantity({
+        tenantId: req.tenantId,
+        userId,
+        guestId,
+        productId,
+        variantId,
+        quantity,
+      });
+
+      if (result.deleted) {
+        return res.json({ message: "Producto eliminado del carrito" });
+      }
+
+      return res.json({
+        message: "Cantidad actualizada",
+        cantidad: result.cartItem.quantity,
+        ...saleUnitOf(result.cartItem.product),
       });
     } catch (error) {
       next(error);

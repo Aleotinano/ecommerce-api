@@ -22,7 +22,7 @@ import {
 const TENANT_CONFIG_TTL = 600;
 
 /** Campos `Json?` del modelo: necesitan `Prisma.DbNull` para vaciarse de verdad. */
-const JSON_NULLABLE_FIELDS = ["themeSections"];
+const JSON_NULLABLE_FIELDS = ["themeSections", "orderSlaTargets", "cashShiftStarts"];
 
 // Proyección pública de la config, derivada del schema Zod para que un campo nuevo
 // aparezca en las respuestas sin tocar cada `select` a mano (evita el bug de
@@ -133,6 +133,28 @@ export const TenantConfigModel = {
           "CLOUDINARY_UNREACHABLE",
           502,
           { reason: check.reason }
+        );
+      }
+    }
+
+    // Borrar el origen de envío (las dos coordenadas en null, ya validado en
+    // par por el schema) con `deliveryPricingEnabled` prendido dejaría un
+    // tenant cobrando envío sin saber desde dónde medir — el mismo hueco que
+    // el CHECK `TenantConfig_delivery_origin_required_check` previene, pero
+    // sin mensaje legible: un CHECK violado sale como 500 en producción.
+    // `deliveryPricingEnabled` es de solo lectura para el tenant (no puede
+    // venir en `data`), así que el único lado que puede cambiar acá es el
+    // origen — por eso alcanza con mirar el flag actual en DB.
+    if (data.deliveryOriginLat === null) {
+      const current = await prisma.tenantConfig.findUnique({
+        where: { tenantId },
+        select: { deliveryPricingEnabled: true },
+      });
+      if (current?.deliveryPricingEnabled) {
+        throw createError(
+          "No se puede borrar el origen de envío mientras el cobro de envío por distancia está activo",
+          "DELIVERY_ORIGIN_REQUIRED",
+          400
         );
       }
     }

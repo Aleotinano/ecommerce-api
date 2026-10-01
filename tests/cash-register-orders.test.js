@@ -2,9 +2,9 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 const prisma = (await import("../lib/prisma.js")).default;
 await import("../app.js");
-const { OrderModel } = await import("../services/orders.js");
+const { OrderModel } = await import("../services/orders/index.js");
 const { CartModel } = await import("../services/cart.js");
-const { CashRegisterModel } = await import("../services/cash-register.js");
+const { CashRegisterModel } = await import("../services/cash-register/index.js");
 const { seedTenants, seedTenantConfig } = await import("./helpers.js");
 
 // Fase 2: el enganche entre el libro de cobros de una orden y el turno de caja.
@@ -215,6 +215,57 @@ describe("un movimiento por fila del libro", () => {
     expect(current.totals.expectedCashAmount).toBe(1000 + order.total);
   });
 
+  it("el movimiento de una venta trae el nombre y el origen de la orden", async () => {
+    // `orderId` es un entero sin FK: sin esto la lista del panel no puede
+    // escribir el título de la fila ("Cliente Agustín") sin pedir cada orden
+    // aparte.
+    await abrirCaja(0);
+    const order = await checkout({
+      paymentMethod: "CASH",
+      origin: "STORE",
+      contactName: "Cliente Agustín",
+    });
+
+    await OrderModel.confirmPayment({
+      tenantId: acme.id,
+      orderId: order.id,
+      confirmedById: adminId,
+    });
+
+    const current = await CashRegisterModel.getCurrent({ tenantId: acme.id });
+    const movimiento = current.movements.find((m) => m.orderId === order.id);
+
+    expect(movimiento.order).toMatchObject({
+      id: order.id,
+      contactName: "Cliente Agustín",
+      origin: "STORE",
+    });
+
+    const admin = acme.users.find((u) => u.role === "ADMIN");
+    expect(movimiento.createdByName).toBe(admin.username);
+  });
+
+  it("una orden borrada deja `order: null` sin romper la lista", async () => {
+    // `orderId` sin FK a propósito (ver el comentario del schema): el historial
+    // no puede depender de que la orden siga existiendo.
+    await abrirCaja(0);
+    const order = await checkout({ paymentMethod: "CASH" });
+
+    await OrderModel.confirmPayment({
+      tenantId: acme.id,
+      orderId: order.id,
+      confirmedById: adminId,
+    });
+
+    await prisma.order.delete({ where: { id: order.id } });
+
+    const current = await CashRegisterModel.getCurrent({ tenantId: acme.id });
+    const movimiento = current.movements.find((m) => m.orderId === order.id);
+
+    expect(movimiento.orderId).toBe(order.id);
+    expect(movimiento.order).toBeNull();
+  });
+
   it("completar una orden en efectivo sin confirmar antes: el cobro entra por ese camino", async () => {
     await abrirCaja(0);
     const order = await checkout({ paymentMethod: "CASH" });
@@ -364,7 +415,6 @@ describe("un movimiento por fila del libro", () => {
 
     await CashRegisterModel.addMovement({
       tenantId: acme.id,
-      type: "EXPENSE",
       channel: "CASH",
       amount: 500,
       categoryId: insumos.id,
@@ -403,7 +453,7 @@ describe("idempotencia del enganche", () => {
 
     // Se reintenta el mismo cobro a mano, como si un retry hubiera pasado dos
     // veces por el mismo camino: el UNIQUE de `orderPaymentId` lo absorbe.
-    const { recordOrderPayments } = await import("../services/cash-register.js");
+    const { recordOrderPayments } = await import("../services/cash-register/order-payments.js");
     await prisma.$transaction((tx) =>
       recordOrderPayments(tx, {
         tenantId: acme.id,

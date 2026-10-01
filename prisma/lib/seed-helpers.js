@@ -1,4 +1,5 @@
 import prisma from "../../lib/prisma.js";
+import { lineSubtotal, roundMoney } from "../../helpers/price.js";
 
 // ---------------------------------------------------------------------------
 // Helpers de seeding compartidos entre prisma/seed.js (seed monolítico de los
@@ -165,16 +166,33 @@ function buildPaymentPlan({
  * Órdenes de demo para un usuario.
  *
  * Cada spec acepta, además de `status`/`daysAgo`/`items`:
- * - `fulfillmentMethod` (`PICKUP` por defecto) + `addressText`/`addressDetails`
+ * - `fulfillmentMethod` (`PICKUP` por defecto) y, solo si es `DELIVERY`,
+ *   `addressText`/`addressDetails`/`addressLat`/`addressLng`/`addressMapsUrl`
+ *   y `deliveryFee`
+ * - `contactName`/`contactPhone` (sin importar el método de entrega)
  * - `paymentMethod` (`CASH` por defecto) y, para `MIXED`, `transferShare` (0-1)
  * - `requiresDeposit`/`depositPaid` (solo tenants con seña)
  *
  * Los datos de entrega y pago **no son decorativos**: sin ellos las órdenes de
  * demo quedan trabadas por `FULFILLMENT_INCOMPLETE` en un estado al que nunca
- * podrían haber llegado (ver services/order-state.js).
+ * podrían haber llegado (ver services/orders/state.js).
+ *
+ * `tag` es el prefijo de la marca de agua que va en `paymentId`, para que cada
+ * script pueda borrar lo suyo sin llevarse lo del vecino.
+ *
+ * Devuelve las órdenes creadas (no la cantidad): sin los ids no se puede seguir
+ * tocándolas después, que es lo que necesita prisma/seed-reparto.js para
+ * despacharlas.
  */
-export async function seedOrdersForUser({ tenantId, userId, orders, depositPercentage, reviewerId }) {
-  let created = 0;
+export async function seedOrdersForUser({
+  tenantId,
+  userId,
+  orders,
+  depositPercentage,
+  reviewerId,
+  tag = "seed-order-",
+}) {
+  const created = [];
 
   for (const spec of orders) {
     const items = [];
@@ -194,11 +212,22 @@ export async function seedOrdersForUser({ tenantId, userId, orders, depositPerce
 
     if (!items.length) continue;
 
-    const total = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
     const createdAt = daysAgo(spec.daysAgo);
 
     const paymentMethod = spec.paymentMethod ?? "CASH";
     const fulfillmentMethod = spec.fulfillmentMethod ?? "PICKUP";
+    const esDelivery = fulfillmentMethod === "DELIVERY";
+
+    // El gate por método no es cosmético: hay un CHECK
+    // (`Order_delivery_fee_requires_delivery_check`) que prohíbe que un PICKUP
+    // cobre envío.
+    const deliveryFee = esDelivery && spec.deliveryFee != null ? spec.deliveryFee : null;
+
+    // `Order.total` INCLUYE el envío: el desglose del mixto, `pendingByChannel` y
+    // el `collect` que lee el repartidor derivan todos de `total`. Sumarlo acá es
+    // lo que hace que el número de la hoja de ruta sea el mismo que pide la caja.
+    const mercaderia = items.reduce((sum, i) => sum + lineSubtotal(i.price, i.quantity), 0);
+    const total = roundMoney(mercaderia + (deliveryFee ?? 0));
 
     // El desglose del mixto tiene que sumar el total exacto, igual que lo exige
     // el checkout: se redondea la parte transferida y el resto va a efectivo.
@@ -236,9 +265,17 @@ export async function seedOrdersForUser({ tenantId, userId, orders, depositPerce
       cashAmount,
       transferAmount,
       fulfillmentMethod,
-      addressText: fulfillmentMethod === "DELIVERY" ? spec.addressText ?? null : null,
-      addressDetails: fulfillmentMethod === "DELIVERY" ? spec.addressDetails ?? null : null,
-      paymentId: `seed-order-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      addressText: esDelivery ? spec.addressText ?? null : null,
+      addressDetails: esDelivery ? spec.addressDetails ?? null : null,
+      addressLat: esDelivery ? spec.addressLat ?? null : null,
+      addressLng: esDelivery ? spec.addressLng ?? null : null,
+      addressMapsUrl: esDelivery ? spec.addressMapsUrl ?? null : null,
+      deliveryFee,
+      // Sin gate por método: una orden de mostrador también puede tener a quién
+      // llamar.
+      contactName: spec.contactName ?? null,
+      contactPhone: spec.contactPhone ?? null,
+      paymentId: `${tag}${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       createdAt,
       updatedAt: createdAt,
       orderItems: { create: items },
@@ -262,10 +299,43 @@ export async function seedOrdersForUser({ tenantId, userId, orders, depositPerce
       data.payments = { create: payments.map((entry) => ({ tenantId, ...entry })) };
     }
 
-    await prisma.order.create({ data });
-
-    created += 1;
+    created.push(await prisma.order.create({ data }));
   }
 
   return created;
+}
+
+/**
+ * El catálogo con el que se arman los pedidos de prueba: variantes activas, de
+ * productos PRODUCTO (los COMBO entran por otra puerta del carrito) y con stock
+ * de sobra — completar una orden descuenta stock, y una demo que se cae por
+ * falta de stock no prueba nada.
+ *
+ * Los escenarios de cada script la referencian por ÍNDICE, no por SKU: así el
+ * mismo script corre en cualquier tenant.
+ *
+ * Vive acá y no en prisma/seed-caja.js —de donde salió— porque ese módulo
+ * arrastra los services (y con ellos Redis) por una query de cuatro líneas.
+ */
+export async function elegirVariantes(tenantId, cantidad) {
+  const variantes = await prisma.productVariant.findMany({
+    where: {
+      tenantId,
+      isActive: true,
+      stock: { gte: 15 },
+      product: { isActive: true, type: "PRODUCTO" },
+    },
+    include: { product: { select: { id: true, name: true } } },
+    orderBy: { id: "asc" },
+    take: cantidad,
+  });
+
+  if (!variantes.length) {
+    throw new Error(
+      "El tenant no tiene variantes activas con stock (>= 15) para armar pedidos. " +
+        "Corré primero el seed del catálogo."
+    );
+  }
+
+  return variantes;
 }

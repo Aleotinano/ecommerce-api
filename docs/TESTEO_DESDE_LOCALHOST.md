@@ -179,7 +179,7 @@ chmod +x scripts/backup-db.sh
 ```
 
 ```cron
-0 3 * * * /home/aleodev/cori-api/scripts/backup-db.sh >> /home/aleodev/backup.log 2>&1
+0 3 * * * /home/aleodev/omise-api/scripts/backup-db.sh >> /home/aleodev/backup.log 2>&1
 ```
 
 Y lo que falta de verdad: **copiarlos afuera**. Otra máquina de la tailnet es lo más

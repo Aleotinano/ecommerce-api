@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { CashRegisterController } from "../controllers/cash-register.js";
 import { verifyToken } from "../middleware/auth.js";
-import { requireRole } from "../middleware/role.js";
+import { requirePermission } from "../middleware/permission.js";
+import { PERMISSIONS } from "../lib/permissions.js";
 import { validate } from "../middleware/validate.js";
 import {
   cashCategoryQuery,
@@ -20,8 +21,6 @@ export const cashRegisterRouter = Router();
 // Operar la caja es backoffice: mismo criterio que el resto (`/promos`, `/stats`).
 // El catálogo de etiquetas lo toca solo ADMIN — es configuración, no operación del
 // turno.
-const operarCaja = ["ADMIN", "STAFF"];
-const configurarCaja = ["ADMIN"];
 
 const validation = {
   open: validate({ body: openCashSession }),
@@ -41,34 +40,34 @@ cashRegisterRouter.use(verifyToken);
 // `validateId` rechaza "current"/"summary"/"categories" con un 400.
 cashRegisterRouter.get(
   "/current",
-  requireRole(operarCaja),
+  requirePermission(PERMISSIONS.CAJA),
   CashRegisterController.current
 );
 
 cashRegisterRouter.post(
   "/open",
-  requireRole(operarCaja),
+  requirePermission(PERMISSIONS.CAJA),
   validation.open,
   CashRegisterController.open
 );
 
 cashRegisterRouter.post(
   "/close",
-  requireRole(operarCaja),
+  requirePermission(PERMISSIONS.CAJA),
   validation.close,
   CashRegisterController.close
 );
 
 cashRegisterRouter.post(
   "/movements",
-  requireRole(operarCaja),
+  requirePermission(PERMISSIONS.CAJA),
   validation.movement,
   CashRegisterController.addMovement
 );
 
 cashRegisterRouter.get(
   "/summary",
-  requireRole(operarCaja),
+  requirePermission(PERMISSIONS.CAJA),
   validation.summaryQuery,
   CashRegisterController.summary
 );
@@ -76,49 +75,49 @@ cashRegisterRouter.get(
 // El período entero en una planilla ("el Excel de julio"). Antes de `/:id`.
 cashRegisterRouter.get(
   "/export",
-  requireRole(operarCaja),
+  requirePermission(PERMISSIONS.CAJA),
   validation.summaryQuery,
   CashRegisterController.exportPeriod
 );
 
 cashRegisterRouter.get(
   "/categories",
-  requireRole(operarCaja),
+  requirePermission(PERMISSIONS.CAJA),
   validation.categoryQuery,
   CashRegisterController.listCategories
 );
 
 cashRegisterRouter.post(
   "/categories",
-  requireRole(configurarCaja),
+  requirePermission(PERMISSIONS.CAJA_CONFIGURAR),
   validation.createCategory,
   CashRegisterController.createCategory
 );
 
 cashRegisterRouter.patch(
   "/categories/:id",
-  requireRole(configurarCaja),
+  requirePermission(PERMISSIONS.CAJA_CONFIGURAR),
   validation.updateCategory,
   CashRegisterController.updateCategory
 );
 
 cashRegisterRouter.delete(
   "/categories/:id",
-  requireRole(configurarCaja),
+  requirePermission(PERMISSIONS.CAJA_CONFIGURAR),
   validation.id,
   CashRegisterController.deleteCategory
 );
 
 cashRegisterRouter.get(
   "/",
-  requireRole(operarCaja),
+  requirePermission(PERMISSIONS.CAJA),
   validation.sessionQuery,
   CashRegisterController.getAll
 );
 
 cashRegisterRouter.get(
   "/:id",
-  requireRole(operarCaja),
+  requirePermission(PERMISSIONS.CAJA),
   validation.id,
   CashRegisterController.getById
 );
@@ -126,7 +125,7 @@ cashRegisterRouter.get(
 // Descarga del turno en Excel (3 hojas: arqueo, movimientos, resumen).
 cashRegisterRouter.get(
   "/:id/export",
-  requireRole(operarCaja),
+  requirePermission(PERMISSIONS.CAJA),
   validation.id,
   CashRegisterController.exportSession
 );

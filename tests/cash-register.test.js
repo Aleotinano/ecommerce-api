@@ -5,7 +5,7 @@ import ExcelJS from "exceljs";
 const prisma = (await import("../lib/prisma.js")).default;
 const { app } = await import("../app.js");
 const { CashRegisterModel, DEFAULT_CASH_CATEGORIES } = await import(
-  "../services/cash-register.js"
+  "../services/cash-register/index.js"
 );
 const { seedTenants, seedTenantConfig, cookieFor } = await import("./helpers.js");
 
@@ -17,6 +17,7 @@ let shopco;
 let acmeCookie;
 let shopcoCookie;
 let acmeStaffCookie;
+let acmeAdminUsername;
 let categorias;
 
 const sueldos = () => categorias.find((c) => c.key === "sueldos");
@@ -41,6 +42,7 @@ beforeAll(async () => {
 
   const acmeAdmin = acme.users.find((u) => u.role === "ADMIN");
   acmeCookie = cookieFor(acmeAdmin);
+  acmeAdminUsername = acmeAdmin.username;
   shopcoCookie = cookieFor(shopco.users.find((u) => u.role === "ADMIN"));
 
   // STAFF opera la caja pero no configura las etiquetas.
@@ -202,23 +204,37 @@ describe("apertura y cierre", () => {
     });
   });
 
-  it("el cierre deja la caja abierta con lo contado: la plata del cajón sigue", async () => {
-    // Cerrar firma el arqueo del día, no vacía el cajón. La caja es una sola y
-    // continua, y dejarla cerrada bloquearía los cobros en efectivo hasta que
-    // alguien se acuerde de reabrirla.
-    const res = await request(app).get("/cash-register/current").set("Cookie", acmeCookie);
+  it("el cierre deja la caja CERRADA y el guard vuelve a valer", async () => {
+    // Cerrar cierra: la abre una persona cuando arranca el día siguiente. Mientras
+    // tanto no hay dónde anotar un movimiento, y eso es lo correcto — un egreso
+    // fuera de turno no entra en ningún arqueo.
+    const current = await request(app).get("/cash-register/current").set("Cookie", acmeCookie);
+    expect(current.body.session).toBeNull();
 
-    expect(res.body.session).not.toBeNull();
-    expect(res.body.session.openingAmount).toBe(3900);
-    expect(res.body.session.openingNote).toContain("Continúa");
-    expect(res.body.session.movements).toHaveLength(0);
+    const res = await request(app)
+      .post("/cash-register/movements")
+      .set("Cookie", acmeCookie)
+      .send({ type: "EXPENSE", channel: "CASH", amount: 50, categoryId: insumos().id });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("CASH_SESSION_NOT_OPEN");
   });
 
-  it("un movimiento posterior cae en la caja nueva, no en el turno arqueado", async () => {
+  it("al abrir de nuevo, el cajón arranca con lo contado y el movimiento cae ahí", async () => {
+    // La plata no se evapora entre turnos: el que abre encuentra propuesto lo que
+    // quedó en el cajón.
     const arqueado = await prisma.cashRegisterSession.findFirst({
       where: { tenantId: acme.id, status: "CLOSED" },
       orderBy: { id: "desc" },
     });
+
+    const abierta = await request(app)
+      .post("/cash-register/open")
+      .set("Cookie", acmeCookie)
+      .send({})
+      .expect(201);
+
+    expect(abierta.body.session.openingAmount).toBe(3900);
 
     const res = await request(app)
       .post("/cash-register/movements")
@@ -256,61 +272,29 @@ describe("apertura y cierre", () => {
     expect(res.body.session.totals.cashDifference).toBe(-100);
   });
 
-  it("con `reopen: false` la caja queda cerrada y el movimiento no tiene dónde caer", async () => {
-    // La acción explícita de dejar la caja cerrada (fin de temporada, o se llevan
-    // toda la plata). Ahí sí vuelve a valer el guard.
-    const abierta = await prisma.cashRegisterSession.findFirst({
-      where: { tenantId: acme.id, status: "OPEN" },
-    });
-
-    await request(app)
-      .post("/cash-register/close")
-      .set("Cookie", acmeCookie)
-      .send({ countedCashAmount: 3850, reopen: false })
-      .expect(200);
-
-    const current = await request(app).get("/cash-register/current").set("Cookie", acmeCookie);
-    expect(current.body.session).toBeNull();
-    expect(abierta).not.toBeNull();
-
-    const res = await request(app)
-      .post("/cash-register/movements")
-      .set("Cookie", acmeCookie)
-      .send({ type: "EXPENSE", channel: "CASH", amount: 50, categoryId: insumos().id });
-
-    expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe("CASH_SESSION_NOT_OPEN");
-  });
-
-  it("por HTTP se abre y se cierra declarando los dos saldos", async () => {
-    // El camino que usa el panel: los dos montos viajan en el body y vuelven en el
-    // arqueo, cada uno con su diferencia.
+  it("por HTTP se abre y se cierra contando el efectivo, y solo el efectivo", async () => {
+    // El camino que usa el panel. Lo que entró por transferencia se informa como
+    // flujo (`transferTotal`), no se cuenta: la caja arquea el cajón.
     await resetSessions(acme.id);
 
     await request(app)
       .post("/cash-register/open")
       .set("Cookie", acmeCookie)
-      .send({ openingAmount: 1000, openingTransferAmount: 20000 })
+      .send({ openingAmount: 1000 })
       .expect(201);
-
-    const current = await request(app)
-      .get("/cash-register/current")
-      .set("Cookie", acmeCookie);
-
-    expect(current.body.session.openingTransferAmount).toBe(20000);
-    expect(current.body.session.totals.expectedTransferAmount).toBe(20000);
 
     const cerrada = await request(app)
       .post("/cash-register/close")
       .set("Cookie", acmeCookie)
-      .send({ countedCashAmount: 1000, countedTransferAmount: 19500, reopen: false })
+      .send({ countedCashAmount: 900 })
       .expect(200);
 
-    expect(cerrada.body.session.transferDifference).toBe(-500);
-    expect(cerrada.body.session.cashDifference).toBe(0);
+    expect(cerrada.body.session.cashDifference).toBe(-100);
+    expect(cerrada.body.session.transferTotal).toBe(0);
+    expect(cerrada.body.session.countedTransferAmount).toBeUndefined();
   });
 
-  it("por HTTP el retiro deja la caja chica abierta y rechaza retirar de más", async () => {
+  it("por HTTP el retiro deja la caja chica anotada y rechaza retirar de más", async () => {
     await resetSessions(acme.id);
 
     await request(app)
@@ -334,7 +318,6 @@ describe("apertura y cierre", () => {
       .expect(200);
 
     expect(cerrada.body.session.pettyCashAmount).toBe(2000);
-    expect(cerrada.body.session.nextSession.openingAmount).toBe(2000);
   });
 });
 
@@ -456,7 +439,10 @@ describe("movimientos", () => {
     expect(res.status).toBe(201);
   });
 
-  it("un tipo ORDER_* por HTTP → 400: esos los escribe solo el sistema", async () => {
+  it("mandar type: ORDER_PAYMENT no cuela: se ignora y nace EXPENSE igual", async () => {
+    // Ya no hay un `type` que rechazar (CASH_MOVEMENT_TYPE_NOT_MANUAL no existe
+    // más): un ORDER_* por esta puerta es imposible por construcción, porque el
+    // tipo sale de la etiqueta y esta ruta nunca lee lo que mandó el cliente.
     const res = await request(app)
       .post("/cash-register/movements")
       .set("Cookie", acmeCookie)
@@ -467,7 +453,9 @@ describe("movimientos", () => {
         categoryId: sueldos().id,
       });
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(201);
+    expect(res.body.movement.type).toBe("EXPENSE");
+    expect(res.body.movement.order).toBeNull();
   });
 
   it("GATEWAY no es una vía de caja → 400", async () => {
@@ -499,16 +487,57 @@ describe("movimientos", () => {
     expect(res.status).toBe(400);
   });
 
-  it("etiqueta de otra dirección → 400 CASH_CATEGORY_KIND_MISMATCH", async () => {
-    // "Sueldos" aplica a EXPENSE: un ingreso archivado ahí ensucia el reporte de
-    // fin de mes, que es lo único que justifica que el catálogo exista.
+  it("`type` no se pide: lo da la etiqueta", async () => {
+    // Sin `type` en el body — el contrato nuevo. "Sueldos" es EXPENSE, "aporte de
+    // cambio" es INCOME, y el movimiento nace con esa dirección.
+    const egreso = await request(app)
+      .post("/cash-register/movements")
+      .set("Cookie", acmeCookie)
+      .send({ channel: "CASH", amount: 100, categoryId: sueldos().id });
+
+    expect(egreso.status).toBe(201);
+    expect(egreso.body.movement.type).toBe("EXPENSE");
+
+    const ingreso = await request(app)
+      .post("/cash-register/movements")
+      .set("Cookie", acmeCookie)
+      .send({ channel: "CASH", amount: 100, categoryId: aporte().id });
+
+    expect(ingreso.status).toBe(201);
+    expect(ingreso.body.movement.type).toBe("INCOME");
+  });
+
+  it("un `type` enviado se ignora: manda la etiqueta", async () => {
+    // "Sueldos" aplica a EXPENSE. Mandar type: "INCOME" ya no lo contradice
+    // (no hay más CASH_CATEGORY_KIND_MISMATCH) NI lo respeta: Zod lo descarta
+    // (strip) y el servicio nunca lo lee — el movimiento nace EXPENSE igual.
     const res = await request(app)
       .post("/cash-register/movements")
       .set("Cookie", acmeCookie)
       .send({ type: "INCOME", channel: "CASH", amount: 100, categoryId: sueldos().id });
 
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe("CASH_CATEGORY_KIND_MISMATCH");
+    expect(res.status).toBe(201);
+    expect(res.body.movement.type).toBe("EXPENSE");
+  });
+
+  it("el movimiento manual trae el nombre de quien lo cargó", async () => {
+    // `createdById` es un entero: sin el nombre resuelto, el título de la fila
+    // en el panel no tiene con qué escribirse.
+    const res = await request(app)
+      .post("/cash-register/movements")
+      .set("Cookie", acmeCookie)
+      .send({ channel: "CASH", amount: 100, categoryId: sueldos().id });
+
+    expect(res.status).toBe(201);
+    expect(res.body.movement.createdByName).toBe(acmeAdminUsername);
+    expect(res.body.movement.order).toBeNull();
+
+    const current = await request(app)
+      .get("/cash-register/current")
+      .set("Cookie", acmeCookie);
+
+    const mismo = current.body.session.movements.find((m) => m.id === res.body.movement.id);
+    expect(mismo.createdByName).toBe(acmeAdminUsername);
   });
 
   it("etiqueta de otro tenant → 404", async () => {
@@ -607,6 +636,7 @@ describe("catálogo de etiquetas", () => {
     expect(sistema.map((c) => [c.key, c.applies])).toEqual([
       ["venta", "INCOME"],
       ["devolucion", "EXPENSE"],
+      ["diferencia-rendicion", "EXPENSE"],
     ]);
   });
 
@@ -879,6 +909,21 @@ describe("exportación a Excel", () => {
     expect(campos.get("Efectivo contado (ARS)")).toBe(cerrada.countedCashAmount);
     expect(campos.get("Diferencia (ARS)")).toBe(cerrada.cashDifference);
 
+    // Lo movido va aparte del arqueo, y el total es la suma de las dos vías.
+    expect(campos.get("Movido en total (ARS)")).toBe(
+      campos.get("Movido en efectivo (ARS)") + campos.get("Movido por transferencia (ARS)")
+    );
+    // Y no incluye el fondo de apertura: esperado = apertura + movido en efectivo.
+    expect(campos.get("Movido en efectivo (ARS)")).toBe(
+      cerrada.expectedCashAmount - cerrada.openingAmount
+    );
+
+    // El turno se nombra por su franja y su hora, no por el id — que es un
+    // autoincrement global y no significa nada para quien lee la planilla.
+    const rotulo = [...campos.keys()].find((k) => k.startsWith("Turno "));
+    expect(rotulo).toMatch(/^Turno (matutino|vespertino|nocturno) — /);
+    expect(campos.get("Referencia")).toBe(`#${cerrada.id}`);
+
     const movimientos = workbook.getWorksheet("Movimientos");
     const filas = await prisma.cashMovement.count({ where: { sessionId: cerrada.id } });
     // +1 por el encabezado.
@@ -1053,39 +1098,6 @@ describe("exportación del período", () => {
     expect(res.body.total).toBe(abiertoHoy);
   });
 
-  it("el turno cerrado sin conteo dice SIN CONTEO en la hoja de turnos", async () => {
-    const turno = await prisma.cashRegisterSession.create({
-      data: {
-        tenantId: acme.id,
-        openingAmount: 300,
-        openedById: null,
-        trigger: "AUTO",
-        label: "Vencido",
-        status: "CLOSED",
-        closedAt: new Date(),
-        closedWithoutCount: true,
-        expectedCashAmount: 300,
-        transferTotal: 0,
-      },
-    });
-
-    const { buffer } = await CashRegisterModel.exportPeriod({ tenantId: acme.id });
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(buffer);
-
-    let fila = null;
-    workbook.getWorksheet("Turnos").eachRow((row) => {
-      if (row.getCell(1).value === turno.id) fila = row;
-    });
-
-    expect(fila).not.toBeNull();
-    expect(fila.getCell(5).value).toBe("automático");
-    expect(fila.getCell(6).value).toBe("sistema (vencido)");
-    expect(fila.getCell(9).value).toBe("SIN CONTEO");
-    expect(fila.getCell(10).value).toBe("—");
-
-    await prisma.cashRegisterSession.delete({ where: { id: turno.id } });
-  });
 });
 
 describe("aislamiento entre tenants", () => {

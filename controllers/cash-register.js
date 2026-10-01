@@ -1,4 +1,4 @@
-import { CashRegisterModel } from "../services/cash-register.js";
+import { CashRegisterModel } from "../services/cash-register/index.js";
 import { sendXlsx } from "../helpers/xlsx.js";
 
 export class CashRegisterController {
@@ -6,14 +6,19 @@ export class CashRegisterController {
    * `session: null` con 200 y no un 404: "no hay caja abierta" es un estado normal
    * de la operación que el panel tiene que poder pintar (con el botón de abrir),
    * no un error.
+   *
+   * `shiftSugerido` viaja SIEMPRE, con o sin turno abierto: sin turno es lo que el
+   * formulario de apertura deja preseleccionado, y es justo el caso en que
+   * `session` viene en null.
    */
   static async current(req, res, next) {
     try {
-      const session = await CashRegisterModel.getCurrent({
-        tenantId: req.tenantId,
-        actorId: req.user.id,
-      });
-      return res.json({ session });
+      const [session, shiftSugerido] = await Promise.all([
+        CashRegisterModel.getCurrent({ tenantId: req.tenantId }),
+        CashRegisterModel.getShiftSuggestion({ tenantId: req.tenantId }),
+      ]);
+
+      return res.json({ session, shiftSugerido });
     } catch (error) {
       next(error);
     }
@@ -39,14 +44,7 @@ export class CashRegisterController {
         closedById: req.user.id,
         ...req.body,
       });
-      // El mensaje va al toast del panel, y son dos hechos distintos: el arqueo queda
-      // firmado en los dos casos, pero solo uno deja la caja sin abrir.
-      return res.json({
-        message: session.nextSession
-          ? "Arqueo firmado. La caja sigue abierta."
-          : "Caja cerrada",
-        session,
-      });
+      return res.json({ message: "Caja cerrada", session });
     } catch (error) {
       next(error);
     }

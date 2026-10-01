@@ -10,7 +10,7 @@ lado: backend
 > [!note] Implementado (backend), catálogo real cargado para Mesa Dulce
 > Construido de punta a punta: migración Prisma, `services/combos.js`, `services/productos.js`
 > (whitelist embebida en create/edit + `getComboOptions`), `services/cart.js` (`addCombo`),
-> `services/orders.js` (`priceItems` combo-aware, stock sobre componentes, árbol padre/hijos en
+> `services/orders/internal/pricing.js` (`priceItems` combo-aware, stock sobre componentes, árbol padre/hijos en
 > `OrderItem`) y el guard de rechazo en el bot de WhatsApp. Tests en `tests/combos.test.js`. Contrato
 > para el equipo de frontend: [FRONTEND_COMBOS.md](../../../front-md-guia/FRONTEND_COMBOS.md).
 >
@@ -215,7 +215,7 @@ componentes elegidos no se sub-cobran — la whitelist define *qué* y *cuánto*
 
 **Stock: se valida y descuenta sobre los componentes elegidos, nunca sobre el combo.** Un combo no
 tiene columna de stock (`Product.stock` es `null` para `type = "COMBO"` — ver `helpers/price.js:
-resolveProductStock`). Flujo en `priceItems()` (`services/orders.js`, única fuente de resolución de
+resolveProductStock`). Flujo en `priceItems()` (`services/orders/internal/pricing.js`, única fuente de resolución de
 precio/stock server-side):
 
 1. Input acepta, por item, `{ productId, variantId?, quantity, comboSelection? }`.
@@ -339,7 +339,7 @@ miembros explícitos vía `ComboAllowedProduct.comboAllowedCategoryId` —
 `comboMinItems`/`comboMaxItems` sumados, `getComboOptions` con `allowedProducts`/`allowedCategories`
 + `memberProductIds`, validación de tipo/anidamiento); `schemas/product.schema.js` +
 `schemas/combo.schema.js`; endpoints `GET .../:id/combo-options` (admin + store);
-`services/orders.js:priceItems` combo-aware + `updateOrderStatus` con stock por componente +
+`services/orders/internal/pricing.js:priceItems` combo-aware + `updateOrderStatus` con stock por componente +
 `orderItemsInclude` con `childItems`; `services/cart.js:addCombo` + `POST /cart/combo/:productId`
 (admin + store); guard de rechazo en el bot; catálogo real de Mesa Dulce (3 combos, ver nota de
 arriba); 37 tests en `tests/combos.test.js`; `front-md-guia/FRONTEND_COMBOS.md`.

@@ -8,11 +8,11 @@ import {
   expectedByChannel,
   paymentSummary,
   pendingByChannel,
-} from "../services/order-state.js";
+} from "../services/orders/state.js";
 
 // El motor es puro: recibe la orden ya cargada y devuelve datos. Por eso todo
 // este archivo corre sin base — que es justamente el punto de haberlo separado
-// de services/orders.js.
+// del resto del dominio (services/orders/).
 
 /** Orden mínima que NO tiene nada pendiente: es la base de casi todos los casos. */
 function orderReady(overrides = {}) {
@@ -44,7 +44,10 @@ describe("evaluateOrder — qué le falta a la orden", () => {
 
     expect(blockers).toEqual([]);
     expect(canProduce).toBe(true);
-    expect(nextStatus).toBe("PROCESSING");
+    // El avance a producción ya no se automatiza (services/orders/state.js,
+    // docblock de evaluateOrder): `canProduce: true` habilita el botón del
+    // panel, pero nadie mueve `status` sin que una persona lo pida.
+    expect(nextStatus).toBe(null);
   });
 
   it("una orden del cliente sin revisar queda trabada", () => {
@@ -250,6 +253,73 @@ describe("pendingByChannel", () => {
     expect(pendingByChannel(order, [cobro(6000, "TRANSFER")])).toEqual({
       CASH: 4000,
       TRANSFER: 0,
+    });
+  });
+
+  it("viaja también dentro del summary: es el mismo número, no dos cuentas", () => {
+    // El panel pinta "Transferencia $6.000 / Efectivo $4.000" desde el `payment`
+    // que ya trae toda respuesta de orden, sin una segunda llamada por orden.
+    const order = orderReady({
+      paymentMethod: "MIXED",
+      cashAmount: 4000,
+      transferAmount: 6000,
+    });
+    const payments = [cobro(6000, "TRANSFER")];
+
+    expect(paymentSummary(order, payments).pendingByChannel).toEqual(
+      pendingByChannel(order, payments)
+    );
+  });
+
+  it("sin el libro cargado sale igual, por la rama estimada", () => {
+    // Una query que no incluyó `payments` no puede dejar el bloque de cobro en
+    // blanco: se estima desde los sellos, igual que el resto del summary.
+    const order = orderReady({
+      paymentMethod: "MIXED",
+      cashAmount: 4000,
+      transferAmount: 6000,
+      transferConfirmedAt: new Date(),
+    });
+
+    const summary = paymentSummary(order);
+
+    expect(summary.estimated).toBe(true);
+    expect(summary.pendingByChannel).toEqual({ CASH: 4000, TRANSFER: 0 });
+  });
+});
+
+describe("el vuelto", () => {
+  it("es lo que abona menos lo que falta en efectivo", () => {
+    const order = orderReady({
+      paymentMethod: "MIXED",
+      cashAmount: 4000,
+      transferAmount: 6000,
+      cashChangeFor: 5000,
+    });
+
+    expect(paymentSummary(order, []).cash).toEqual({
+      changeFor: 5000,
+      change: 1000,
+    });
+  });
+
+  it("baja solo cuando ya se cobró parte del efectivo", () => {
+    const order = orderReady({
+      paymentMethod: "MIXED",
+      cashAmount: 4000,
+      transferAmount: 6000,
+      cashChangeFor: 5000,
+    });
+
+    // Cobrados $3.000 de los $4.000 en efectivo: falta $1.000, así que sobre los
+    // $5.000 que trae el cliente el vuelto pasa a ser $4.000.
+    expect(paymentSummary(order, [cobro(3000, "CASH")]).cash.change).toBe(4000);
+  });
+
+  it("sin `cashChangeFor` el bloque va con nulls, nunca ausente", () => {
+    expect(paymentSummary(orderReady(), []).cash).toEqual({
+      changeFor: null,
+      change: null,
     });
   });
 });

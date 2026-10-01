@@ -4,7 +4,7 @@ import { getBackUrls, getPaymentMethods } from "../helpers/mercadopago.js";
 import { createError } from "../helpers/error.js";
 import { DEFAULTS } from "../config.js";
 import { logger } from "../lib/logger.js";
-import { OrderModel } from "./orders.js";
+import { OrderModel } from "./orders/index.js";
 
 const log = logger.child({ module: "mercadopago" });
 

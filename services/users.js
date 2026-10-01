@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { PANEL_ROLES, permissionsOf } from "../lib/permissions.js";
 import { hashPassword, verifyPassword } from "../helpers/password.js";
 import { createError } from "../helpers/error.js";
 import { slugify, suggestSlugAlternatives } from "../lib/slug.js";
@@ -12,6 +13,7 @@ import {
   DEFAULT_TENANT_PROFILE,
   resolveProfile,
 } from "./tenant-profiles.js";
+import { CashRegisterModel } from "./cash-register/index.js";
 import { logger } from "../lib/logger.js";
 import jwt from "jsonwebtoken";
 import { DEFAULTS } from "../config.js";
@@ -67,8 +69,10 @@ export const UserModel = {
    *   tenant (ver `services/tenant-profiles.js`). **No está en `registerSchema` a
    *   propósito**: es un parámetro de service, no un campo que pueda mandar un
    *   cliente HTTP — quién vende con seña y quién solo contra entrega lo decidimos
-   *   nosotros, no quien se registra. Por defecto, `estandar` (todo habilitado,
-   *   sin seña), que es el comportamiento de siempre.
+   *   nosotros, no quien se registra. Por defecto, `estandar`: todo habilitado,
+   *   sin seña y **con el módulo de caja prendido**, que es lo que necesita una
+   *   tienda que vende. Un tenant que no la quiera se apaga con
+   *   `prisma/set-cash-register.js <slug> off`.
    * @param {boolean} [p.trusted] el alta la hace un operador desde la consola del
    *   servidor (`prisma/create-tenant.js`), no un desconocido por HTTP. Deja el
    *   email verificado y no manda el correo: pedirle que confirme su propio email
@@ -139,6 +143,25 @@ export const UserModel = {
 
       return { user, tenant };
     });
+
+    // Si el perfil dejó la caja prendida, el tenant necesita el catálogo de
+    // etiquetas: nacer con el módulo habilitado y la pantalla vacía es peor que no
+    // tenerlo, porque el primer movimiento no se puede clasificar. Es la misma
+    // función que usa `prisma/set-cash-register.js` al prender, e idempotente.
+    //
+    // Fuera de la transacción a propósito, y con el error tragado: la caja es un
+    // accesorio del alta, y no sembrar nueve filas no puede voltear la creación de
+    // un tenant que ya tiene su ADMIN. Se arregla corriendo el script.
+    if (profileValues.cashRegisterEnabled) {
+      try {
+        await CashRegisterModel.ensureDefaultCategories({ tenantId: tenant.id });
+      } catch (error) {
+        log.error(
+          { err: error, tenantId: tenant.id, slug },
+          "No se pudieron sembrar las etiquetas de caja del tenant nuevo"
+        );
+      }
+    }
 
     if (!autoVerify) {
       await dispatchVerificationEmail({ user, tenantName: tenant.name });
@@ -245,6 +268,12 @@ export const UserModel = {
       throw invalidCredentials;
     }
 
+    // Después de la contraseña y no antes: decir «desactivada» a quien no sabe la
+    // clave le confirmaría que la cuenta existe.
+    if (!user.isActive) {
+      throw createError("Tu cuenta está desactivada", "ACCOUNT_DISABLED", 403);
+    }
+
     if (!user.emailVerified) {
       throw createError(
         "Debes verificar tu email antes de iniciar sesión",
@@ -259,7 +288,7 @@ export const UserModel = {
 
   async login({ email, password }) {
     const user = await prisma.user.findFirst({
-      where: { email, role: { in: ["ADMIN", "STAFF"] } },
+      where: { email, role: { in: PANEL_ROLES } },
       include: {
         tenant: { select: { slug: true, isActive: true } },
       },
@@ -278,6 +307,12 @@ export const UserModel = {
     const isValid = await verifyPassword(password, user.password);
     if (!isValid) {
       throw invalidCredentials;
+    }
+
+    // Después de la contraseña y no antes: decir «desactivada» a quien no sabe la
+    // clave le confirmaría que la cuenta existe.
+    if (!user.isActive) {
+      throw createError("Tu cuenta está desactivada", "ACCOUNT_DISABLED", 403);
     }
 
     if (!user.emailVerified) {
@@ -373,18 +408,25 @@ export const UserModel = {
       throw createError("Token invalido", "INVALID_TOKEN", 401);
     }
 
-    const tenant = await prisma.tenant.findUnique({
-      where: { id: decoded.tenantId },
-      select: { slug: true },
+    // El rol se lee de la base y no del token: si el admin se lo cambió, el panel
+    // tiene que mostrar el menú nuevo sin esperar a que venza la sesión.
+    const user = await prisma.user.findFirst({
+      where: { id: decoded.id, tenantId: decoded.tenantId },
+      select: { role: true, isActive: true, tenant: { select: { slug: true } } },
     });
+
+    if (!user || !user.isActive) {
+      throw createError("Tu cuenta está desactivada", "ACCOUNT_DISABLED", 401);
+    }
 
     return {
       id: decoded.id,
       username: decoded.username,
       email: decoded.email,
-      role: decoded.role,
+      role: user.role,
+      permissions: permissionsOf(user.role),
       tenantId: decoded.tenantId,
-      tenantSlug: tenant?.slug ?? null,
+      tenantSlug: user.tenant?.slug ?? null,
     };
   },
 };

@@ -77,7 +77,21 @@ export const VariantModel = {
     return prisma.productVariant.findMany({
       where,
       include: {
-        product: { select: { id: true, name: true, img: true, type: true } },
+        // `saleUnitLabel` es un campo computado (ver lib/prisma.js) y un `select` es una
+        // lista cerrada: no lo hereda, hay que pedirlo. Va con `saleUnit` porque este
+        // tabulado lista el precio de cada variante, y sin la unidad ese número dice
+        // otra cosa ("18000" no es lo mismo si es por kilo).
+        product: {
+          select: {
+            id: true,
+            name: true,
+            img: true,
+            type: true,
+            saleUnit: true,
+            saleUnitLabel: true,
+            saleUnitStep: true,
+          },
+        },
       },
       take: limit,
       skip: offset,

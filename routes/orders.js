@@ -1,12 +1,17 @@
 import { Router } from "express";
 import { OrderController } from "../controllers/orders.js";
 import { verifyToken } from "../middleware/auth.js";
-import { requireRole } from "../middleware/role.js";
+import { requirePermission } from "../middleware/permission.js";
+import { PERMISSIONS } from "../lib/permissions.js";
 import { validate } from "../middleware/validate.js";
 import {
   orderStatus,
   orderQuery,
   orderReview,
+  orderDispatch,
+  orderDeliveryFailed,
+  orderDelivered,
+  orderLocation,
   orderConfirmDeposit,
   orderConfirmTransfer,
   orderConfirmPayment,
@@ -18,16 +23,24 @@ import {
 } from "../schemas/order.schema.js";
 import { validateId } from "../schemas/id.schema.js";
 import { uploadReceipt, normalizeMultipartBody } from "../middleware/upload.js";
+import { createError } from "../helpers/error.js";
 
 export const ordersRouter = Router();
 
-const roleRequired = ["ADMIN", "STAFF"];
+const orders = requirePermission(PERMISSIONS.ORDENES);
+// Asignar, lo que pasa en la puerta y la ubicación son del reparto, aunque vivan
+// bajo `/orders`: un Cajero ve las órdenes pero no arma el despacho.
+const dispatch = requirePermission(PERMISSIONS.DESPACHO);
 
 const validation = {
   id: validate({ params: validateId }),
   create: validate({ body: orderCreate }),
   update: validate({ body: orderStatus }),
   review: validate({ body: orderReview }),
+  dispatch: validate({ body: orderDispatch }),
+  deliveryFailed: validate({ body: orderDeliveryFailed }),
+  delivered: validate({ body: orderDelivered }),
+  location: validate({ body: orderLocation }),
   confirmDeposit: validate({ body: orderConfirmDeposit }),
   confirmTransfer: validate({ body: orderConfirmTransfer }),
   confirmPayment: validate({ body: orderConfirmPayment }),
@@ -38,13 +51,42 @@ const validation = {
   exportQuery: validate({ query: orderExportQuery }),
 };
 
+// Espejo de `rejectExplicitItems` (routes/store/orders.js): allá el pedido sale
+// del carrito y acá no hay ninguno que convertir — el carrito del operador es el
+// suyo, no el del cliente que tiene enfrente.
+function requireExplicitItems(req, _res, next) {
+  if (!Array.isArray(req.body?.items) || req.body.items.length === 0) {
+    return next(
+      createError(
+        "La venta de mostrador tiene que traer sus líneas en items",
+        "ITEMS_REQUIRED",
+        400
+      )
+    );
+  }
+  next();
+}
+
 // Subida de comprobante: multer + verificación del contenido real del archivo, y
 // después el casteo de los campos de texto del multipart (llegan todos como
 // string) para que Zod vea números y arrays, no `"5"` y `"[1,2]"`.
 const receiptUpload = [uploadReceipt, normalizeMultipartBody];
 
-// Crear orden con el carrito
-ordersRouter.post("/", verifyToken, validation.create, OrderController.create);
+// La venta de mostrador, y nada más. Sin el permiso cualquier cuenta con
+// token podía crear una orden `origin: ADMIN`, que es la que saltea el guard de
+// revisión, el modo carta y las coordenadas obligatorias de envío. El cliente
+// compra por `/store/orders`, que no pide cuenta.
+//
+// `requireExplicitItems` antes de `validate` por lo mismo que en la ruta de
+// tienda: "acá van items" es mejor diagnóstico que un error de forma de Zod.
+ordersRouter.post(
+  "/",
+  verifyToken,
+  orders,
+  requireExplicitItems,
+  validation.create,
+  OrderController.create
+);
 
 // Obtener todas órdenes de usuario
 ordersRouter.get("/", verifyToken, validation.query, OrderController.getAll);
@@ -53,7 +95,7 @@ ordersRouter.get("/", verifyToken, validation.query, OrderController.getAll);
 ordersRouter.get(
   "/all",
   verifyToken,
-  requireRole(roleRequired),
+  orders,
   validation.query,
   OrderController.getUserOrders
 );
@@ -63,7 +105,7 @@ ordersRouter.get(
 ordersRouter.get(
   "/counts",
   verifyToken,
-  requireRole(roleRequired),
+  orders,
   validation.query,
   OrderController.getStatusCounts
 );
@@ -73,7 +115,7 @@ ordersRouter.get(
 ordersRouter.get(
   "/export",
   verifyToken,
-  requireRole(roleRequired),
+  orders,
   validation.exportQuery,
   OrderController.exportOrders
 );
@@ -85,7 +127,7 @@ ordersRouter.get("/:id", verifyToken, validation.id, OrderController.getById);
 ordersRouter.patch(
   "/:id",
   verifyToken,
-  requireRole(roleRequired),
+  orders,
   validation.id,
   validation.update,
   OrderController.update
@@ -95,17 +137,84 @@ ordersRouter.patch(
 ordersRouter.post(
   "/:id/review",
   verifyToken,
-  requireRole(roleRequired),
+  orders,
   validation.id,
   validation.review,
   OrderController.review
+);
+
+// Despachar: asignarle un repartidor a una orden DELIVERY lista. No es un
+// cambio de estado (ver Order.courierId en prisma/schema.prisma), por eso es
+// una ruta propia y no un valor más de `orderStatus`.
+ordersRouter.post(
+  "/:id/dispatch",
+  verifyToken,
+  dispatch,
+  validation.id,
+  validation.dispatch,
+  OrderController.dispatch
+);
+
+// Lo que pasa en la puerta. Ninguna mueve `OrderStatus`: el estado de reparto se
+// deriva (services/orders/delivery-state.js). Entregar NO completa la orden: la
+// plata sigue en la calle hasta la rendición del repartidor.
+ordersRouter.post(
+  "/:id/delivery/failed",
+  verifyToken,
+  dispatch,
+  validation.id,
+  validation.deliveryFailed,
+  OrderController.markFailed
+);
+
+ordersRouter.post(
+  "/:id/delivery/retry",
+  verifyToken,
+  dispatch,
+  validation.id,
+  OrderController.retry
+);
+
+ordersRouter.post(
+  "/:id/delivery/postpone",
+  verifyToken,
+  dispatch,
+  validation.id,
+  OrderController.postpone
+);
+
+ordersRouter.post(
+  "/:id/delivery/delivered",
+  verifyToken,
+  dispatch,
+  validation.id,
+  validation.delivered,
+  OrderController.markDelivered
+);
+
+// «Deshacer» la entrega: solo mientras no se rindió.
+ordersRouter.delete(
+  "/:id/delivery/delivered",
+  verifyToken,
+  dispatch,
+  validation.id,
+  OrderController.undoDelivery
+);
+
+ordersRouter.patch(
+  "/:id/location",
+  verifyToken,
+  dispatch,
+  validation.id,
+  validation.location,
+  OrderController.updateLocation
 );
 
 // Confirmar la seña de un pedido (el dueño verificó la transferencia)
 ordersRouter.post(
   "/:id/confirm-deposit",
   verifyToken,
-  requireRole(roleRequired),
+  orders,
   validation.id,
   validation.confirmDeposit,
   OrderController.confirmDeposit
@@ -118,7 +227,7 @@ ordersRouter.post(
 ordersRouter.post(
   "/:id/confirm-transfer",
   verifyToken,
-  requireRole(roleRequired),
+  orders,
   receiptUpload,
   validation.id,
   validation.confirmTransfer,
@@ -127,11 +236,11 @@ ordersRouter.post(
 
 // Comprobantes de la transferencia: el archivo que se miró para dar el cobro por
 // bueno. Adjuntar NO confirma nada — son dos actos distintos a propósito, ver
-// services/order-receipts.js.
+// services/orders/receipts.js.
 ordersRouter.post(
   "/:id/receipts",
   verifyToken,
-  requireRole(roleRequired),
+  orders,
   receiptUpload,
   validation.id,
   validation.receipt,
@@ -141,7 +250,7 @@ ordersRouter.post(
 ordersRouter.get(
   "/:id/receipts",
   verifyToken,
-  requireRole(roleRequired),
+  orders,
   validation.id,
   OrderController.getReceipts
 );
@@ -151,7 +260,7 @@ ordersRouter.get(
 ordersRouter.delete(
   "/:id/receipts/:receiptId",
   verifyToken,
-  requireRole(["ADMIN"]),
+  requirePermission(PERMISSIONS.COMPROBANTES_BORRAR),
   validation.receiptParams,
   OrderController.removeReceipt
 );
@@ -160,7 +269,7 @@ ordersRouter.delete(
 ordersRouter.post(
   "/:id/confirm-payment",
   verifyToken,
-  requireRole(roleRequired),
+  orders,
   validation.id,
   validation.confirmPayment,
   OrderController.confirmPayment
@@ -171,7 +280,7 @@ ordersRouter.post(
 ordersRouter.post(
   "/:id/payments",
   verifyToken,
-  requireRole(roleRequired),
+  orders,
   validation.id,
   validation.payment,
   OrderController.registerPayment
@@ -180,7 +289,7 @@ ordersRouter.post(
 ordersRouter.get(
   "/:id/payments",
   verifyToken,
-  requireRole(roleRequired),
+  orders,
   validation.id,
   OrderController.getPayments
 );

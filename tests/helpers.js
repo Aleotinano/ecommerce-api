@@ -111,6 +111,10 @@ export async function seedTenants() {
   await prisma.promoProduct.deleteMany();
   await prisma.promoTier.deleteMany();
   await prisma.promo.deleteMany();
+  // Misma FK RESTRICT a Tenant, mismo síntoma si se olvida: un escalón de
+  // envío creado por un test de couriers/delivery sobrevive y rompe el
+  // `tenant.deleteMany()` de la corrida siguiente.
+  await prisma.deliveryTier.deleteMany();
   // Caja antes que Tenant: `deleteMany` no dispara el ON DELETE CASCADE de la FK
   // (mismo motivo que UserAddress más abajo), y los movimientos además referencian
   // etiquetas con FK Restrict, que ni con cascade se irían.
@@ -125,6 +129,14 @@ export async function seedTenants() {
   // dos FKs de la tabla (Order en cascade, OrderPayment en set null).
   await prisma.orderReceipt.deleteMany();
   await prisma.order.deleteMany();
+  // Las dos referencian Courier y Tenant con RESTRICT, y Order las referencia a
+  // ellas: van en el medio.
+  await prisma.courierSettlement.deleteMany();
+  await prisma.deliveryRun.deleteMany();
+  // Después de Order (que es quien la referencia con RESTRICT) y antes de
+  // Tenant (a quien Courier referencia con RESTRICT): en el medio de las dos
+  // FKs que la tocan.
+  await prisma.courier.deleteMany();
   await prisma.productVariant.deleteMany();
   await prisma.product.deleteMany();
   await prisma.categories.deleteMany();

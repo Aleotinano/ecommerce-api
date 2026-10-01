@@ -1,6 +1,8 @@
 import { UserModel } from "../services/users.js";
 import { DEFAULTS } from "../config.js";
 import jwt from "jsonwebtoken";
+import { isDevCrossSiteOrigin } from "../helpers/origin.js";
+import { permissionsOf } from "../lib/permissions.js";
 
 const ACCESS_TOKEN_COOKIE = "access_token";
 const ACCESS_TOKEN_MAX_AGE = 1000 * 60 * 60 * 8; // 8 h, igual que el JWT
@@ -20,8 +22,18 @@ const isProd = DEFAULTS.NODE_ENV === "production";
  * lados son localhost y sí son el mismo site. Es el peor perfil de bug posible:
  * invisible hasta el deploy.
  *
- * `None` exige `Secure`, que sobre el http:// de desarrollo rompería, así que
- * fuera de producción se queda en `Strict`.
+ * En desarrollo los atributos NO son fijos: se derivan del `Origin` de cada
+ * request, igual que la cookie del carrito de invitado (middleware/guestCart.js).
+ * `Strict` alcanza mientras el panel corra en `localhost:<puerto>` — el puerto no
+ * cuenta para SameSite, así que es el mismo site que la API. Pero en cuanto el
+ * panel entra desde OTRO site apuntado a la base local —el hostname del Funnel,
+ * un deploy de Vercel, un subdominio de localhost— `Strict` deja de ser
+ * conservador y pasa a ser un bug: el browser recibe el `Set-Cookie` del login y
+ * lo descarta sin avisar. El login devuelve 200 y TODA request posterior sale 401
+ * “Debés iniciar sesión”, sin un solo error que apunte a la cookie.
+ *
+ * `None` exige `Secure`, que sobre `http://localhost` funciona igual porque los
+ * browsers tratan a localhost como contexto seguro — no hace falta TLS local.
  *
  * Lo que esto cambia: `Strict` era la defensa de CSRF de este backend — no hay
  * middleware de CSRF en ningún lado (ver middleware/cors.js). Con `None` la
@@ -30,11 +42,15 @@ const isProd = DEFAULTS.NODE_ENV === "production";
  * cross-site —el único que no preflightea— no llega a ningún handler con un body
  * que se pueda leer.
  */
-const accessTokenCookieAttrs = () => ({
-  httpOnly: true,
-  secure: isProd,
-  sameSite: isProd ? "none" : "strict",
-});
+const accessTokenCookieAttrs = (req) => {
+  const crossSite = isProd || isDevCrossSiteOrigin(req.get("origin"));
+
+  return {
+    httpOnly: true,
+    secure: crossSite,
+    sameSite: crossSite ? "none" : "strict",
+  };
+};
 
 export class usersController {
   static async register(req, res, next) {
@@ -92,12 +108,19 @@ export class usersController {
 
       return res
         .cookie(ACCESS_TOKEN_COOKIE, token, {
-          ...accessTokenCookieAttrs(),
+          ...accessTokenCookieAttrs(req),
           maxAge: ACCESS_TOKEN_MAX_AGE,
         })
         .json({
           message: `Bienvenido ${dataPublic.username}`,
-          usuario: dataPublic,
+          // Con los permisos el panel arma el menú y elige a dónde entrar sin
+          // esperar a `/auth/me`: un repartidor no tiene que ver Caja ni un frame.
+          usuario: {
+            ...dataPublic,
+            id: user.id,
+            email: user.email,
+            permissions: permissionsOf(user.role),
+          },
           tenant: { slug: tenant.slug },
         });
     } catch (error) {
@@ -116,12 +139,19 @@ export class usersController {
           username: data.username,
           email: data.email,
           role: data.role,
+          // Lo que el panel puede mostrar: arma el menú y protege cada página con
+          // esta lista (la misma que valida cada endpoint, lib/permissions.js).
+          permissions: data.permissions,
           tenantId: data.tenantId,
         },
         tenant: { slug: data.tenantSlug },
       });
     } catch (error) {
-      if (error.code === "UNAUTHORIZED" || error.code === "INVALID_TOKEN") {
+      if (
+        error.code === "UNAUTHORIZED" ||
+        error.code === "INVALID_TOKEN" ||
+        error.code === "ACCOUNT_DISABLED"
+      ) {
         return res.status(401).json({ message: error.message });
       }
 
@@ -133,7 +163,7 @@ export class usersController {
     // Los atributos van repetidos a propósito: sin ellos el Set-Cookie de borrado
     // no matchea la cookie emitida en el login y la sesión sobrevive al logout.
     return res
-      .clearCookie(ACCESS_TOKEN_COOKIE, accessTokenCookieAttrs())
+      .clearCookie(ACCESS_TOKEN_COOKIE, accessTokenCookieAttrs(req))
       .json({ message: "Sesion cerrada" });
   }
 

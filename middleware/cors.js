@@ -1,7 +1,11 @@
 import cors from "cors";
 import { DEFAULTS } from "../config.js";
 import { createError } from "../helpers/error.js";
-import { isLocalhostOrigin } from "../helpers/origin.js";
+import {
+  compileOrigins,
+  isLocalhostOrigin,
+  matchesOrigin,
+} from "../helpers/origin.js";
 
 const ACCEPTED_ORIGINS = DEFAULTS.ORIGINS;
 const isProd = DEFAULTS.NODE_ENV === "production";
@@ -45,6 +49,10 @@ const PREFLIGHT_MAX_AGE = 86400;
 const NO_ORIGIN = false;
 
 export const middleWare = ({ acceptedOrigins = ACCEPTED_ORIGINS } = {}) => {
+  // Los orígenes exactos se separan de los patrones UNA vez, al montar el
+  // middleware, y no en cada request. Ver helpers/origin.js.
+  const compiled = compileOrigins(acceptedOrigins);
+
   return cors({
     origin: (origin, callback) => {
       if (!origin) return callback(null, isProd ? NO_ORIGIN : true);
@@ -53,7 +61,11 @@ export const middleWare = ({ acceptedOrigins = ACCEPTED_ORIGINS } = {}) => {
         return callback(null, true);
       }
 
-      if (acceptedOrigins.includes(origin)) {
+      // Acepta el origen exacto y también un patrón `https://*.dominio.tld`,
+      // que es lo que hace que dar de alta una tienda nueva no sea editar el
+      // `.env` y reiniciar el backend. El patrón vale por UN label y respeta
+      // esquema y puerto: lo que se afloja es el subdominio, nada más.
+      if (matchesOrigin(origin, compiled)) {
         return callback(null, true);
       }
 

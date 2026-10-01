@@ -16,9 +16,8 @@ import { ordersRouter } from "./routes/orders.js";
 import { orderStatusesRouter } from "./routes/order-statuses.js";
 import { productosRouter } from "./routes/productos.js";
 import { variantRouter } from "./routes/variants.js";
-import { roleRouter } from "./routes/role.js";
+import { staffRouter } from "./routes/staff.js";
 import { usersRouter } from "./routes/users.js";
-import { testRouter } from "./routes/test.js";
 import { cartRouter } from "./routes/cart.js";
 import { categoriesRouter } from "./routes/categories.js";
 import { promosRouter } from "./routes/promos.js";
@@ -27,6 +26,11 @@ import { statsRouter } from "./routes/stats.js";
 import { cashRegisterRouter } from "./routes/cash-register.js";
 import { contentSuggestionsRouter } from "./routes/content-suggestions.js";
 import { pageSpecRouter } from "./routes/page-spec.js";
+import { deliveryRouter } from "./routes/delivery.js";
+import { couriersRouter } from "./routes/couriers.js";
+import { deliveryRunsRouter } from "./routes/delivery-runs.js";
+import { meRouter } from "./routes/me.js";
+import { requireBetaModules } from "./middleware/betaModules.js";
 import { storeRouter } from "./routes/store/index.js";
 import { whatsappWebhookRouter } from "./routes/webhooks/whatsapp.js";
 
@@ -73,20 +77,29 @@ app.use("/orders", ordersRouter);
 // La consume el SSR del storefront (ver middleware/rateLimit.js -> SSR_PATHS), así
 // que no puede compartir el balde por IP del limiter general. Dos techos según quién
 // llame: máquina (una tienda entera agregada) o browser (una persona).
-app.use("/order-statuses", ssrReadLimiter, browserReadLimiter, orderStatusesRouter);
+app.use(
+  "/order-statuses",
+  ssrReadLimiter,
+  browserReadLimiter,
+  orderStatusesRouter,
+);
 app.use("/products", productosRouter);
 app.use("/variants", variantRouter);
 app.use("/categories", categoriesRouter);
 app.use("/promos", promosRouter);
 app.use("/cart", cartRouter);
-app.use("/users", roleRouter);
+app.use("/staff", staffRouter);
 app.use("/mercadopago", mercadopagoRouter);
 app.use("/stats", statsRouter);
 app.use("/cash-register", cashRegisterRouter);
-app.use("/content-suggestions", contentSuggestionsRouter);
-app.use("/page-spec", pageSpecRouter);
+app.use("/delivery", deliveryRouter);
+app.use("/couriers", couriersRouter);
+app.use("/delivery-runs", deliveryRunsRouter);
+app.use("/me", meRouter);
+// Módulos beta: terminados, pero todavía no se ofrecen. Con `BETA_MODULES` indefinido
+app.use("/content-suggestions", requireBetaModules, contentSuggestionsRouter);
+app.use("/page-spec", requireBetaModules, pageSpecRouter);
 app.use("/auth", usersRouter);
-app.use("/test", testRouter);
 app.use("/tenant-config", tenantConfigRouter);
 app.use("/tenant-attributes", tenantAttributesRouter);
 app.use("/store", storeRouter);

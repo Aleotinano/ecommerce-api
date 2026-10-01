@@ -129,7 +129,8 @@ let generalStore,
   chatStore,
   ssrStore,
   browserReadStore,
-  orderTrackStore;
+  orderTrackStore,
+  guestCheckoutStore;
 
 try {
   generalStore = createStore("rl:general:");
@@ -177,6 +178,12 @@ try {
   orderTrackStore = createStore("rl:track:");
 } catch {
   orderTrackStore = undefined;
+}
+
+try {
+  guestCheckoutStore = createStore("rl:checkout:");
+} catch {
+  guestCheckoutStore = undefined;
 }
 
 export const generalLimiter = rateLimit({
@@ -333,5 +340,40 @@ export const orderTrackLimiter = rateLimit({
   // Mismo criterio que `generalLimiter`: fuera de producción no limita, lo que
   // de paso evita que el contador de Redis se acumule entre corridas de tests.
   skip: () => !isProd,
+  handler: rateLimitHandler,
+});
+
+/**
+ * Confirmación de pedido sin cuenta (`POST /store/orders`).
+ *
+ * La clave es la IP y no el `guestId`, aunque el `guestId` identifique mejor: la
+ * cookie la puede tirar el propio visitante y pedir una nueva en una request, así
+ * que como clave de limiter no frena nada — quien abusa se emite un `guestId` por
+ * pedido. La IP es lo único de esta ruta que no se elige desde el browser.
+ *
+ * Va por `<tenant>:<ip>`, mismo criterio que `ssrReadLimiter`: si dos tiendas
+ * comparten visitantes de la misma operadora, el que se pasa en una no le voltea
+ * el checkout a la otra.
+ *
+ * 15 en 15 minutos es deliberadamente holgado, por lo mismo que
+ * `orderTrackLimiter`: con CGNAT decenas de abonados caen en la misma IP, y acá un
+ * falso positivo no le arruina una consulta a alguien — le arruina la compra.
+ * Contra el abuso real (miles de requests) 15 frena igual que 5; el número solo
+ * decide cuántos clientes legítimos se lleva puestos de paso.
+ */
+export const guestCheckoutLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 15,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) =>
+    `${req.tenantSlug || "sin-tenant"}:${ipKeyGenerator(req.ip)}`,
+  store: guestCheckoutStore,
+  // Fuera de producción no limita (mismo criterio que `generalLimiter` y
+  // `orderTrackLimiter`, que de paso evita que el contador de Redis se acumule
+  // entre corridas de tests). Los logueados tampoco cuentan: tienen cuenta y el
+  // techo general de 200/15min ya los cubre. El limiter se monta después de
+  // `optionalStoreAuth`, así que `req.user` ya está resuelto cuando corre esto.
+  skip: (req) => !isProd || req.user?.id != null,
   handler: rateLimitHandler,
 });

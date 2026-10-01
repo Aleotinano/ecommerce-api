@@ -3,9 +3,9 @@ import request from "supertest";
 
 const prisma = (await import("../lib/prisma.js")).default;
 const { app } = await import("../app.js");
-const { OrderModel } = await import("../services/orders.js");
+const { OrderModel } = await import("../services/orders/index.js");
 const { CartModel } = await import("../services/cart.js");
-const { CashRegisterModel } = await import("../services/cash-register.js");
+const { CashRegisterModel } = await import("../services/cash-register/index.js");
 const { seedTenants, seedTenantConfig, cookieFor } = await import("./helpers.js");
 
 // El cruce del dashboard con el libro de cobros y con la caja: facturado vs
@@ -176,7 +176,6 @@ describe("panel de caja", () => {
     ]) {
       await CashRegisterModel.addMovement({
         tenantId: acme.id,
-        type: "EXPENSE",
         channel: "CASH",
         amount,
         categoryId,
@@ -207,24 +206,27 @@ describe("panel de caja", () => {
   });
 
   it("acumula las diferencias de arqueo y cuenta los turnos del día", async () => {
-    // Cierra el turno con faltante y sigue: tres turnos en un día (mañana, tarde,
-    // noche) es la operación normal del cliente, no un error. Cada cierre firma su
-    // arqueo y deja abierto el turno siguiente con lo contado.
+    // Cierra el turno con faltante y abre el siguiente: dos o tres turnos en un día
+    // (mañana, tarde, noche) es la operación normal del cliente, no un error. Cada
+    // cierre firma su arqueo, y el que abre continúa con lo que quedó en el cajón.
     const abierto = await CashRegisterModel.getCurrent({ tenantId: acme.id });
-    await CashRegisterModel.close({
+    const primero = await CashRegisterModel.close({
       tenantId: acme.id,
       countedCashAmount: abierto.totals.expectedCashAmount - 100,
       closedById: adminId,
     });
 
-    const segundo = await CashRegisterModel.getCurrent({ tenantId: acme.id });
+    await CashRegisterModel.open({ tenantId: acme.id, openedById: adminId });
     await CashRegisterModel.close({
       tenantId: acme.id,
       // Sin movimientos nuevos: cuadra, así que la diferencia acumulada del día
       // sigue siendo la del primer turno.
-      countedCashAmount: segundo.totals.expectedCashAmount,
+      countedCashAmount: primero.pettyCashAmount,
       closedById: adminId,
     });
+
+    // Y el día sigue: alguien abre el turno de la noche.
+    await CashRegisterModel.open({ tenantId: acme.id, openedById: adminId });
 
     const { caja } = (await dashboard()).body.dashboard;
 

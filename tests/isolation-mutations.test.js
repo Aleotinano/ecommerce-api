@@ -47,7 +47,7 @@ vi.mock("../lib/cloudinary.js", () => ({
 
 const prisma = (await import("../lib/prisma.js")).default;
 const { app } = await import("../app.js");
-const { OrderModel } = await import("../services/orders.js");
+const { OrderModel } = await import("../services/orders/index.js");
 const { persistVariants, chooseVariant, deleteVariant } = await import(
   "../services/content-suggestions/images.js"
 );
@@ -70,6 +70,7 @@ let shopcoSpareVariant; // 2ª variante: sin ella, borrar chocaría con CANNOT_D
 let shopcoDisposableProduct; // sin órdenes asociadas: borrable de verdad
 let shopcoPromo;
 let shopcoCashCategory;
+let shopcoCourier;
 let shopcoOrder;
 let shopcoReceipt;
 let shopcoCustomer;
@@ -151,6 +152,10 @@ beforeAll(async () => {
       label: "Insumos",
       applies: "EXPENSE",
     },
+  });
+
+  shopcoCourier = await prisma.courier.create({
+    data: { tenantId: shopco.id, name: "Repartidor ShopCo", phone: "5492645550001" },
   });
 
   // Orden BOT: nace NEW/PENDING (estado / pago), que es el punto desde el que todas las
@@ -330,6 +335,33 @@ describe("promos", () => {
   });
 });
 
+describe("repartidores", () => {
+  it("acme no puede editar un repartidor de shopco", async () => {
+    const res = await request(app)
+      .patch(`/couriers/${shopcoCourier.id}`)
+      .set("Cookie", acmeCookie)
+      .send({ name: "Robado", isActive: false });
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("COURIER_NOT_FOUND");
+
+    const row = await prisma.courier.findUnique({ where: { id: shopcoCourier.id } });
+    expect(row.name).toBe("Repartidor ShopCo");
+    expect(row.isActive).toBe(true);
+  });
+
+  it("acme no puede borrar un repartidor de shopco", async () => {
+    const res = await request(app)
+      .delete(`/couriers/${shopcoCourier.id}`)
+      .set("Cookie", acmeCookie);
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("COURIER_NOT_FOUND");
+
+    expect(await prisma.courier.findUnique({ where: { id: shopcoCourier.id } })).not.toBeNull();
+  });
+});
+
 describe("caja: etiquetas", () => {
   it("acme no puede editar una etiqueta de caja de shopco", async () => {
     const res = await request(app)
@@ -448,18 +480,117 @@ describe("órdenes", () => {
     // soft-delete, así que un 404 con `destroy` ya llamado sería una fuga igual.
     expect(destroyMock).not.toHaveBeenCalled();
   });
+
+  it("acme no puede despachar una orden de shopco", async () => {
+    const acmeCourier = await prisma.courier.create({
+      data: { tenantId: acme.id, name: "Repartidor Acme", phone: "5492645550002" },
+    });
+
+    const res = await request(app)
+      .post(`/orders/${shopcoOrder.id}/dispatch`)
+      .set("Cookie", acmeCookie)
+      .send({ courierId: acmeCourier.id });
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("ORDER_NOT_FOUND");
+
+    const row = await orderRow(shopcoOrder.id);
+    expect(row.courierId).toBeNull();
+    expect(row.dispatchedAt).toBeNull();
+  });
+
+  it("acme no puede asignar SU PROPIA orden al repartidor de shopco → 404 COURIER_NOT_FOUND", async () => {
+    // El caso que rompe si el service resolviera el repartidor con
+    // `findUnique({ where: { id } })` en vez de `findFirst({ where: { id,
+    // tenantId } })`: sin el segundo filtro, esto asignaría de verdad y el
+    // link de wa.me terminaría mandando el domicilio de un cliente de acme a
+    // un teléfono de shopco.
+    const acmeOrder = await OrderModel.create({
+      tenantId: acme.id,
+      userId: acme.users.find((u) => u.role === "ADMIN").id,
+      items: [
+        {
+          productId: acme.categories[0].products[0].id,
+          variantId: acme.categories[0].products[0].variants[0].id,
+          quantity: 1,
+        },
+      ],
+      origin: "ADMIN",
+      fulfillmentMethod: "DELIVERY",
+      addressText: "Dirección de acme",
+      paymentMethod: "CASH",
+      contactName: "Cliente de acme",
+    });
+
+    const res = await request(app)
+      .post(`/orders/${acmeOrder.id}/dispatch`)
+      .set("Cookie", acmeCookie)
+      .send({ courierId: shopcoCourier.id });
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("COURIER_NOT_FOUND");
+
+    const row = await orderRow(acmeOrder.id);
+    expect(row.courierId).toBeNull();
+    expect(row.dispatchedAt).toBeNull();
+  });
+
+  it("acme no puede leer la hoja de ruta del repartidor de shopco → 404", async () => {
+    const shopcoCourier = await prisma.courier.create({
+      data: { tenantId: shopco.id, name: "Ruta ajena", phone: "5492644555001" },
+    });
+
+    const res = await request(app)
+      .get(`/couriers/${shopcoCourier.id}/route`)
+      .set("Cookie", acmeCookie);
+
+    // Es lectura, pero filtra domicilios y montos a cobrar de clientes de otro
+    // tenant: el guard vale lo mismo que el del despacho.
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("COURIER_NOT_FOUND");
+  });
 });
 
-describe("roles", () => {
-  it("acme no puede cambiarle el rol a un usuario de shopco", async () => {
+describe("equipo", () => {
+  it("acme no puede cambiarle el rol a una cuenta de shopco", async () => {
+    const shopcoAdmin = await prisma.user.findFirst({
+      where: { tenantId: shopco.id, role: "ADMIN" },
+    });
+
     const res = await request(app)
-      .patch(`/users/${shopcoCustomer.id}`)
+      .patch(`/staff/${shopcoAdmin.id}`)
+      .set("Cookie", acmeCookie)
+      .send({ role: "CASHIER" });
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("STAFF_NOT_FOUND");
+    expect((await userRow(shopcoAdmin.id)).role).toBe("ADMIN");
+  });
+
+  it("acme no puede cambiarle la contraseña a una cuenta de shopco", async () => {
+    const shopcoAdmin = await prisma.user.findFirst({
+      where: { tenantId: shopco.id, role: "ADMIN" },
+    });
+
+    const res = await request(app)
+      .post(`/staff/${shopcoAdmin.id}/password`)
+      .set("Cookie", acmeCookie)
+      .send({ password: "tomada-por-acme" });
+
+    expect(res.status).toBe(404);
+    const login = await request(app)
+      .post("/auth/login")
+      .send({ email: shopcoAdmin.email, password: "password123" });
+    expect(login.status).toBe(200);
+  });
+
+  it("un cliente de shopco no es una cuenta del equipo", async () => {
+    const res = await request(app)
+      .patch(`/staff/${shopcoCustomer.id}`)
       .set("Cookie", acmeCookie)
       .send({ role: "ADMIN" });
 
     expect(res.status).toBe(404);
-    expect(res.body.error.code).toBe("USER_NOT_FOUND");
-
     expect((await userRow(shopcoCustomer.id)).role).toBe("CUSTOMER");
   });
 });

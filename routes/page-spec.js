@@ -1,19 +1,19 @@
 import { Router } from "express";
 import { PageSpecController } from "../controllers/page-spec.js";
 import { verifyToken } from "../middleware/auth.js";
-import { requireRole } from "../middleware/role.js";
+import { requirePermission } from "../middleware/permission.js";
+import { PERMISSIONS } from "../lib/permissions.js";
 import { validate } from "../middleware/validate.js";
 import { pageSpecDraftBody } from "../schemas/page-spec.schema.js";
 
 export const pageSpecRouter = Router();
 
-const roleRequired = ["ADMIN"];
 
 // Borrador actual del tenant
 pageSpecRouter.get(
   "/",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CONFIGURACION),
   PageSpecController.getDraft
 );
 
@@ -21,7 +21,7 @@ pageSpecRouter.get(
 pageSpecRouter.put(
   "/draft",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CONFIGURACION),
   validate({ body: pageSpecDraftBody }),
   PageSpecController.saveDraft
 );
@@ -30,6 +30,6 @@ pageSpecRouter.put(
 pageSpecRouter.post(
   "/publish",
   verifyToken,
-  requireRole(roleRequired),
+  requirePermission(PERMISSIONS.CONFIGURACION),
   PageSpecController.publish
 );

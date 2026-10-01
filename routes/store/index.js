@@ -17,6 +17,7 @@ import { storeConfigRouter } from "./config.js";
 import { storeMercadopagoRouter } from "./mercadopago.js";
 import { storeChatRouter } from "./chat.js";
 import { storePageRouter } from "./page.js";
+import { storeDeliveryRouter } from "./delivery.js";
 
 export const storeRouter = Router();
 
@@ -34,6 +35,9 @@ storeRouter.use("/categories", storeCategoriesRouter);
 // toca — el mostrador sigue cargando ventas.
 storeRouter.use("/cart", requireShopMode, storeCartRouter);
 storeRouter.use("/orders", requireShopMode, storeOrdersRouter);
+// Cotizar el envío es parte del checkout: un tenant en modo carta no tiene
+// checkout que cotizar, mismo criterio que /cart y /orders de arriba.
+storeRouter.use("/delivery", requireShopMode, storeDeliveryRouter);
 storeRouter.use("/addresses", storeAddressesRouter);
 // `/config` y `/page` las pide el SERVIDOR de Vercel en cada render de la home, no
 // el browser: llegan todas con la misma IP de egreso. Salteadas del limiter general

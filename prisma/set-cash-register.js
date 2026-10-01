@@ -9,7 +9,7 @@
 // una pantalla vacía. Apagarla NO borra nada: los turnos y movimientos quedan.
 //
 // Va por script y no por endpoint a propósito, igual que los perfiles de flujo:
-// cualquier ruta con `requireRole(["ADMIN"])` se la puede pegar el admin del
+// cualquier ruta con `requirePermission(PERMISSIONS.CONFIGURACION)` se la puede pegar el admin del
 // tenant, y este flag decide si se puede cobrar sin caja abierta.
 //
 // OJO — prenderlo cambia la operación diaria: con la caja habilitada, confirmar un
@@ -20,7 +20,7 @@ import "dotenv/config";
 import { pathToFileURL } from "node:url";
 
 import prisma from "../lib/prisma.js";
-import { CashRegisterModel } from "../services/cash-register.js";
+import { CashRegisterModel } from "../services/cash-register/index.js";
 
 async function listAndExit() {
   const tenants = await prisma.tenant.findMany({
