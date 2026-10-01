@@ -128,6 +128,8 @@ export async function seedTenants() {
   // no sobreviven a un reseed, y no depende de en qué orden resuelva Postgres las
   // dos FKs de la tabla (Order en cascade, OrderPayment en set null).
   await prisma.orderReceipt.deleteMany();
+  // Mismo motivo que la caja: cuelgan de Tenant, y `deleteMany` no cascadea.
+  await prisma.accountMovement.deleteMany();
   await prisma.order.deleteMany();
   // Las dos referencian Courier y Tenant con RESTRICT, y Order las referencia a
   // ellas: van en el medio.

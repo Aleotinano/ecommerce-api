@@ -42,6 +42,7 @@
     "seed:pastaia:productos": "node prisma/pastaia/productos.js",
     "seed:pastaia:config": "node prisma/pastaia/config.js",
     "receipts:purge": "node scripts/purge-receipts.js",
+    "movements:import": "node scripts/import-mp-movements.js",
     "orders:clear": "node scripts/clear-orders.js",
     "cloudinary:check": "node scripts/check-cloudinary.js"
   },

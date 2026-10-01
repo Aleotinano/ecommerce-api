@@ -1057,6 +1057,9 @@ export class OrderController {
           note: entry.note,
           confirmedById: entry.confirmedById,
           confirmedAt: entry.confirmedAt,
+          // La transferencia de Mercado Pago que originó la fila, o null si el
+          // cobro lo confirmó una persona sin movimiento detrás.
+          movement: entry.movement ?? null,
         })),
         payment: summary,
         // Cuánto falta por cada vía. Es lo que el panel necesita para proponer un

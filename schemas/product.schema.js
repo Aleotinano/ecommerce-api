@@ -436,6 +436,10 @@ export const productQuery = z
     // Destacados por ángulo de marketing (Page Builder → OfertContainer). Reusa el
     // mismo enum que Sugerencias; la resolución reusa ANGLE_PREDICATES (fuente única).
     angle: z.enum(SUGGESTION_ANGLES).optional(),
+    isActive: z
+      .enum(["true", "false"])
+      .transform((value) => value === "true")
+      .optional(),
     minPrice: z.coerce
       .number({ invalid_type_error: "El precio mínimo debe ser un número" })
       .positive("El precio mínimo debe ser mayor a 0")

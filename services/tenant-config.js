@@ -12,6 +12,7 @@ import {
   invalidateCredentials,
   verifyCredentials,
 } from "../lib/cloudinary.js";
+import { verifyAccessToken } from "../lib/mercadopago-account.js";
 import {
   CLOUDINARY_CREDENTIAL_FIELDS,
   READONLY_TENANT_CONFIG_FIELDS,
@@ -34,6 +35,9 @@ const JSON_NULLABLE_FIELDS = ["themeSections", "orderSlaTargets", "cashShiftStar
 const TENANT_CONFIG_PUBLIC_SELECT = {
   id: true,
   logoUrl: true,
+  // Lo escribe el server al validar el token, no el panel: es la forma de saber si
+  // hay cuenta de MP conectada sin devolver el token.
+  mercadoPagoUserId: true,
   ...Object.fromEntries(
     [...UPDATABLE_TENANT_CONFIG_FIELDS, ...READONLY_TENANT_CONFIG_FIELDS]
       .filter((field) => !SECRET_TENANT_CONFIG_FIELDS.includes(field))
@@ -57,6 +61,45 @@ function assertEncryptionKeyOrThrow() {
       500
     );
   }
+}
+
+/**
+ * Valida el token de Mercado Pago contra MP y devuelve el id de la cuenta, que se
+ * guarda junto al token (null = desconectar). Va antes de persistir por lo mismo
+ * que las credenciales de Cloudinary: un token equivocado guardado no falla en
+ * ningún lado, solo deja la bandeja de movimientos vacía para siempre.
+ */
+async function resolveMercadoPagoAccount(accessToken) {
+  if (accessToken === null) return null;
+
+  assertEncryptionKeyOrThrow();
+
+  const check = await verifyAccessToken(accessToken);
+  if (check.ok) return check.userId;
+
+  if (check.testUser) {
+    throw createError(
+      "Ese token es de un usuario de PRUEBA de Mercado Pago, que no ve la plata real. Entrá al panel de developers con la cuenta que recibe las transferencias y copiá su Access Token de producción",
+      "MERCADOPAGO_TEST_ACCOUNT",
+      400
+    );
+  }
+
+  if (check.rejected) {
+    throw createError(
+      "Mercado Pago rechazó ese token. Tiene que ser el Access Token de producción (no la Public Key, que también empieza con APP_USR-)",
+      "MERCADOPAGO_TOKEN_INVALID",
+      400,
+      { status: check.status }
+    );
+  }
+
+  throw createError(
+    "No se pudo validar el token: Mercado Pago no respondió. Reintentá, y si sigue, revisá la salida a internet del server",
+    "MERCADOPAGO_UNREACHABLE",
+    502,
+    { reason: check.reason }
+  );
 }
 
 function tenantConfigKey(tenantId) {
@@ -135,6 +178,13 @@ export const TenantConfigModel = {
           { reason: check.reason }
         );
       }
+    }
+
+    if (data.mercadoPagoAccessToken !== undefined) {
+      data = {
+        ...data,
+        mercadoPagoUserId: await resolveMercadoPagoAccount(data.mercadoPagoAccessToken),
+      };
     }
 
     // Borrar el origen de envío (las dos coordenadas en null, ya validado en

@@ -30,6 +30,7 @@ import { deliveryRouter } from "./routes/delivery.js";
 import { couriersRouter } from "./routes/couriers.js";
 import { deliveryRunsRouter } from "./routes/delivery-runs.js";
 import { meRouter } from "./routes/me.js";
+import { movementsRouter } from "./routes/movements.js";
 import { requireBetaModules } from "./middleware/betaModules.js";
 import { storeRouter } from "./routes/store/index.js";
 import { whatsappWebhookRouter } from "./routes/webhooks/whatsapp.js";
@@ -96,6 +97,7 @@ app.use("/delivery", deliveryRouter);
 app.use("/couriers", couriersRouter);
 app.use("/delivery-runs", deliveryRunsRouter);
 app.use("/me", meRouter);
+app.use("/movements", movementsRouter);
 // Módulos beta: terminados, pero todavía no se ofrecen. Con `BETA_MODULES` indefinido
 app.use("/content-suggestions", requireBetaModules, contentSuggestionsRouter);
 app.use("/page-spec", requireBetaModules, pageSpecRouter);

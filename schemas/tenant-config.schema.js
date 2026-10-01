@@ -97,6 +97,7 @@ export const SECRET_TENANT_CONFIG_FIELDS = [
   "whatsappAccessToken",
   "cloudinaryApiKey",
   "cloudinaryApiSecret",
+  "mercadoPagoAccessToken",
 ];
 
 const updateTenantConfigObject = z
@@ -236,6 +237,19 @@ const updateTenantConfigObject = z
       .trim()
       .min(1, "El API secret no puede estar vacío")
       .max(200, "El API secret es demasiado largo")
+      .nullable()
+      .optional(),
+
+    // Access Token de la cuenta de Mercado Pago del cliente, para leer las
+    // transferencias que entran a su alias. Se valida contra MP al guardar y nunca
+    // vuelve en el GET; lo que vuelve es `mercadoPagoUserId`. null desconecta.
+    // El prefijo se exige acá porque la confusión real es con la Public Key, que
+    // empieza igual pero es mucho más corta: esa la descubre recién el ping.
+    mercadoPagoAccessToken: z
+      .string({ invalid_type_error: "El access token debe ser texto" })
+      .trim()
+      .startsWith("APP_USR-", "El access token de producción empieza con APP_USR-")
+      .max(300, "El access token es demasiado largo")
       .nullable()
       .optional(),
 

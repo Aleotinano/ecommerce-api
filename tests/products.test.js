@@ -314,6 +314,57 @@ describe("ProductModel.getAll — filtro por type", () => {
   });
 });
 
+describe("ProductModel.getAll — filtro por isActive", () => {
+  beforeAll(async () => {
+    const paused = await ProductModel.create({
+      tenantId: tenant.id,
+      name: "Producto pausado para filtro",
+      type: "PRODUCTO",
+      price: 1000,
+      stock: 3,
+    });
+    await prisma.product.update({ where: { id: paused.id }, data: { isActive: false } });
+    await ProductModel.create({
+      tenantId: tenant.id,
+      name: "Producto activo para filtro",
+      type: "PRODUCTO",
+      price: 1000,
+      stock: 3,
+    });
+  });
+
+  it("admin con isActive=false → solo pausados", async () => {
+    const paused = await ProductModel.getAll({
+      tenantId: tenant.id,
+      isActive: false,
+      includeInactive: true,
+      limit: 100,
+    });
+    expect(paused.length).toBeGreaterThan(0);
+    expect(paused.every((p) => p.isActive === false)).toBe(true);
+  });
+
+  it("admin con isActive=true → solo activos", async () => {
+    const active = await ProductModel.getAll({
+      tenantId: tenant.id,
+      isActive: true,
+      includeInactive: true,
+      limit: 100,
+    });
+    expect(active.length).toBeGreaterThan(0);
+    expect(active.every((p) => p.isActive)).toBe(true);
+  });
+
+  it("sin includeInactive el filtro no destapa pausados", async () => {
+    const products = await ProductModel.getAll({
+      tenantId: tenant.id,
+      isActive: false,
+      limit: 100,
+    });
+    expect(products.every((p) => p.isActive)).toBe(true);
+  });
+});
+
 describe("createProduct schema — price/stock sueltos para PRODUCTO", () => {
   const base = { name: "Producto", type: "PRODUCTO" };
 

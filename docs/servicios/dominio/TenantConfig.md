@@ -25,6 +25,10 @@ Campos por grupo:
 - **Cuenta de Cloudinary del cliente**: `cloudinaryCloudName`, `cloudinaryApiKey`,
   `cloudinaryApiSecret` (las dos últimas cifradas en reposo). Van las tres o ninguna; en `null`
   se usa la cuenta global de env. Ver [[Cloudinary por tenant]].
+- **Cuenta de Mercado Pago del cliente** (2026-10-01): `mercadoPagoAccessToken` va cifrado.
+  `mercadoPagoUserId` lo escribe el server y sí vuelve en el GET. Sirve para **leer** las
+  transferencias que entran al alias, no para cobrar. Van los dos o ninguno (CHECK). No hay fallback
+  a la cuenta global. Ver [[Movimientos]].
 - **SEO**: `seoTitle`, `seoDescription`, `seoKeywords`.
 - **Políticas**: `shippingPolicy`, `returnsPolicy`, `privacyPolicy` (texto libre largo).
 - **Operación**: `currency` (default `"ARS"`), `locale` (default `"es-AR"`), `showOutOfStock`
@@ -135,11 +139,16 @@ existen, que el tenant no los escribe, y que el default (`estandar`) coincide ex
   su propio `upsert`. `PATCH /:tenantId` normal no puede tocar el logo.
 - **Los campos de `SECRET_TENANT_CONFIG_FIELDS` se cifran en reposo** (AES-256-GCM vía [[Crypto]])
   antes de persistir y **nunca se devuelven** en ninguna respuesta de la API: hoy son
-  `whatsappAccessToken`, `cloudinaryApiKey` y `cloudinaryApiSecret`. La lista es una sola y la
+  `whatsappAccessToken`, `cloudinaryApiKey`, `cloudinaryApiSecret` y `mercadoPagoAccessToken`. La lista es una sola y la
   consume el servicio para las dos cosas —cifrar al escribir, excluir del `select`—, así que un
   secreto nuevo queda cubierto en ambos lados por agregarlo ahí. `null` explícito desconecta
   (vuelve al token / la cuenta global de `env`); no confundir con "no enviar el campo" (que lo deja
   como está).
+- **El token de Mercado Pago se valida contra MP al guardarlo** (`GET /users/me`,
+  `lib/mercadopago-account.js`). Si MP lo rechaza, da `400 MERCADOPAGO_TOKEN_INVALID`; esa es la Public
+  Key pegada en lugar del Access Token. Si es de un usuario de prueba, da `400 MERCADOPAGO_TEST_ACCOUNT`:
+  esas cuentas no ven plata real y la bandeja quedaría vacía sin explicación. Si sale bien, se guarda
+  el `id` de la cuenta en `mercadoPagoUserId`.
 - **Las credenciales de Cloudinary se validan contra el proveedor al guardarlas** (`api.ping`): un
   `api_secret` mal pegado da `400 CLOUDINARY_CREDENTIALS_INVALID` y no se persiste nada. Y van las
   **tres juntas** (CHECK en la DB + `superRefine`): media credencial es un tenant que sube a ningún

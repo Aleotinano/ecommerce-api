@@ -130,7 +130,8 @@ let generalStore,
   ssrStore,
   browserReadStore,
   orderTrackStore,
-  guestCheckoutStore;
+  guestCheckoutStore,
+  movementSyncStore;
 
 try {
   generalStore = createStore("rl:general:");
@@ -184,6 +185,12 @@ try {
   guestCheckoutStore = createStore("rl:checkout:");
 } catch {
   guestCheckoutStore = undefined;
+}
+
+try {
+  movementSyncStore = createStore("rl:movsync:");
+} catch {
+  movementSyncStore = undefined;
 }
 
 export const generalLimiter = rateLimit({
@@ -361,6 +368,26 @@ export const orderTrackLimiter = rateLimit({
  * Contra el abuso real (miles de requests) 15 frena igual que 5; el número solo
  * decide cuántos clientes legítimos se lleva puestos de paso.
  */
+/**
+ * El botón "Actualizar" de la bandeja de movimientos (`POST /movements/sync`).
+ *
+ * Cada click es una consulta paginada a la API de Mercado Pago con el token del
+ * tenant, y el cron del host ya importa cada 2 minutos: el botón es para no esperar
+ * al cron, no para martillar. Clave por tenant y no por IP, porque lo que se cuida
+ * es la cuota de la cuenta de MP del cliente, y esa es una sola aunque la usen tres
+ * personas del local.
+ */
+export const movementSyncLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 6,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => `tenant:${req.tenantId}`,
+  store: movementSyncStore,
+  skip: () => !isProd,
+  handler: rateLimitHandler,
+});
+
 export const guestCheckoutLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 15,

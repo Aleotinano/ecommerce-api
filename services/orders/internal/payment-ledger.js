@@ -36,6 +36,11 @@ import { notifyAutoAdvance } from "./notify.js";
  *                            services/orders/receipts.js). Se enlazan adentro de la
  *                            misma transacción: "lo cobré" y "esto es lo que miré
  *                            para darlo por cobrado" entran juntos o no entran.
+ * @param {Function} [p.afterCreate] `(tx, creadas) => Promise` — para el caller que
+ *                            tiene que atar el cobro a algo suyo sin dejar ventana
+ *                            entre las dos escrituras (el movimiento de cuenta que lo
+ *                            originó, ver services/movements/link.js). Si lanza, no
+ *                            queda nada: ni el cobro ni la caja.
  */
 export async function applyPayments({
   tenantId,
@@ -44,6 +49,7 @@ export async function applyPayments({
   actorId,
   extraData = {},
   linkReceiptIds = [],
+  afterCreate,
 }) {
   const orderId = order.id;
 
@@ -82,6 +88,8 @@ export async function applyPayments({
         data: { orderPaymentId: creadas[0].id },
       });
     }
+
+    if (afterCreate) await afterCreate(tx, creadas);
 
     const payments = await tx.orderPayment.findMany({ where: { orderId } });
 

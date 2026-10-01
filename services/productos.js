@@ -352,6 +352,7 @@ export const ProductModel = {
     variantAttributes,
     minPrice,
     maxPrice,
+    isActive,
     limit,
     offset,
     includeInactive = false,
@@ -363,6 +364,7 @@ export const ProductModel = {
       variantAttributes,
       minPrice,
       maxPrice,
+      isActive,
       limit,
       offset,
     };
@@ -373,6 +375,8 @@ export const ProductModel = {
 
       if (!includeInactive) {
         base.isActive = true;
+      } else if (isActive !== undefined) {
+        base.isActive = isActive;
       }
       if (name) {
         base.name = { contains: name, mode: "insensitive" };

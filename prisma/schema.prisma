@@ -37,6 +37,7 @@ model Tenant {
   cashSessions           CashRegisterSession[]
   cashMovements          CashMovement[]
   orderReceipts          OrderReceipt[]
+  accountMovements       AccountMovement[]
   deliveryTiers          DeliveryTier[]
   couriers               Courier[]
   deliveryRuns           DeliveryRun[]
@@ -252,6 +253,19 @@ model TenantConfig {
   // Cifradas AES-256-GCM (lib/crypto.js), igual que `whatsappAccessToken`.
   cloudinaryApiKey    String?
   cloudinaryApiSecret String?
+
+  // Cuenta de Mercado Pago DEL CLIENTE, la del alias al que le transfieren sus
+  // clientes. No es para cobrar con checkout (eso usa el ACCESS_TOKEN global y
+  // cobra comisión): es para LEER las transferencias que entran y traerlas como
+  // `AccountMovement`. Sin fallback a la cuenta global a propósito: leer la cuenta
+  // de la plataforma le mostraría a un tenant plata que no es suya.
+  //
+  // El token va cifrado AES-256-GCM. `mercadoPagoUserId` lo llena el server con
+  // el `/users/me` que valida el token al guardarlo: es el `collector_id` con el
+  // que el importador separa la plata que ENTRÓ de la que salió. Van los dos o
+  // ninguno (CHECK en la migración).
+  mercadoPagoAccessToken String?
+  mercadoPagoUserId      String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -848,6 +862,7 @@ model Order {
   statusHistory OrderStatusHistory[]
   payments      OrderPayment[]
   receipts      OrderReceipt[]
+  movements     AccountMovement[]
 
   paymentStatus PaymentStatus       @default(PENDING)
   paymentMethod OrderPaymentMethod?
@@ -1071,9 +1086,65 @@ model OrderPayment {
   order    Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
   tenant   Tenant           @relation(fields: [tenantId], references: [id])
   receipts OrderReceipt[]
+  movement AccountMovement?
 
   @@index([orderId])
   @@index([tenantId])
+}
+
+// Plata que ENTRÓ a la cuenta del tenant, tal como la reporta el proveedor (hoy
+// solo Mercado Pago: transferencias al alias/CVU). Es la fuente de verdad de "entró
+// $X a tal hora", independiente de que se sepa de qué orden es.
+//
+// Existe antes que el cobro, y por eso es tabla propia y no una columna de
+// `OrderPayment`: la transferencia llega primero, la orden se le asigna después
+// (a mano, desde la bandeja). Vincularla CREA la fila del libro, en la misma
+// transacción (ver services/movements/link.js); a partir de ahí todo lo demás
+// —paymentStatus, caja, sellos— sale del libro como siempre.
+model AccountMovement {
+  id       Int @id @default(autoincrement())
+  tenantId Int
+
+  source     MovementSource
+  // Id del pago en el proveedor. Con `tenantId` y `source` es la clave de
+  // idempotencia del importador: traer dos veces la misma ventana no duplica.
+  externalId String
+  // SIEMPRE positivo (CHECK en la migración), igual que `OrderPayment.amount`.
+  amount     Float
+  receivedAt DateTime
+
+  // Quién transfirió, cuando el proveedor lo dice. Una transferencia de banco a
+  // CVU puede venir con el titular de la cuenta como pagador: ahí se dejan en null
+  // antes que mostrar al dueño como si se hubiera pagado a sí mismo.
+  payerName     String?
+  payerDocument String?
+  description   String?
+  // El pago completo como vino. El proveedor no documenta bien estos pagos, y lo
+  // que hoy no se mapea puede hacer falta para conciliar mañana.
+  raw           Json
+
+  status MovementStatus @default(UNMATCHED)
+
+  orderId        Int?
+  // La fila del libro que generó este movimiento. UNIQUE: un movimiento cobra una
+  // sola vez, aunque dos personas lo vinculen a la vez desde la bandeja.
+  orderPaymentId Int?      @unique
+  linkedById     Int?
+  linkedAt       DateTime?
+
+  ignoredById Int?
+  ignoredAt   DateTime?
+  ignoreNote  String?
+
+  createdAt DateTime @default(now())
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  order        Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  orderPayment OrderPayment? @relation(fields: [orderPaymentId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, source, externalId])
+  @@index([tenantId, status, receivedAt])
+  @@index([orderId])
 }
 
 // Comprobante de una transferencia: el archivo que miró un humano para dar el
@@ -1560,6 +1631,19 @@ enum CashMovementType {
   ORDER_REFUND // devolución al cliente                           → −
   INCOME // ingreso manual (aporte de cambio, venta suelta) → +
   EXPENSE // egreso manual (sueldos, insumos, retiro)        → −
+}
+
+enum MovementSource {
+  MERCADOPAGO
+}
+
+// UNMATCHED = está en la bandeja esperando que alguien diga de qué orden es.
+// IGNORED = no es una venta (una transferencia personal, un reintegro); se puede
+// volver a UNMATCHED si se ignoró por error.
+enum MovementStatus {
+  UNMATCHED
+  LINKED
+  IGNORED
 }
 
 // Dirección a la que aplica una etiqueta de caja. Es una PISTA para el picker del

@@ -637,6 +637,21 @@ gzip -dc backups/omise-20260811-030000.sql.gz | docker compose -f docker-compose
 > Probá la restauración una vez, contra una base descartable, antes de confiar en
 > el cron.
 
+### Transferencias de Mercado Pago
+
+Si algún tenant conectó su cuenta de MP (ver `docs/servicios/dominio/Movimientos.md`),
+el importador va en el mismo crontab, cada 2 minutos. Los tenants sin cuenta se
+saltean solos:
+
+```cron
+*/2 * * * * cd /home/<usuario>/omise-api && docker compose -f docker-compose.prod.yml exec -T backend node scripts/import-mp-movements.js >> /home/<usuario>/movements.log 2>&1
+```
+
+`node` y no `pnpm movements:import`: la imagen de runtime no trae pnpm (ver el
+Dockerfile). Solo loguea cuando entra algo o algo falla, así que el log no crece con
+cada corrida. Para probar a mano sin escribir nada, agregá
+`--tenant=<slug> --dry-run` al final del comando.
+
 ---
 
 ## Actualizar el deploy

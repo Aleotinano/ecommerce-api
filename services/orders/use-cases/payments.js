@@ -285,12 +285,21 @@ export async function registerPayment({ tenantId, orderId, kind, channel, amount
 
 /**
  * Libro de cobros de una orden, con el resumen de cuánto entró y cuánto falta.
+ * Cada fila trae el movimiento de cuenta que la originó, si vino de uno: es la
+ * prueba de que esa transferencia entró, a diferencia de un `confirmTransfer`.
  */
 export async function getPayments({ tenantId, orderId }) {
   const order = await prisma.order.findFirst({
     where: { id: orderId, tenantId },
     include: {
-      payments: { orderBy: { confirmedAt: "asc" } },
+      payments: {
+        orderBy: { confirmedAt: "asc" },
+        include: {
+          movement: {
+            select: { id: true, externalId: true, receivedAt: true, payerName: true },
+          },
+        },
+      },
     },
   });
 

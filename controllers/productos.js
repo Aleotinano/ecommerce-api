@@ -21,6 +21,7 @@ export class productsController {
         attributes,
         minPrice,
         maxPrice,
+        isActive,
         limit,
         offset,
       } = req.search;
@@ -35,6 +36,7 @@ export class productsController {
         variantAttributes: attributes,
         minPrice,
         maxPrice,
+        isActive: isAdmin ? isActive : undefined,
         limit,
         offset,
         includeInactive: isAdmin,

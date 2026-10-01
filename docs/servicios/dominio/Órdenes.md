@@ -467,6 +467,14 @@ revisó. Desde 2026-07-30 puede además quedar el **comprobante** de lo que se m
 mismo request o enlazado por `receiptIds` (ver "Comprobantes de transferencia") — sigue sin haber
 verificación: el archivo es evidencia, no prueba.
 
+> [!note] Desde 2026-10-01 hay una vía con verificación: [[Movimientos]]
+> Si el tenant conectó su cuenta de Mercado Pago, la transferencia entra sola a una bandeja y la
+> persona solo elige de qué orden es (`POST /movements/:id/link`). El cobro va al mismo libro y por el
+> mismo `applyPayments`, pero esta vez **la plata se vio entrar**. `confirmTransfer` sigue existiendo
+> para los tenants sin cuenta conectada y para las transferencias a bancos que MP no ve. Vincular un
+> movimiento a una orden ya confirmada a mano da `MOVEMENT_EXCEEDS_PENDING`, así que no se cobra dos
+> veces.
+
 **Cobro total (`confirmPayment` → `POST /:id/confirm-payment`, 2026-07-28).** Mueve
 `paymentStatus → PAID_IN_FULL` y sella `paymentConfirmedById`/`At`. Es la contraparte manual del
 webhook de [[MercadoPago]] para los tenants que cobran en efectivo o por transferencia: hasta acá

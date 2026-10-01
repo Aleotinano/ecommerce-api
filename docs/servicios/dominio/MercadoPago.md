@@ -13,6 +13,12 @@ marcarla `COMPLETED`/`APPROVED`. No es dueño del ciclo de vida de la orden — 
 `paymentStatus`/`paymentId` vía el parámetro `extraData` de `OrderModel.updateOrderStatus` (ver
 [[Órdenes]]).
 
+> [!note] No confundir con [[Movimientos]] (2026-10-01)
+> Esto es el **checkout** de la plataforma: token global `ACCESS_TOKEN` y comisión por cobro. Hoy está
+> apagado. Leer las transferencias que entran al alias de MP **de cada tenant**, con el token del
+> tenant y sin comisión, es otro módulo: [[Movimientos]] (`lib/mercadopago-account.js`,
+> `services/movements/`).
+
 ## Modelo de datos
 No tiene modelo propio — persiste sobre campos de `Order` (`prisma/schema.prisma`):
 `mercadoPagoId` (único), `preferenceId`, `paymentStatus`, `paymentMethod`, `paymentId`. Desde
