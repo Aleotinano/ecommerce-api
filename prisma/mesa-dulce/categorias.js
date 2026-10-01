@@ -31,10 +31,10 @@ const CATEGORIES = [
   { name: "Cookies Clásicas", icon: "cookie", description: "Cookies clásicas de todos los días", position: 0, image: "cookiesClasicas" },
   { name: "Brownies", icon: "cookie", description: "Brownies de autor", position: 1, image: "brownies" },
   { name: "Cookies Rellenas", icon: "cookie", description: "Cookies rellenas gourmet", position: 2, image: "cookiesRellenas" },
-  { name: "Combos", icon: "gift", description: "Combos armados de Mesa Dulce", position: 3, image: "combos" },
+  { name: "Combos", icon: "gift", description: "Combos armados de Mesa Dulce", position: 3, image: "combos", type: "COMBO" },
   // Ya no se vende (lo quitaron del menú), se deja de forma decorativa a
   // pedido del cliente.
-  { name: "Combo Mundialista", icon: "gift", description: "Combo temático", position: 4, image: "comboMundialista" },
+  { name: "Combo Mundialista", icon: "gift", description: "Combo temático", position: 4, image: "comboMundialista", type: "COMBO" },
 ];
 
 async function ensureCategory({ tenantId, spec }) {
@@ -48,6 +48,7 @@ async function ensureCategory({ tenantId, spec }) {
       description: spec.description,
       icon: spec.icon,
       position: spec.position,
+      type: spec.type ?? "PRODUCTO",
       imageUrl,
       imgPublicId,
     });
@@ -58,7 +59,8 @@ async function ensureCategory({ tenantId, spec }) {
   const needsUpdate =
     existing.position !== spec.position ||
     existing.imageUrl !== imageUrl ||
-    existing.imgPublicId !== imgPublicId;
+    existing.imgPublicId !== imgPublicId ||
+    existing.type !== (spec.type ?? "PRODUCTO");
 
   if (!needsUpdate) {
     console.log(`  -> categoría "${spec.name}" ya está al día (id ${existing.id}), se omite`);
@@ -69,10 +71,11 @@ async function ensureCategory({ tenantId, spec }) {
     tenantId,
     id: existing.id,
     position: spec.position,
+    type: spec.type ?? "PRODUCTO",
     imageUrl,
     imgPublicId,
   });
-  console.log(`  -> categoría "${spec.name}" (id ${existing.id}) actualizada (position/imagen)`);
+  console.log(`  -> categoría "${spec.name}" (id ${existing.id}) actualizada (position/imagen/tipo)`);
   return updated;
 }
 

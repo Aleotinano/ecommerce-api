@@ -5,70 +5,80 @@
       "parent": null,
       "position": 0,
       "icon": "salad",
-      "description": null
+      "description": null,
+      "type": "PRODUCTO"
     },
     {
       "name": "Smoothies",
       "parent": null,
       "position": 1,
       "icon": "blend",
-      "description": "Bebida versión Smoothie que contiene una perfecta combinación de proteínas, carbohidratos y fibra. Contribuye a sentirte saciado y con energía. Ayudando a incorporar todos los nutrientes que tu cuerpo necesita con pocas calorías."
+      "description": "Bebida versión Smoothie que contiene una perfecta combinación de proteínas, carbohidratos y fibra. Contribuye a sentirte saciado y con energía. Ayudando a incorporar todos los nutrientes que tu cuerpo necesita con pocas calorías.",
+      "type": "PRODUCTO"
     },
     {
       "name": "Protein Snacks",
       "parent": null,
       "position": 2,
       "icon": "cookie",
-      "description": null
+      "description": null,
+      "type": "PRODUCTO"
     },
     {
       "name": "Bebidas",
       "parent": null,
       "position": 3,
       "icon": "cup-soda",
-      "description": null
+      "description": null,
+      "type": "PRODUCTO"
     },
     {
       "name": "Bebidas calientes",
       "parent": "Bebidas",
       "position": 0,
       "icon": "coffee",
-      "description": null
+      "description": null,
+      "type": "PRODUCTO"
     },
     {
       "name": "Bebidas frías",
       "parent": "Bebidas",
       "position": 1,
       "icon": "glass-water",
-      "description": null
+      "description": null,
+      "type": "PRODUCTO"
     },
     {
       "name": "Promos",
       "parent": null,
       "position": 4,
       "icon": "percent",
-      "description": null
+      "description": null,
+      "type": "COMBO"
     },
     {
       "name": "Promos individuales",
       "parent": "Promos",
       "position": 0,
       "icon": "user",
-      "description": "Ahorrá y probá."
+      "description": "Ahorrá y probá.",
+      "type": "COMBO"
     },
     {
       "name": "Promos para compartir",
       "parent": "Promos",
       "position": 1,
       "icon": "users",
-      "description": "Para disfrutar de a 2."
+      "description": "Para disfrutar de a 2.",
+      "type": "COMBO"
     },
     {
       "name": "Promos para llevar",
       "parent": "Promos",
       "position": 2,
       "icon": "shopping-bag",
-      "description": "Planificá tu semana."
+      "description": "Planificá tu semana.",
+      "type": "COMBO"
     }
   ],
   "productos": [

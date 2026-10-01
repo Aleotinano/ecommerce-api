@@ -494,6 +494,12 @@ model Categories {
   imgPublicId    String?
   isActive       Boolean                @default(true)
   position       Int                    @default(0) // orden de display; ver TenantAttribute.position
+  // Qué tipo de producto agrupa. Reusa `ProductType` y no un enum propio para que un
+  // tipo nuevo de producto traiga su categoría sin migrar dos enums. Un producto solo
+  // entra en una categoría de su mismo tipo, una subcategoría hereda el de su padre y
+  // la whitelist de un combo solo admite categorías PRODUCTO (son sus componentes).
+  // Ver docs/servicios/dominio/Categorías.md.
+  type           ProductType            @default(PRODUCTO)
   parentId       Int?
   parent         Categories?            @relation("CategoryToSubcategories", fields: [parentId], references: [id])
   children       Categories[]           @relation("CategoryToSubcategories")

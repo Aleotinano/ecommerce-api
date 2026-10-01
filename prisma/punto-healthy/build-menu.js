@@ -114,6 +114,27 @@ function buildCategorias(categories) {
   });
 }
 
+// Misma regla que el backfill de la migración `20261001130000_category_type`: es COMBO
+// la categoría que solo tiene combos, y el padre sin productos cuyas hijas lo son todas.
+function asignarTipos(categorias, productos, combos) {
+  const conProductos = new Set(productos.map((p) => p.category));
+  const conCombos = new Set(combos.map((c) => c.category));
+  const tipo = new Map(
+    categorias.map((c) => [
+      c.name,
+      conCombos.has(c.name) && !conProductos.has(c.name) ? "COMBO" : "PRODUCTO",
+    ])
+  );
+
+  for (const padre of categorias) {
+    const hijas = categorias.filter((c) => c.parent === padre.name);
+    const todasCombo = hijas.length > 0 && hijas.every((h) => tipo.get(h.name) === "COMBO");
+    if (todasCombo && !conProductos.has(padre.name)) tipo.set(padre.name, "COMBO");
+  }
+
+  return categorias.map((c) => ({ ...c, type: tipo.get(c.name) }));
+}
+
 function buildProductos(products) {
   const taken = new Set();
   const nombres = new Set();
@@ -398,7 +419,12 @@ function main() {
     };
   });
 
-  writeFileSync(OUTPUT, `${JSON.stringify({ categorias, productos, combos }, null, 2)}\n`, "utf8");
+  const categoriasConTipo = asignarTipos(categorias, productos, combos);
+  writeFileSync(
+    OUTPUT,
+    `${JSON.stringify({ categorias: categoriasConTipo, productos, combos }, null, 2)}\n`,
+    "utf8"
+  );
 
   // --- Resumen: es la verificación del script -------------------------------
   const variantes = productos.reduce((sum, p) => sum + p.variants.length, 0);

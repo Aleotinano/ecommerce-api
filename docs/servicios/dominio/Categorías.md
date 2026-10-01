@@ -1,7 +1,7 @@
 ---
 tags: [servicio, dominio/categorias]
 estado: estable
-ultima-revision: 2026-07-22
+ultima-revision: 2026-10-01
 lado: backend
 ---
 
@@ -19,9 +19,15 @@ Fuente: `prisma/schema.prisma` (modelo `Categories`; nombre del archivo/servicio
 - **`Categories`** — `tenantId`, `name` (único por tenant), `description?`, `icon?` (string libre,
   ej. nombre de ícono), `imageUrl?`, `imgPublicId?` (Cloudinary), `isActive=true`, `parentId?`
   (self-relation `parent`/`children`, árbol de un tenant), `position` (`Int @default(0)`, agregado
-  2026-07-20 — orden de display dentro de su nivel). Relación `products: Product[]` y
+  2026-07-20 — orden de display dentro de su nivel), `type` (`ProductType @default(PRODUCTO)`,
+  agregado 2026-10-01 — qué tipo de producto agrupa). Relación `products: Product[]` y
   `comboAllowedIn: ComboAllowedCategory[]` (ver [[Combos]]).
 - Índice único `(tenantId, name)`.
+- **`type` reusa el enum `ProductType`** y no uno propio: un tipo de producto nuevo trae su
+  categoría sin migrar dos enums. Existe para que la lista de productos y la de combos del admin
+  no ofrezcan las mismas categorías en su filtro. La migración `20261001130000_category_type`
+  dedujo el tipo de lo que cada categoría ya tenía: es COMBO la que solo tenía combos, y el padre
+  sin productos cuyas hijas lo son todas. Las vacías y las mezcladas quedaron en PRODUCTO.
 - **Orden de listado**: `getTree`/`getAll` ordenan `orderBy: [{ position: "asc" }, { id: "asc" }]`
   (`services/categories.js`) — antes de agregarse `position`, el orden implícito era por id de
   creación; hoy es configurable. **Pero no por HTTP**: `CategoryModel.create`/`edit` aceptan y
@@ -39,6 +45,18 @@ Fuente: `prisma/schema.prisma` (modelo `Categories`; nombre del archivo/servicio
   `parentId` viene definido en el PATCH.
 - **`parentId` debe existir y pertenecer al tenant** (`ensureParentExists`), si no `404
   PARENT_CATEGORY_NOT_FOUND`.
+- **Tipo**:
+  - Un producto solo entra en una categoría de su mismo `type`. Esto vale en create, edit,
+    `assignCategory` y al cambiar el tipo del producto (su categoría actual tiene que servirle). Si
+    no, `400 CATEGORY_TYPE_MISMATCH` con `details: { categoryType, productType }`. Lo valida
+    `ensureCategoryFitsProduct` en `services/productos.js`.
+  - Una subcategoría tiene el `type` de su padre. Si no se manda, lo hereda; si se manda otro,
+    `400 CATEGORY_TYPE_MISMATCH`.
+  - Cambiar el `type` de una categoría que tiene productos o subcategorías de otro tipo, o que
+    está en la whitelist de un combo, da `409 CATEGORY_TYPE_IN_USE` con
+    `details: { products, children, comboRules }`. Hay que vaciarla antes.
+  - La whitelist de categorías de un combo (`comboCategoryOptions`) solo admite categorías
+    PRODUCTO, porque la regla elige los componentes. Si no, `400 CATEGORY_TYPE_MISMATCH`.
 - **Borrado bloqueado si tiene relaciones**: no se puede borrar una categoría con productos asociados
   (`409 CATEGORY_HAS_PRODUCTS`) ni con subcategorías (`409 CATEGORY_HAS_CHILDREN`) — hay que
   reasignar/vaciar primero. `create`/`edit`/`delete` corren dentro de `prisma.$transaction` para que la
@@ -52,7 +70,7 @@ Fuente: `prisma/schema.prisma` (modelo `Categories`; nombre del archivo/servicio
 - **`updateCategory` (schema) no exige "al menos un campo"** (`.strip()` sin refine) — lo corta
   `requireBodyOrImage` en la ruta, porque un update que solo manda imagen (sin JSON body) es válido y
   ese refine lo hubiera rechazado incorrectamente.
-- **Cache**: `getTree` cachea 300s (`wrap`, key `t<tenantId>:cat:tree`); cualquier escritura invalida
+- **Cache**: `getTree` cachea 300s por tipo (`wrap`, key `t<tenantId>:cat:tree:<type|all>`); cualquier escritura invalida
   todo el patrón `t<tenantId>:cat:*`.
 
 ## Endpoints
@@ -61,8 +79,8 @@ Fuente: `prisma/schema.prisma` (modelo `Categories`; nombre del archivo/servicio
 
 | Método | Ruta | Qué hace | Auth / rol |
 | --- | --- | --- | --- |
-| GET | `/` | Lista plana; `?includeChildren=true` incluye hijos directos por fila | Usuario autenticado |
-| GET | `/tree` | Árbol completo `parent`/`children` anidado, cacheado | Usuario autenticado |
+| GET | `/` | Lista plana; `?includeChildren=true` incluye hijos directos por fila; `?type=` filtra por tipo | Usuario autenticado |
+| GET | `/tree` | Árbol completo `parent`/`children` anidado, cacheado; `?type=` filtra por tipo | Usuario autenticado |
 | GET | `/:id` | Detalle con `parent` y `children` | Usuario autenticado |
 | POST | `/` | Crea (multipart, imagen opcional) | `ADMIN` / `STAFF` |
 | PATCH | `/:id` | Edita campos + imagen; `requireBodyOrImage` exige al menos uno | `ADMIN` / `STAFF` |
@@ -72,13 +90,14 @@ Fuente: `prisma/schema.prisma` (modelo `Categories`; nombre del archivo/servicio
 
 | Método | Ruta | Qué hace |
 | --- | --- | --- |
-| GET | `/` | Lista plana pública |
-| GET | `/tree` | Árbol público (mismo `CategoryModel.getTree`) |
+| GET | `/` | Lista plana pública (`?type=` igual que el admin) |
+| GET | `/tree` | Árbol público (mismo `CategoryModel.getTree`, `?type=` igual que el admin) |
 | GET | `/:id` | Detalle público — **incluye `parent`/`children` igual que el admin**, no hay una versión "reducida" para el storefront |
 
 Ambos lados llaman al mismo `CategoryModel` — no hay lógica distinta en el controller de store, solo un
 wrapper delgado sobre el mismo servicio. Validación: `schemas/category.schema.js` (`createCategory`,
-`updateCategory`); `validateId`/`categoryId` para el param `:id`.
+`updateCategory`, `categoryQuery` para `?type=`); `validateId`/`categoryId` para el param `:id`.
+Sin `?type=` se devuelven todas, como antes: un front que no lo manda no se rompe.
 
 ## Dependencias
 - [[Productos]] — `Product.categoryId` referencia esta tabla; `delete` chequea productos asociados.

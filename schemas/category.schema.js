@@ -1,4 +1,9 @@
 import { z } from "zod";
+import { PRODUCT_TYPES } from "./product.schema.js";
+
+const categoryType = z.enum(PRODUCT_TYPES, {
+  invalid_type_error: "Tipo de categoría inválido",
+});
 
 export const createCategory = z.object({
   name: z
@@ -28,6 +33,9 @@ export const createCategory = z.object({
   isActive: z
     .boolean({ invalid_type_error: "El valor debe ser booleano" })
     .optional(),
+
+  // Ausente = PRODUCTO, lo que eran todas las categorías antes de existir el campo.
+  type: categoryType.optional(),
 
   parentId: z.coerce
     .number({ invalid_type_error: "El ID debe ser un número" })
@@ -68,6 +76,8 @@ export const updateCategory = z
       .boolean({ invalid_type_error: "El valor debe ser booleano" })
       .optional(),
 
+    type: categoryType.optional(),
+
     parentId: z.coerce
       .number({ invalid_type_error: "El ID debe ser un número" })
       .int("El ID debe ser un número entero")
@@ -85,4 +95,8 @@ export const categoryId = z.object({
     .number({ invalid_type_error: "El ID debe ser un número" })
     .int("El ID debe ser un número entero")
     .positive("El ID de la categoría es inválido"),
+});
+
+export const categoryQuery = z.object({
+  type: categoryType.optional(),
 });

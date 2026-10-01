@@ -88,16 +88,26 @@ const buildProductWhere = ({ base, attributes, minPrice, maxPrice }) => {
   return { where, attributeFilter };
 };
 
-const ensureCategoryExists = async (tenantId, categoryId) => {
+const ensureCategoryFitsProduct = async (tenantId, categoryId, productType) => {
   if (categoryId === undefined || categoryId === null) return;
 
   const category = await prisma.categories.findFirst({
     where: { id: categoryId, tenantId },
-    select: { id: true },
+    select: { id: true, type: true },
   });
 
   if (!category) {
     throw createError("La categoría no existe", "CATEGORY_NOT_FOUND", 404);
+  }
+
+  if (category.type !== productType) {
+    const error = createError(
+      "La categoría no es del mismo tipo que el producto",
+      "CATEGORY_TYPE_MISMATCH",
+      400
+    );
+    error.details = { categoryType: category.type, productType };
+    throw error;
   }
 };
 
@@ -221,16 +231,25 @@ const ensureComboCategoryOptionsValid = async (
   const ids = comboCategoryOptions.map((o) => o.categoryId);
   const categories = await prisma.categories.findMany({
     where: { id: { in: ids }, tenantId },
-    select: { id: true },
+    select: { id: true, type: true },
   });
-  const foundIds = new Set(categories.map((c) => c.id));
+  const categoryMap = new Map(categories.map((c) => [c.id, c]));
 
   for (const id of ids) {
-    if (!foundIds.has(id)) {
+    const category = categoryMap.get(id);
+    if (!category) {
       throw createError(
         "Una de las categorías permitidas no existe",
         "CATEGORY_NOT_FOUND",
         404
+      );
+    }
+    // La regla elige componentes, y un combo no lleva combos adentro.
+    if (category.type !== "PRODUCTO") {
+      throw createError(
+        "Un combo solo puede armarse con categorías de productos",
+        "CATEGORY_TYPE_MISMATCH",
+        400
       );
     }
   }
@@ -652,7 +671,7 @@ export const ProductModel = {
     comboOptions = [],
     comboCategoryOptions = [],
   }) {
-    await ensureCategoryExists(tenantId, categoryId);
+    await ensureCategoryFitsProduct(tenantId, categoryId, type);
 
     let variantsWithSku = [];
 
@@ -812,11 +831,19 @@ export const ProductModel = {
     }
   ) {
     const existing = await this.getByIdForManagement({ tenantId, id });
-    await ensureCategoryExists(tenantId, categoryId);
 
     const currentType = existing.type;
     const targetType = type ?? currentType;
     const isTypeChange = type !== undefined && type !== currentType;
+
+    // Con cambio de tipo, la categoría que ya tenía también tiene que servirle.
+    if (categoryId !== undefined || isTypeChange) {
+      await ensureCategoryFitsProduct(
+        tenantId,
+        categoryId !== undefined ? categoryId : existing.categoryId,
+        targetType
+      );
+    }
 
     if (targetType === "COMBO" && comboOptions !== undefined) {
       await ensureComboOptionsValid(tenantId, comboOptions, id);
@@ -1155,8 +1182,8 @@ export const ProductModel = {
   },
 
   async assignCategory({ tenantId, id, categoryId }) {
-    await this.getByIdForManagement({ tenantId, id });
-    await ensureCategoryExists(tenantId, categoryId);
+    const existing = await this.getByIdForManagement({ tenantId, id });
+    await ensureCategoryFitsProduct(tenantId, categoryId, existing.type);
 
     const result = await prisma.product.update({
       where: { id },

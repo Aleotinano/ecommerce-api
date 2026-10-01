@@ -46,6 +46,7 @@ async function ensureCategory({ tenantId, spec, parentId }) {
       description: spec.description,
       icon: spec.icon,
       position: spec.position,
+      type: spec.type ?? "PRODUCTO",
       parentId,
     });
     const rama = spec.parent ? `${spec.parent} > ` : "";
@@ -57,7 +58,8 @@ async function ensureCategory({ tenantId, spec, parentId }) {
     existing.position !== spec.position ||
     existing.parentId !== (parentId ?? null) ||
     existing.description !== spec.description ||
-    existing.icon !== spec.icon;
+    existing.icon !== spec.icon ||
+    existing.type !== (spec.type ?? "PRODUCTO");
 
   if (!needsUpdate) return existing;
 
@@ -67,6 +69,7 @@ async function ensureCategory({ tenantId, spec, parentId }) {
     description: spec.description,
     icon: spec.icon,
     position: spec.position,
+    type: spec.type ?? "PRODUCTO",
     parentId: parentId ?? null,
   });
   console.log(`  -> categoría "${spec.name}" (id ${existing.id}) actualizada`);

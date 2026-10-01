@@ -6,6 +6,7 @@ export class StoreCategoriesController {
       const includeChildren = req.query.includeChildren === "true";
       const categories = await CategoryModel.getAll({
         tenantId: req.tenantId,
+        type: req.search?.type,
         includeChildren,
       });
       res.json(categories);
@@ -18,6 +19,7 @@ export class StoreCategoriesController {
     try {
       const categories = await CategoryModel.getTree({
         tenantId: req.tenantId,
+        type: req.search?.type,
       });
       res.json(categories);
     } catch (error) {

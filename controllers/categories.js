@@ -16,6 +16,7 @@ export class CategoryController {
       const includeChildren = req.query.includeChildren === "true";
       const categories = await CategoryModel.getAll({
         tenantId: req.tenantId,
+        type: req.search?.type,
         includeChildren,
       });
       res.json(categories);
@@ -26,7 +27,10 @@ export class CategoryController {
 
   static async getTree(req, res, next) {
     try {
-      const categories = await CategoryModel.getTree({ tenantId: req.tenantId });
+      const categories = await CategoryModel.getTree({
+        tenantId: req.tenantId,
+        type: req.search?.type,
+      });
       res.json(categories);
     } catch (error) {
       next(error);
@@ -52,7 +56,7 @@ export class CategoryController {
     let uploadedImage;
 
     try {
-      const { name, description, isActive, icon, imageUrl, parentId } = req.body;
+      const { name, description, isActive, icon, imageUrl, parentId, type } = req.body;
 
       if (uploadedFile) {
         uploadedImage = await uploadImageToCloudinary(uploadedFile.path, {
@@ -70,6 +74,7 @@ export class CategoryController {
         imageUrl: uploadedImage?.img ?? imageUrl,
         imgPublicId: uploadedImage?.imgPublicId ?? null,
         parentId,
+        type,
       });
 
       res.status(201).json({
@@ -98,7 +103,7 @@ export class CategoryController {
         tenantId: req.tenantId,
         id,
       });
-      const { name, description, isActive, icon, imageUrl, parentId } = req.body;
+      const { name, description, isActive, icon, imageUrl, parentId, type } = req.body;
 
       const imageData = {};
       let shouldDeletePreviousImage = false;
@@ -125,6 +130,7 @@ export class CategoryController {
         isActive,
         icon,
         parentId,
+        type,
         ...imageData,
       });
 

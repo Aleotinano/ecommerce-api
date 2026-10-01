@@ -4,8 +4,8 @@ import { wrap, delPattern, tenantNs } from "../lib/cache.js";
 
 const CATEGORIES_TREE_TTL = 300;
 
-function categoriesTreeKey(tenantId) {
-  return `${tenantNs(tenantId)}:cat:tree`;
+function categoriesTreeKey(tenantId, type) {
+  return `${tenantNs(tenantId)}:cat:tree:${type ?? "all"}`;
 }
 
 async function invalidateCategoriesCache(tenantId) {
@@ -17,7 +17,7 @@ async function ensureParentExists(tx, tenantId, parentId) {
 
   const parent = await tx.categories.findFirst({
     where: { id: parentId, tenantId },
-    select: { id: true, parentId: true },
+    select: { id: true, parentId: true, type: true },
   });
 
   if (!parent) {
@@ -70,6 +70,38 @@ async function ensureNoCircularHierarchy(tx, tenantId, categoryId, parentId) {
   }
 }
 
+function ensureSameTypeAsParent(parent, type) {
+  if (parent && parent.type !== type) {
+    throw createError(
+      "Una subcategoría tiene que ser del mismo tipo que su categoría padre",
+      "CATEGORY_TYPE_MISMATCH",
+      400
+    );
+  }
+}
+
+// Cambiar el tipo de una categoría que ya se usa dejaría productos, subcategorías o
+// reglas de combo apuntando a una categoría del tipo equivocado: se pide vaciarla antes.
+async function ensureTypeChangeAllowed(tx, tenantId, id, type) {
+  const [products, children, comboRules] = await Promise.all([
+    tx.product.count({ where: { tenantId, categoryId: id, type: { not: type } } }),
+    tx.categories.count({ where: { tenantId, parentId: id, type: { not: type } } }),
+    type === "PRODUCTO"
+      ? 0
+      : tx.comboAllowedCategory.count({ where: { tenantId, categoryId: id } }),
+  ]);
+
+  if (products > 0 || children > 0 || comboRules > 0) {
+    const error = createError(
+      "No se puede cambiar el tipo: la categoría tiene productos, subcategorías o combos de otro tipo",
+      "CATEGORY_TYPE_IN_USE",
+      409
+    );
+    error.details = { products, children, comboRules };
+    throw error;
+  }
+}
+
 function buildCategoryTree(categories, parentId = null) {
   return categories
     .filter((c) => c.parentId === parentId)
@@ -80,9 +112,9 @@ function buildCategoryTree(categories, parentId = null) {
 }
 
 export const CategoryModel = {
-  async getAll({ tenantId, includeChildren = false } = {}) {
+  async getAll({ tenantId, type, includeChildren = false } = {}) {
     return prisma.categories.findMany({
-      where: { tenantId },
+      where: { tenantId, ...(type && { type }) },
       orderBy: [{ position: "asc" }, { id: "asc" }],
       include: includeChildren
         ? { children: { orderBy: [{ position: "asc" }, { id: "asc" }] } }
@@ -128,6 +160,7 @@ export const CategoryModel = {
     imgPublicId,
     parentId,
     position,
+    type,
   }) {
     const result = await prisma.$transaction(async (tx) => {
       const exists = await tx.categories.findFirst({
@@ -142,7 +175,10 @@ export const CategoryModel = {
         );
       }
 
-      await ensureParentExists(tx, tenantId, parentId);
+      const parent = await ensureParentExists(tx, tenantId, parentId);
+      // Sin tipo explícito, una subcategoría hereda el del padre.
+      const effectiveType = type ?? parent?.type ?? "PRODUCTO";
+      ensureSameTypeAsParent(parent, effectiveType);
 
       return tx.categories.create({
         data: {
@@ -155,6 +191,7 @@ export const CategoryModel = {
           imgPublicId: imgPublicId ?? null,
           parentId: parentId ?? null,
           position: position ?? 0,
+          type: effectiveType,
         },
       });
     });
@@ -174,6 +211,7 @@ export const CategoryModel = {
     imgPublicId,
     parentId,
     position,
+    type,
   }) {
     const result = await prisma.$transaction(async (tx) => {
       const category = await tx.categories.findFirst({
@@ -198,9 +236,20 @@ export const CategoryModel = {
         }
       }
 
+      const targetType = type ?? category.type;
+
+      if (parentId !== undefined || targetType !== category.type) {
+        const targetParentId = parentId !== undefined ? parentId : category.parentId;
+        const parent = await ensureParentExists(tx, tenantId, targetParentId);
+        ensureSameTypeAsParent(parent, targetType);
+      }
+
       if (parentId !== undefined) {
-        await ensureParentExists(tx, tenantId, parentId);
         await ensureNoCircularHierarchy(tx, tenantId, id, parentId);
+      }
+
+      if (targetType !== category.type) {
+        await ensureTypeChangeAllowed(tx, tenantId, id, targetType);
       }
 
       return tx.categories.update({
@@ -214,6 +263,7 @@ export const CategoryModel = {
           ...(imgPublicId !== undefined && { imgPublicId }),
           ...(parentId !== undefined && { parentId }),
           ...(position !== undefined && { position }),
+          ...(type !== undefined && { type }),
         },
         include: {
           parent: true,
@@ -263,10 +313,10 @@ export const CategoryModel = {
     return result;
   },
 
-  async getTree({ tenantId }) {
-    return wrap(categoriesTreeKey(tenantId), CATEGORIES_TREE_TTL, async () => {
+  async getTree({ tenantId, type }) {
+    return wrap(categoriesTreeKey(tenantId, type), CATEGORIES_TREE_TTL, async () => {
       const categories = await prisma.categories.findMany({
-        where: { tenantId },
+        where: { tenantId, ...(type && { type }) },
         orderBy: [{ position: "asc" }, { id: "asc" }],
         include: { parent: true },
       });

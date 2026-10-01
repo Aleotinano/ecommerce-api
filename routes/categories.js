@@ -9,7 +9,7 @@ import {
   requireBodyOrImage,
   uploadImage,
 } from "../middleware/upload.js";
-import { createCategory, updateCategory } from "../schemas/category.schema.js";
+import { categoryQuery, createCategory, updateCategory } from "../schemas/category.schema.js";
 import { validateId } from "../schemas/id.schema.js";
 
 export const categoriesRouter = Router();
@@ -19,11 +19,12 @@ const validation = {
   create: validate({ body: createCategory }),
   update: validate({ body: updateCategory, params: validateId }),
   id: validate({ params: validateId }),
+  query: validate({ query: categoryQuery }),
 };
 
-categoriesRouter.get("/", verifyToken, CategoryController.getAll);
+categoriesRouter.get("/", verifyToken, validation.query, CategoryController.getAll);
 
-categoriesRouter.get("/tree", verifyToken, CategoryController.getTree);
+categoriesRouter.get("/tree", verifyToken, validation.query, CategoryController.getTree);
 
 categoriesRouter.get(
   "/:id",

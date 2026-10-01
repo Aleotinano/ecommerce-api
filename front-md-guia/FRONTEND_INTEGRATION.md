@@ -161,7 +161,7 @@ El storefront NO usa cookies. Cada request protegida necesita `Authorization: Be
 | POST | `/auth/logout` | — | — |
 | GET | `/products` | cookie | query: name, categoryId, variantColor, variantSize, minPrice, maxPrice, limit, offset |
 | POST/PATCH/DELETE | `/products/*` | ADMIN/STAFF | `type` requerido en alta (`UNIDAD`/`VARIANTE`/`COMBO`) — ver [FRONTEND_PRODUCT_TYPES.md](FRONTEND_PRODUCT_TYPES.md) |
-| GET/POST/PATCH/DELETE | `/categories/*` | GET cookie, escritura ADMIN/STAFF | — |
+| GET/POST/PATCH/DELETE | `/categories/*` | GET cookie, escritura ADMIN/STAFF | `GET /` y `GET /tree`: query opcional `type` (`PRODUCTO`/`COMBO`). Body de POST/PATCH: `type` opcional — ver "Categorías por tipo" |
 | GET/POST/PATCH/DELETE | `/variants/*` | ADMIN/STAFF | solo productos `VARIANTE` |
 | GET/POST/PATCH/DELETE | `/cart/*` | cookie | rutas por `:productId`, no `:variantId` — ver [FRONTEND_PRODUCT_TYPES.md](FRONTEND_PRODUCT_TYPES.md) |
 | POST/GET | `/orders` | cookie | GET query: `status, limit, offset` |
@@ -188,8 +188,8 @@ El storefront NO usa cookies. Cada request protegida necesita `Authorization: Be
 | GET | `/store/products` | query: name, categoryId, variantColor, variantSize, minPrice, maxPrice, limit, offset |
 | GET | `/store/products/options` | colores y tallas disponibles |
 | GET | `/store/products/:id` | |
-| GET | `/store/categories` | query opcional `includeChildren=true` |
-| GET | `/store/categories/tree` | |
+| GET | `/store/categories` | query opcional `includeChildren=true`, `type` |
+| GET | `/store/categories/tree` | query opcional `type` |
 | GET | `/store/categories/:id` | |
 | GET | `/store/config` | branding/social/políticas del tenant |
 
@@ -355,3 +355,25 @@ curl -X POST http://localhost:4000/store/auth/login \
 curl -X POST http://localhost:4000/store/cart/1 \
   -H "X-Tenant-Slug: acme" -H "Authorization: Bearer <token>"
 ```
+
+## Categorías por tipo
+
+Cada categoría tiene `type`, del mismo enum que el producto (`PRODUCTO` / `COMBO`). Sirve para que
+el filtro de categorías de la lista de productos no muestre las de combos, y al revés.
+
+- **Formulario de categoría**: un selector "¿Para qué es?" con Productos / Combos, que manda
+  `type`. Si no se manda, nace `PRODUCTO`. Una subcategoría hereda el tipo de su padre: al elegir
+  un padre, conviene fijar el selector en el tipo del padre y deshabilitarlo.
+- **Listas**: la lista de productos pide `GET /categories?type=PRODUCTO`, y la de combos,
+  `GET /categories?type=COMBO`. Lo mismo para `/categories/tree` y `/store/categories`. Sin `type`
+  vienen todas, como antes.
+- **Formulario de producto o combo**: el select de categoría pide las del tipo que se está
+  cargando. La regla de categoría de un combo ("4 de Brownies") elige **componentes**, así que
+  ese select pide `?type=PRODUCTO`.
+- **Errores**:
+  - `400 CATEGORY_TYPE_MISMATCH`: la categoría elegida no es del tipo del producto, la
+    subcategoría contradice a su padre, o la regla de un combo apunta a una categoría que no es
+    de productos.
+  - `409 CATEGORY_TYPE_IN_USE`: se intentó cambiar el tipo de una categoría que ya tiene
+    productos, subcategorías o reglas de combo del otro tipo. `details` trae los conteos
+    `{ products, children, comboRules }`, para poder decir "vaciala primero".
