@@ -14,7 +14,7 @@ lado: backend
 > (`services/variants.js`), [[Carrito]] (`services/cart.js`), [[Órdenes]] (`services/orders/`:
 > `priceItems` en `internal/pricing.js`, revisión, y completar/entregar vía `stockLinesOf` en
 > `internal/stock.js`) y el export a Excel. Tests en `tests/services.test.js`.
-> Contrato para el frontend: [FRONTEND_SERVICIOS.md](../../../front-md-guia/FRONTEND_SERVICIOS.md).
+> Contrato para el frontend: [FRONTEND_SERVICIOS.md](../../../front-md-guia/FRONTEND_SERVICIOS.md) · [[FRONTEND_SERVICIOS]].
 
 ## Propósito
 Muchos de los clientes a los que apunta el sistema combinan **vender productos con prestar

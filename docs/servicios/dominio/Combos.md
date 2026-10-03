@@ -12,7 +12,7 @@ lado: backend
 > (whitelist embebida en create/edit + `getComboOptions`), `services/cart.js` (`addCombo`),
 > `services/orders/internal/pricing.js` (`priceItems` combo-aware, stock sobre componentes, árbol padre/hijos en
 > `OrderItem`) y el guard de rechazo en el bot de WhatsApp. Tests en `tests/combos.test.js`. Contrato
-> para el equipo de frontend: [FRONTEND_COMBOS.md](../../../front-md-guia/FRONTEND_COMBOS.md).
+> para el equipo de frontend: [FRONTEND_COMBOS.md](../../../front-md-guia/FRONTEND_COMBOS.md) · [[FRONTEND_COMBOS]].
 >
 > **Revisión del 2026-07-08**: el combo pasó de tener su propia `ProductVariant` sintética (como
 > handle de carrito) a ser simplemente un `Product` con `type = "COMBO"`, sin variante alguna — parte

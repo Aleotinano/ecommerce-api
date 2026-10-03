@@ -35,7 +35,7 @@ lado: backend
 > que el archivado — así que no genera fila de `OrderStatusHistory` ni dispara el email de estado.
 > La respuesta trae `courierWhatsapp`: un link `wa.me` (`lib/whatsapp-link.js`,
 > `buildCourierWhatsappLink`) con el pedido, la dirección, el mapa y cuánto cobrar (`pendingByChannel(order).CASH`,
-> que ya resuelve CASH/MIXED/TRANSFER sin lógica nueva). Ver [FRONTEND_DELIVERY.md](../../../front-md-guia/FRONTEND_DELIVERY.md).
+> que ya resuelve CASH/MIXED/TRANSFER sin lógica nueva). Ver [FRONTEND_DELIVERY.md](../../../front-md-guia/FRONTEND_DELIVERY.md) · [[FRONTEND_DELIVERY]].
 
 > [!note] `PENDING` → `NEW` y catálogo de estados (2026-07-31)
 > El primer estado pasó a llamarse **`NEW`**: es la bandeja de entrada —nadie puede volver ahí y el
