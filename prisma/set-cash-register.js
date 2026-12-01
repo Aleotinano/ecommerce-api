@@ -19,7 +19,7 @@
 import "dotenv/config";
 import { pathToFileURL } from "node:url";
 
-import prisma from "../lib/prisma.js";
+import prisma from "../shared/prisma.js";
 import { CashRegisterModel } from "../services/cash-register/index.js";
 
 async function listAndExit() {

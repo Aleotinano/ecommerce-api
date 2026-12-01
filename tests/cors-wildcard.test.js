@@ -6,7 +6,7 @@ import {
   compileOrigins,
   matchesOrigin,
   parseOriginPattern,
-} from "../helpers/origin.js";
+} from "../shared/origin.js";
 import { envSchema } from "../schemas/env.schema.js";
 
 // `ORIGINS` con coincidencia exacta obligaba a editar el `.env` y reiniciar el
@@ -168,7 +168,7 @@ describe("el patrón en producción, sobre el middleware real", () => {
     vi.stubEnv("ORIGINS", `https://app.omise.com.ar,${PATTERN}`);
     vi.resetModules();
 
-    ({ middleWare } = await import("../middleware/cors.js"));
+    ({ middleWare } = await import("../shared/middleware/cors.js"));
   });
 
   afterAll(() => {
@@ -180,7 +180,7 @@ describe("el patrón en producción, sobre el middleware real", () => {
     const app = express();
     app.use(middleWare());
     app.get("/health", (req, res) => res.json({ status: "ok" }));
-    // Misma forma de respuesta que middleware/errorHandler.js, para afirmar sobre
+    // Misma forma de respuesta que shared/middleware/errorHandler.js, para afirmar sobre
     // el `code` sin arrastrar acá el logger real.
     app.use((err, _req, res, _next) =>
       res

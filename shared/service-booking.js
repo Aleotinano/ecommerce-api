@@ -3,7 +3,7 @@ import { createError } from "./error.js";
 /**
  * Turno de una línea de SERVICIO: qué día, a qué hora y para quién.
  *
- * Puro y sin DB, como `helpers/price.js`: acá vive la única definición de "¿este
+ * Puro y sin DB, como `shared/price.js`: acá vive la única definición de "¿este
  * turno es válido para este servicio?", y la usan el carrito (al agregar), el pedido
  * (al pasar el carrito a orden, y en el mostrador) y la revisión del admin. Ver
  * docs/servicios/dominio/Servicios.md.

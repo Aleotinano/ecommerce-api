@@ -2,16 +2,16 @@
  * Checkout: la orden que nace de un carrito (tienda) o de líneas cargadas a mano
  * (mostrador del admin). El borrador del bot de WhatsApp está en `create-draft.js`.
  */
-import prisma from "../../../lib/prisma.js";
-import { createError } from "../../../helpers/error.js";
-import { roundMoney } from "../../../helpers/price.js";
+import prisma from "../../../shared/prisma.js";
+import { createError } from "../../../shared/error.js";
+import { roundMoney } from "../../../shared/price.js";
 import {
   generateOrderTrackingToken,
-} from "../../../lib/tokens.js";
+} from "../../../shared/tokens.js";
 import { expectedByChannel } from "../state.js";
 import { orderItemsInclude } from "../internal/query.js";
 import { priceItems, insertOrderItems } from "../internal/pricing.js";
-import { serviceBookingOf } from "../../../helpers/service-booking.js";
+import { serviceBookingOf } from "../../../shared/service-booking.js";
 import { assertMethodEnabled, resolveContactPhone } from "../internal/guards.js";
 import {
   DELIVERY_CONFIG_SELECT,
@@ -373,7 +373,7 @@ export async function create({
     });
 
     // El config del tenant viene en el mismo round-trip: el controller lo
-    // necesita para armar el deep-link de WhatsApp (lib/whatsapp-link.js).
+    // necesita para armar el deep-link de WhatsApp (shared/whatsapp-link.js).
     const created = await tx.order.findFirst({
       where: { id: order.id },
       include: {

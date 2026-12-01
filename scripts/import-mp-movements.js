@@ -1,5 +1,5 @@
-import prisma from "../lib/prisma.js";
-import { logger } from "../lib/logger.js";
+import prisma from "../shared/prisma.js";
+import { logger } from "../shared/logger.js";
 import { importMovements } from "../services/movements/import.js";
 
 /**

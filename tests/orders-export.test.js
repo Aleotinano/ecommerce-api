@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
 import ExcelJS from "exceljs";
 
-const prisma = (await import("../lib/prisma.js")).default;
+const prisma = (await import("../shared/prisma.js")).default;
 const { app } = await import("../app.js");
 const { ORDER_STATUS_CATALOG } = await import("../services/orders/statuses.js");
 const {

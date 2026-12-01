@@ -1,5 +1,5 @@
 /**
- * Módulo puro, sin efectos ni dependencias: mismo espíritu que lib/phone.js.
+ * Módulo puro, sin efectos ni dependencias: mismo espíritu que shared/phone.js.
  * No hay geocoding ni ruteo acá — eso lo resuelve `services/delivery/pricing.js`
  * aplicando un factor de corrección sobre el resultado (la calle real suele
  * ser 1.2–1.4x más larga que la línea recta).

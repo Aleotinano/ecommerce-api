@@ -9,9 +9,9 @@
  *
  * Formato [{ role, content }] compatible con `runAgent` / ChatModel.
  */
-import { getRedis } from "../../lib/redis.js";
-import { tenantNs } from "../../lib/cache.js";
-import { logger } from "../../lib/logger.js";
+import { getRedis } from "../../shared/redis.js";
+import { tenantNs } from "../../shared/cache.js";
+import { logger } from "../../shared/logger.js";
 
 const log = logger.child({ module: "whatsapp:history" });
 

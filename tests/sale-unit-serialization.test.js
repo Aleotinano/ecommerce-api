@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import prisma from "../lib/prisma.js";
+import prisma from "../shared/prisma.js";
 import { seedTenants } from "./helpers.js";
 
-// `saleUnitLabel` no es una columna: lo computa la extensión `result` de lib/prisma.js.
+// `saleUnitLabel` no es una columna: lo computa la extensión `result` de shared/prisma.js.
 // Que un campo computado sea enumerable —y por lo tanto sobreviva a `JSON.stringify`,
 // que es como sale por `res.json()`— no está documentado por Prisma, es una propiedad
 // del proxy que arma su runtime. Si un upgrade la cambia, quiero que rompa acá y no que
@@ -19,7 +19,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe("saleUnitLabel computado (extensión de lib/prisma.js)", () => {
+describe("saleUnitLabel computado (extensión de shared/prisma.js)", () => {
   it("viene resuelto y PLANO, no como objeto anidado", async () => {
     const product = await prisma.product.findFirst({ where: { tenantId: tenant.id } });
 

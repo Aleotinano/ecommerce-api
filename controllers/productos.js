@@ -1,13 +1,13 @@
 import { ProductModel } from "../services/productos.js";
-import { can, PERMISSIONS } from "../lib/permissions.js";
+import { can, PERMISSIONS } from "../shared/permissions.js";
 import {
   deleteCloudinaryImage,
   uploadImageToCloudinary,
-} from "../lib/imageManager.js";
+} from "../shared/imageManager.js";
 import {
   cleanupUploadedImage,
   getUploadedImageFile,
-} from "../middleware/upload.js";
+} from "../shared/middleware/upload.js";
 
 const PRODUCT_IMAGE_ENTITY = "products";
 

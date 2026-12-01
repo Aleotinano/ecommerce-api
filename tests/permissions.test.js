@@ -1,15 +1,15 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { readFileSync } from "node:fs";
 import request from "supertest";
-import prisma from "../lib/prisma.js";
+import prisma from "../shared/prisma.js";
 import { app } from "../app.js";
-import { hashPassword } from "../helpers/password.js";
+import { hashPassword } from "../shared/password.js";
 import {
   PANEL_ROLES,
   PERMISSIONS,
   ROLE_PERMISSIONS,
   permissionsOf,
-} from "../lib/permissions.js";
+} from "../shared/permissions.js";
 import { seedTenants, seedTenantConfig, cookieFor } from "./helpers.js";
 
 // Qué ve cada rol, contra los routers de verdad. La matriz de abajo está escrita a

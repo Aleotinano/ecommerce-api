@@ -6,10 +6,10 @@ import compression from "compression";
 import cookieParser from "cookie-parser";
 
 import { DEFAULTS } from "./config.js";
-import { logger } from "./lib/logger.js";
-import { httpLogger } from "./middleware/httpLogger.js";
-import prisma from "./lib/prisma.js";
-import { closeRedis } from "./lib/redis.js";
+import { logger } from "./shared/logger.js";
+import { httpLogger } from "./shared/middleware/httpLogger.js";
+import prisma from "./shared/prisma.js";
+import { closeRedis } from "./shared/redis.js";
 
 // rutas
 import { ordersRouter } from "./routes/orders.js";
@@ -33,19 +33,19 @@ import { movementsRouter } from "./routes/movements.js";
 import {
   requireBetaModules,
   requireCashDeliveryModules,
-} from "./middleware/betaModules.js";
+} from "./shared/middleware/betaModules.js";
 import { storeRouter } from "./routes/store/index.js";
 import { whatsappWebhookRouter } from "./routes/webhooks/whatsapp.js";
 
 // Middlewares
-import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
-import { middleWare } from "./middleware/cors.js";
-import { logProxyChainOnce } from "./middleware/proxyChain.js";
+import { errorHandler, notFoundHandler } from "./shared/middleware/errorHandler.js";
+import { middleWare } from "./shared/middleware/cors.js";
+import { logProxyChainOnce } from "./shared/middleware/proxyChain.js";
 import {
   generalLimiter,
   ssrReadLimiter,
   browserReadLimiter,
-} from "./middleware/rateLimit.js";
+} from "./shared/middleware/rateLimit.js";
 import { tenantConfigRouter } from "./routes/tenant-config.js";
 import { tenantAttributesRouter } from "./routes/tenant-attributes.js";
 
@@ -77,7 +77,7 @@ app.use(httpLogger);
 app.use(generalLimiter);
 
 app.use("/orders", ordersRouter);
-// La consume el SSR del storefront (ver middleware/rateLimit.js -> SSR_PATHS), así
+// La consume el SSR del storefront (ver shared/middleware/rateLimit.js -> SSR_PATHS), así
 // que no puede compartir el balde por IP del limiter general. Dos techos según quién
 // llame: máquina (una tienda entera agregada) o browser (una persona).
 app.use(

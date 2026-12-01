@@ -1,6 +1,6 @@
-import prisma from "../lib/prisma.js";
-import { logger } from "../lib/logger.js";
-import { RECEIPT_RETENTION_MONTHS } from "../lib/storage/index.js";
+import prisma from "../shared/prisma.js";
+import { logger } from "../shared/logger.js";
+import { RECEIPT_RETENTION_MONTHS } from "../shared/storage/index.js";
 import { OrderReceiptModel } from "../services/orders/receipts.js";
 
 /**

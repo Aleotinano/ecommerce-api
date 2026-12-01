@@ -1,14 +1,14 @@
 import { Router } from "express";
 import { variantsController } from "../controllers/variants.js";
 import { requirePermission } from "../middleware/permission.js";
-import { PERMISSIONS } from "../lib/permissions.js";
+import { PERMISSIONS } from "../shared/permissions.js";
 import { verifyToken } from "../middleware/auth.js";
-import { validate } from "../middleware/validate.js";
+import { validate } from "../shared/middleware/validate.js";
 import {
   normalizeMultipartBody,
   requireBodyOrImage,
   uploadImage,
-} from "../middleware/upload.js";
+} from "../shared/middleware/upload.js";
 import {
   createVariant,
   updateVariant,

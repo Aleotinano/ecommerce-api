@@ -8,12 +8,12 @@
  * plantillas aprobadas por Meta ni token del tenant.
  *
  * Módulo puro, sin efectos: mismo espíritu que `buildOrderStatusEmail` en
- * lib/mailer.js.
+ * shared/mailer.js.
  */
 
 import { normalizeCountryCode, normalizeCustomerPhone } from "./phone.js";
-import { DEFAULT_SALE_UNIT, formatQuantity } from "../helpers/sale-unit.js";
-import { lineSubtotal } from "../helpers/price.js";
+import { DEFAULT_SALE_UNIT, formatQuantity } from "./sale-unit.js";
+import { lineSubtotal } from "./price.js";
 
 // wa.me quiere el número en formato internacional, solo dígitos: sin "+", sin
 // espacios, sin guiones ni paréntesis. Un teléfono argentino completo ronda los
@@ -21,7 +21,7 @@ import { lineSubtotal } from "../helpers/price.js";
 const MAX_PHONE_DIGITS = 15;
 
 // A partir de cuántos dígitos, después del código de país, damos por hecho que
-// el número YA venía en internacional. Mismo criterio que lib/phone.js.
+// el número YA venía en internacional. Mismo criterio que shared/phone.js.
 const MIN_INTERNATIONAL_DIGITS = 9;
 
 /**

@@ -6,7 +6,7 @@
  * Ademas de `generate` (texto JSON, usado por content-suggestions), expone
  * `runTurn` para el chatbot con function calling: traduce el formato NEUTRO de
  * tools/mensajes al de Gemini y parsea la salida a la forma neutra que consume
- * el loop agentico (lib/llm/agent.js). Es la unica pieza Gemini-especifica.
+ * el loop agentico (shared/llm/agent.js). Es la unica pieza Gemini-especifica.
  */
 import { DEFAULTS } from "../../../config.js";
 

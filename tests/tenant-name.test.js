@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { tenantDisplayName } from "../helpers/tenant-name.js";
+import { tenantDisplayName } from "../shared/tenant-name.js";
 
 describe("nombre de la tienda en los mails", () => {
   it("usa el nombre que el admin editó en el panel", () => {

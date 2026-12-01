@@ -2,9 +2,9 @@ import { Router } from "express";
 import { OrderController } from "../controllers/orders.js";
 import { verifyToken } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/permission.js";
-import { requireCashDeliveryModules } from "../middleware/betaModules.js";
-import { PERMISSIONS } from "../lib/permissions.js";
-import { validate } from "../middleware/validate.js";
+import { requireCashDeliveryModules } from "../shared/middleware/betaModules.js";
+import { PERMISSIONS } from "../shared/permissions.js";
+import { validate } from "../shared/middleware/validate.js";
 import {
   orderStatus,
   orderQuery,
@@ -23,8 +23,8 @@ import {
   orderExportQuery,
 } from "../schemas/order.schema.js";
 import { validateId } from "../schemas/id.schema.js";
-import { uploadReceipt, normalizeMultipartBody } from "../middleware/upload.js";
-import { createError } from "../helpers/error.js";
+import { uploadReceipt, normalizeMultipartBody } from "../shared/middleware/upload.js";
+import { createError } from "../shared/error.js";
 
 export const ordersRouter = Router();
 

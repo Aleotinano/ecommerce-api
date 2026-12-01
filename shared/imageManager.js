@@ -4,7 +4,7 @@
  *
  * Las tres funciones reciben `tenantId` porque cada cliente puede tener su propia
  * cuenta de Cloudinary: las credenciales se resuelven por tenant en runtime y se
- * pasan en las opciones de cada llamada al SDK (ver lib/cloudinary.js).
+ * pasan en las opciones de cada llamada al SDK (ver shared/cloudinary.js).
  */
 import fs from "node:fs/promises";
 import path from "node:path";

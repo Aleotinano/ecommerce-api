@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { StoreDeliveryController } from "../../controllers/store/delivery.js";
-import { validate } from "../../middleware/validate.js";
+import { validate } from "../../shared/middleware/validate.js";
 import { storeDeliveryQuote } from "../../schemas/delivery.schema.js";
 import { optionalStoreAuth } from "../../middleware/auth.js";
 import { resolveCartOwner } from "../../middleware/guestCart.js";

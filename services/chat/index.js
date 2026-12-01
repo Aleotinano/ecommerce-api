@@ -11,7 +11,7 @@
  */
 import { TenantConfigModel } from "../tenant-config.js";
 import { TenantAttributeModel } from "../tenant-attributes.js";
-import { runAgent } from "../../lib/llm/agent.js";
+import { runAgent } from "../../shared/llm/agent.js";
 import { consumeChatQuota } from "./cost-guard.js";
 import { buildToolContext } from "./tools.js";
 import { buildSystemPrompt } from "./prompt.js";

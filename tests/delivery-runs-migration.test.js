@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
 import { readFileSync } from "node:fs";
-import prisma from "../lib/prisma.js";
+import prisma from "../shared/prisma.js";
 import { seedTenants } from "./helpers.js";
 
 // Lo que garantiza la BASE, no el servicio: las constraints de

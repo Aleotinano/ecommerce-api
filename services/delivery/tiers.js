@@ -1,5 +1,5 @@
-import prisma from "../../lib/prisma.js";
-import { createError } from "../../helpers/error.js";
+import prisma from "../../shared/prisma.js";
+import { createError } from "../../shared/error.js";
 
 /**
  * `client` es `prisma` o un cliente de transacción — mismo patrón que

@@ -1,7 +1,7 @@
 import { mercadopagoModel } from "../services/mercadopago.js";
-import { validateWebhookSignature } from "../helpers/mercadopago.js";
+import { validateWebhookSignature } from "../shared/mercadopago.js";
 import { DEFAULTS } from "../config.js";
-import { logger } from "../lib/logger.js";
+import { logger } from "../shared/logger.js";
 
 export class mercadopagoController {
   static async create(req, res, next) {

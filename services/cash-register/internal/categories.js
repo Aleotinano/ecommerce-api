@@ -1,5 +1,5 @@
-import prisma from "../../../lib/prisma.js";
-import { createError } from "../../../helpers/error.js";
+import prisma from "../../../shared/prisma.js";
+import { createError } from "../../../shared/error.js";
 import { CATEGORY_FIELDS } from "./constants.js";
 
 /** Catálogo de arranque de un tenant recién habilitado; el resto lo agrega él. */

@@ -64,7 +64,7 @@ export const courierQuery = z.object({
 // a la entrega más lejana y vuelve repartiendo, así termina cerca del local y
 // listo para la próxima tanda. Las dos son ordenamientos por distancia AL LOCAL,
 // no la ruta más corta: eso es el problema del viajante y no lo resuelve nadie
-// gratis (ver lib/geo.js `sortByDistanceFrom`).
+// gratis (ver shared/geo.js `sortByDistanceFrom`).
 export const courierRouteQuery = z.object({
   order: z
     .enum(["nearest", "farthest"], { invalid_type_error: "El orden debe ser nearest o farthest" })

@@ -1,4 +1,4 @@
-import { roundQuantity } from "../../helpers/sale-unit.js";
+import { roundQuantity } from "../../shared/sale-unit.js";
 
 /** Determina si una orden debe considerarse venta cerrada para analytics. */
 export const isCompletedOrder = (order) => order.status === "COMPLETED";

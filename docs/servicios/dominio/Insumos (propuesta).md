@@ -249,7 +249,7 @@ cosa del modelo.
 Un tostado **no tiene stock propio de verdad**: se arma cuando lo piden. Lo que se agota no es
 el tostado, es el jamón. Pero hoy `ProductVariant.stock` es NOT NULL y decide toda la
 disponibilidad — el carrito, `showOutOfStock`, `resolveProductStock` **[hoy]**
-(`helpers/price.js`). Un producto con receta tendría entonces dos stocks: el suyo, que es
+(`shared/price.js`). Un producto con receta tendría entonces dos stocks: el suyo, que es
 ficción, y el de sus insumos, que es real.
 
 **Recomendación para v1: la receta no cambia cómo se decide la disponibilidad.** Los insumos

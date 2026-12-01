@@ -55,11 +55,11 @@ de `req.tenantId`, nunca del cliente. Ver [[Multi-tenancy]].
   ([services/content-suggestions/index.js:193-205](services/content-suggestions/index.js#L193-L205)).
 - **La generación nunca rompe la feature.** `generateCopy` es best-effort: si el LLM falla, no hay API
   key o el JSON es inválido, devuelve un copy de fallback por template con `model: null`, y la
-  sugerencia se persiste igual ([lib/llm/index.js:26-60](lib/llm/index.js#L26-L60)). Ver [[Cliente LLM]].
+  sugerencia se persiste igual ([shared/llm/index.js:26-60](shared/llm/index.js#L26-L60)). Ver [[Cliente LLM]].
 
 ### Reglas del system prompt
-Fuente: `lib/llm/prompt.js:buildPrompt`
-([lib/llm/prompt.js:38-62](lib/llm/prompt.js#L38-L62)).
+Fuente: `shared/llm/prompt.js:buildPrompt`
+([shared/llm/prompt.js:38-62](shared/llm/prompt.js#L38-L62)).
 
 - Rol: *community manager* de la tienda (usa `storeName`, `storeTagline`, `storeDescription` de
   [[TenantConfig]]). Idioma: **español rioplatense (es-AR)**, cercano, sin sonar a publicidad robótica.
@@ -75,7 +75,7 @@ Fuente: `lib/llm/prompt.js:buildPrompt`
   (`#MasVendido`, `#StockBajo`, etc.).
 - **Refinamiento:** mantiene el mismo `system` y solo extiende el `user` con el copy previo + la
   consigna (`shorter` / `informal` / `salesy` o instrucción libre `custom`)
-  ([lib/llm/prompt.js:71-86](lib/llm/prompt.js#L71-L86)).
+  ([shared/llm/prompt.js:71-86](shared/llm/prompt.js#L71-L86)).
 
 ### Qué se persiste vs. qué es efímero
 
@@ -133,7 +133,7 @@ Validación: `schemas/content-suggestion.schema.js` (`generateBody`, `refineBody
 ## Integraciones externas
 - LLM vía [[Cliente LLM]]: provider por env `LLM_PROVIDER` (`anthropic` | `gemini`; default `gemini`).
   El "modo mock" efectivo es el **fallback por template** cuando no hay API key o el proveedor falla
-  (`lib/llm/fallback.js`, `lib/llm/index.js`).
+  (`shared/llm/fallback.js`, `shared/llm/index.js`).
 
 ## Deuda técnica / cosas raras
 Etiquetas por tipo de acción — ver convención en [[App]].

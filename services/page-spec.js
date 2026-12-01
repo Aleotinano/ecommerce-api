@@ -1,6 +1,6 @@
-import prisma from "../lib/prisma.js";
-import { createError } from "../helpers/error.js";
-import { wrap, del, tenantNs } from "../lib/cache.js";
+import prisma from "../shared/prisma.js";
+import { createError } from "../shared/error.js";
+import { wrap, del, tenantNs } from "../shared/cache.js";
 
 /**
  * Persistencia del PageSpec del Page Builder por tenant.

@@ -4,7 +4,7 @@ import {
   normalizeAreaCode,
   normalizeCountryCode,
   formatPhoneDisplay,
-} from "../lib/phone.js";
+} from "../shared/phone.js";
 
 // Tenant de San Juan: país 54, característica 264. Es el caso que motivó todo
 // esto, así que casi todos los casos usan estas opciones.

@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { DEFAULTS } from "../config.js";
-import { isDevCrossSiteOrigin } from "../helpers/origin.js";
+import { isDevCrossSiteOrigin } from "../shared/origin.js";
 
 export const GUEST_CART_COOKIE = "guest_cart_id";
 

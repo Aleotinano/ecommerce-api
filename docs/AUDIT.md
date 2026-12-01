@@ -76,13 +76,13 @@ Sin uso en ningún lado, ni en tests:
 
 | Export | Lugar |
 |---|---|
-| `childLogger` | `lib/logger.js:34` |
+| `childLogger` | `shared/logger.js:34` |
 | `getTenantAccount` | `services/movements/import.js:32` |
 | `toPublicReceipt` | `services/orders/receipts.js:229` |
 | `toPublicStatus` | `services/orders/statuses.js:148` |
 | `assertPanelEmailAvailable` | `services/staff.js:27` |
-| `generateSkuSequential` | `utils/sku.js:39` |
-| `buildCourierWhatsappMessage`, `buildCourierRouteMessage` | `lib/whatsapp-link.js:263`, `:361` |
+| `generateSkuSequential` | `shared/sku.js:39` |
+| `buildCourierWhatsappMessage`, `buildCourierRouteMessage` | `shared/whatsapp-link.js:263`, `:361` |
 | `buildOrdersWorkbook` | `services/orders/export.js:89` |
 | `buildSessionWorkbook`, `buildPeriodWorkbook` | `services/cash-register/export.js:63`, `:240` |
 | `isMercadopagoConfigured` | `config/mercadopago.js:20` |
@@ -93,7 +93,7 @@ Sin uso en ningún lado, ni en tests:
 
 Usados **solo** por tests (30 más, ver salida de `--production`). Los relevantes:
 `resolveTenantSlug` (`middleware/tenant.js:51`, middleware que ya no se monta),
-`archiveOrder` (`services/orders/archive.js:184`), `generateSku` (`utils/sku.js:33`),
+`archiveOrder` (`services/orders/archive.js:184`), `generateSku` (`shared/sku.js:33`),
 `pickDeliveryTier` (`services/delivery/pricing.js:18`).
 
 La mayoría de los exports de `schemas/` son constantes exportadas "por las dudas": quitar
@@ -103,20 +103,20 @@ el `export` es seguro y no cambia comportamiento.
 
 | Lugar | Qué | Relevancia |
 |---|---|---|
-| `lib/cloudinary.js:139` | `requirePlatformAccount(tenantId)` no usa `tenantId` | Baja |
-| `lib/whatsapp-link.js:263` | parámetro `courier` | Baja (función sin uso entera) |
+| `shared/cloudinary.js:139` | `requirePlatformAccount(tenantId)` no usa `tenantId` | Baja |
+| `shared/whatsapp-link.js:263` | parámetro `courier` | Baja (función sin uso entera) |
 | `services/movements/candidates.js:99` | `score` calculado y descartado | Revisar: puede ser lógica a medio terminar |
 | `middleware/auth.js:34`, `services/users.js:407` | `catch (error)` sin usar | Cosmético |
-| `middleware/errorHandler.js:4` | `next` | Necesario: Express detecta el error handler por la aridad 4. **No borrar** |
+| `shared/middleware/errorHandler.js:4` | `next` | Necesario: Express detecta el error handler por la aridad 4. **No borrar** |
 
 ### Dependencias [V knip, revisado a mano]
 
 | Dependencia | Veredicto |
 |---|---|
-| `morgan` | **Sin uso** (el logging HTTP es `pino-http`, `middleware/httpLogger.js`). Quitar |
+| `morgan` | **Sin uso** (el logging HTTP es `pino-http`, `shared/middleware/httpLogger.js`). Quitar |
 | `pg` | Lo usa `@prisma/adapter-pg` por dentro; knip no lo ve. Dejar |
 | `@prisma/client-runtime-utils` | Lo importa el cliente generado (`generated/prisma/runtime/client.js`). Falso positivo. Dejar |
-| `pino-pretty` | Se carga por string como transport (`lib/logger.js:24`). Falso positivo |
+| `pino-pretty` | Se carga por string como transport (`shared/logger.js:24`). Falso positivo |
 | `@types/pg`, `tsx` | Sin uso. Quitar |
 | `eslint`, `standard` | Instalados pero el lint no corre (ver arriba). Arreglar la config o quitarlos |
 
@@ -166,7 +166,7 @@ del panel, MercadoPago).
 | **Tienda pública** (config, categorías, catálogo, combos, modo carta) | **Completo** | `routes/store/{config,page,categories,products}.js`, `services/productos.js`, `services/categories.js`, cache por tenant | Nada bloqueante. `showOutOfStock` lo aplica el front | [L] + tests `storefront.test.js`, `store-mode-menu.test.js` (no corridos) |
 | **Carrito** (invitado y logueado, combos, servicios, promos) | **Completo con riesgo** | `routes/store/cart.js:19-27`, `services/cart.js`, `middleware/guestCart.js` | Total no viene del server y la promo se calcula en el controller (b1, b2). Fecha de turno se valida solo al agregar [R#44]. Cambio de tipo de producto rompe carritos vivos [R#45] | [L] |
 | **Checkout** (invitado, retiro/envío, efectivo/transferencia, seña, link de WhatsApp, tracking) | **Completo** | `routes/store/orders.js:65-74`, `services/orders/use-cases/create.js:57`, `pricing.js:52` | Sin reserva de stock: dos clientes pueden comprar la última unidad [R#26]. El pago online (MP) está apagado: el MVP cobra por transferencia/efectivo y se confirma a mano | [L] + `orders-guest-checkout.test.js`, `orders-guest-tracking.test.js`, `orders-checkout-whatsapp.test.js` |
-| **Panel admin: login y equipo** | **Completo** | `routes/users.js`, `routes/staff.js`, `lib/permissions.js` | Auth mezclada con la tienda (§d2) | [L] |
+| **Panel admin: login y equipo** | **Completo** | `routes/users.js`, `routes/staff.js`, `shared/permissions.js` | Auth mezclada con la tienda (§d2) | [L] |
 | **Panel admin: catálogo** | **Completo** | `routes/{productos,variants,categories,promos,tenant-attributes}.js` | `tenant-attributes` con tenant de la URL (§d1). Catálogo de atributos "one-time": no se puede sumar un eje [R#46] | [L] + `isolation-mutations.test.js` |
 | **Panel admin: órdenes** | **Completo, con dependencia de caja** | `routes/orders.js`, `services/orders/*` | Archivado depende de caja (b4). La pantalla tiene acciones de despacho que con delivery congelado hay que ocultar en el front | [L] |
 | **Panel admin: configuración** | **Roto en seguridad** | `routes/tenant-config.js` | IDOR entre tenants (§d1) | [L] |
@@ -272,14 +272,14 @@ si el proyecto sigue (despacho → tabla `OrderDelivery`).
 | Bloqueo de `CANCELLED` si ya se entregó | `update-status.js:76` | Inofensivo |
 | Estado de entrega derivado | `services/orders/delivery-state.js`, usado por `archive.js:4` y `settlement.js` | Solo lectura |
 | Rutas | `app.js:96-99` (`/delivery`, `/couriers`, `/delivery-runs`, `/me`), `routes/orders.js:149-214` (`/:id/dispatch`, `/:id/delivery/*`, `/:id/location`), `routes/store/index.js:40` (`/store/delivery`) | Siguen montadas |
-| Rol `COURIER` y permisos `despacho`, `repartidores`, `mis-envios` | `lib/permissions.js:17-18`, `:28`, `:49` | Visibles en el panel |
+| Rol `COURIER` y permisos `despacho`, `repartidores`, `mis-envios` | `shared/permissions.js:17-18`, `:28`, `:49` | Visibles en el panel |
 
 ### Cómo aislarlos sin romper nada
 
 1. **Datos:** dejar `cashRegisterEnabled=false` y `deliveryPricingEnabled=false` en todos
    los tenants (`node prisma/set-cash-register.js <slug> off`,
    `prisma/set-delivery-pricing.js`). Ya es el default del schema.
-2. **Rutas:** reusar el patrón que ya existe para los módulos beta (`middleware/betaModules.js`,
+2. **Rutas:** reusar el patrón que ya existe para los módulos beta (`shared/middleware/betaModules.js`,
    montado en `app.js:102-103`). Un `requireFrozenModules` (o el mismo
    `requireBetaModules`) delante de `/cash-register`, `/delivery`, `/couriers`,
    `/delivery-runs`, `/me` y `/store/delivery`; y en `routes/orders.js` delante de
@@ -294,7 +294,7 @@ si el proyecto sigue (despacho → tabla `OrderDelivery`).
 > defecto; `.env.test` lo prende): apaga `/cash-register`, `/couriers`, `/delivery-runs`,
 > `/me` y las acciones de despacho de `/orders` (404 `MODULE_DISABLED`), saca sus permisos
 > de `permissionsOf` (login y `/auth/me`) y hace que la caja no cuente aunque el tenant la
-> tenga prendida (`helpers/cash-register.js`). Eso reemplaza el paso 1: no hace falta tocar
+> tenga prendida (`shared/cash-register.js`). Eso reemplaza el paso 1: no hace falta tocar
 > datos, y sin ese corte un tenant con caja prendida no podía cobrar (nadie puede abrir
 > turno). La tarifa de envío (`/delivery`, `/store/delivery`) no se congela: la usa el
 > checkout de la tienda. Test: `tests/frozen-modules.test.js`.
@@ -312,7 +312,7 @@ si el proyecto sigue (despacho → tabla `OrderDelivery`).
 | A favor de terminar | Dato |
 |---|---|
 | Hay red de seguridad | 97 archivos de tests de integración contra DB real, incluidos aislamiento entre tenants y el checkout de invitado |
-| El núcleo tiene una sola fuente de verdad | Precio: `pricing.js:52`. Transiciones: `state.js:28`. Permisos: `lib/permissions.js`. Estados: `statuses.js:45` |
+| El núcleo tiene una sola fuente de verdad | Precio: `pricing.js:52`. Transiciones: `state.js:28`. Permisos: `shared/permissions.js`. Estados: `statuses.js:45` |
 | El código muerto es marginal | 11 archivos en ~550, ninguno del núcleo |
 | Los problemas son puntuales | d1 son 6 rutas; d2 son 3 funciones; b1 es un endpoint |
 | Ya tiene tenants reales cargados | Seeds de `mesa-dulce`, `maikai`, `punto-healthy` y `pastaia` (este último en producción) |

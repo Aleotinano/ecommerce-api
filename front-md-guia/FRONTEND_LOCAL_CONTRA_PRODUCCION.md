@@ -27,7 +27,7 @@ deployado en el mini PC, sin levantar nada local del lado del server.
 
 ### 1.1 El CORS ya no acepta cualquier localhost
 
-En dev, `middleware/cors.js` acepta **cualquier** origen `localhost`/`127.0.0.1` con
+En dev, `shared/middleware/cors.js` acepta **cualquier** origen `localhost`/`127.0.0.1` con
 cualquier puerto y cualquier subdominio. Esa rama está apagada en producción — la
 condición literal es `!isProd && isLocalhostOrigin(origin)`.
 

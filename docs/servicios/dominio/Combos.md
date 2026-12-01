@@ -209,12 +209,12 @@ de variante default para que esto funcione.
 ## Cálculo de precio y stock
 
 **Precio: fijo, no suma de partes.** El combo cobra `Product.price` propio (resuelto vía
-`helpers/price.js:getProductPrice`, que para `type === "COMBO"` devuelve `product.price` directo). Los
+`shared/price.js:getProductPrice`, que para `type === "COMBO"` devuelve `product.price` directo). Los
 componentes elegidos no se sub-cobran — la whitelist define *qué* y *cuánto* se puede elegir, no
 *cuánto cuesta cada elección*.
 
 **Stock: se valida y descuenta sobre los componentes elegidos, nunca sobre el combo.** Un combo no
-tiene columna de stock (`Product.stock` es `null` para `type = "COMBO"` — ver `helpers/price.js:
+tiene columna de stock (`Product.stock` es `null` para `type = "COMBO"` — ver `shared/price.js:
 resolveProductStock`). Flujo en `priceItems()` (`services/orders/internal/pricing.js`, única fuente de resolución de
 precio/stock server-side):
 

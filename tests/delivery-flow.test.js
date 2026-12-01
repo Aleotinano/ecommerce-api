@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
 import request from "supertest";
-import prisma from "../lib/prisma.js";
+import prisma from "../shared/prisma.js";
 import { app } from "../app.js";
 import { OrderModel } from "../services/orders/index.js";
 import { CashRegisterModel } from "../services/cash-register/index.js";

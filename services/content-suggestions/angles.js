@@ -37,7 +37,7 @@ const activeVariants = (product) =>
  * mas abajo. Ver docs/servicios/dominio/Combos.md.
  */
 const totalStock = (product) => {
-  // SERVICIO tampoco tiene stock (vende turnos, ver helpers/price.js).
+  // SERVICIO tampoco tiene stock (vende turnos, ver shared/price.js).
   if (product.type === "COMBO" || product.type === "SERVICIO") {
     return null;
   }

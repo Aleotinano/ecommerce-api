@@ -1,9 +1,9 @@
-import prisma from "../lib/prisma.js";
-import { createError } from "../helpers/error.js";
-import { resolveProductStock, resolveVariantForProduct } from "../helpers/price.js";
+import prisma from "../shared/prisma.js";
+import { createError } from "../shared/error.js";
+import { resolveProductStock, resolveVariantForProduct } from "../shared/price.js";
 import { validateComboSelection } from "./combos.js";
-import { assertValidQuantity, roundQuantity } from "../helpers/sale-unit.js";
-import { resolveServiceBooking } from "../helpers/service-booking.js";
+import { assertValidQuantity, roundQuantity } from "../shared/sale-unit.js";
+import { resolveServiceBooking } from "../shared/service-booking.js";
 import { hiddenCategoryIds, isInHiddenCategory } from "./categories.js";
 
 // Dueño del carrito: userId (autenticado) o guestId (cookie de invitado) — nunca

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { StoreAuthController } from "../../controllers/store/auth.js";
-import { validate } from "../../middleware/validate.js";
+import { validate } from "../../shared/middleware/validate.js";
 import { customerRegisterSchema } from "../../schemas/store-auth.schema.js";
 import {
   loginSchema,
@@ -8,7 +8,7 @@ import {
   resendVerificationSchema,
 } from "../../schemas/auth.schema.js";
 import { verifyStoreToken } from "../../middleware/auth.js";
-import { loginLimiter, registerLimiter, resendVerificationLimiter } from "../../middleware/rateLimit.js";
+import { loginLimiter, registerLimiter, resendVerificationLimiter } from "../../shared/middleware/rateLimit.js";
 import { requireOpenSignup } from "../../middleware/signup.js";
 
 export const storeAuthRouter = Router();

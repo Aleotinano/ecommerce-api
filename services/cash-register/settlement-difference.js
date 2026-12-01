@@ -1,8 +1,8 @@
-import { roundMoney } from "../../helpers/price.js";
+import { roundMoney } from "../../shared/price.js";
 import { MONEY_EPS } from "../orders/state.js";
 import { ensureSystemCategories } from "./internal/categories.js";
 import { requireOpenSession } from "./internal/session.js";
-import { isCashRegisterOn } from "../../helpers/cash-register.js";
+import { isCashRegisterOn } from "../../shared/cash-register.js";
 
 /**
  * El turno en el que entra una rendición: null con la caja apagada, y 409

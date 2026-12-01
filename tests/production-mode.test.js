@@ -24,7 +24,7 @@ describe("modo producción", () => {
     );
     vi.resetModules();
 
-    ({ middleWare, storeCors } = await import("../middleware/cors.js"));
+    ({ middleWare, storeCors } = await import("../shared/middleware/cors.js"));
     ({ DEFAULTS } = await import("../config.js"));
     ({ envSchema } = await import("../schemas/env.schema.js"));
   });
@@ -38,7 +38,7 @@ describe("modo producción", () => {
     const app = express();
     app.use(cors);
     app.get("/health", (req, res) => res.json({ status: "ok", ip: req.ip }));
-    // Misma forma de respuesta que middleware/errorHandler.js, para poder
+    // Misma forma de respuesta que shared/middleware/errorHandler.js, para poder
     // afirmar sobre el `code` sin arrastrar acá el logger real.
     app.use((err, _req, res, _next) =>
       res
@@ -228,14 +228,14 @@ describe("modo producción", () => {
   // (sin `Origin`) y un browser (con `Origin`) no pueden compartir techo, porque la
   // IP de Vercel agrega una tienda entera y una IP cualquiera es una persona.
   // Una request por caso, a propósito: agotar un balde dejaría estado en Redis que
-  // sobrevive a la corrida. Ver middleware/rateLimit.js.
+  // sobrevive a la corrida. Ver shared/middleware/rateLimit.js.
   describe("lecturas del SSR: dos techos según quién llame", () => {
     let ssrReadLimiter, browserReadLimiter;
 
     beforeAll(async () => {
       vi.resetModules();
       ({ ssrReadLimiter, browserReadLimiter } = await import(
-        "../middleware/rateLimit.js"
+        "../shared/middleware/rateLimit.js"
       ));
     });
 
@@ -282,7 +282,7 @@ describe("modo producción", () => {
       vi.stubEnv("SSR_SHARED_SECRET", SECRET);
       vi.resetModules();
       ({ ssrReadLimiter, browserReadLimiter } = await import(
-        "../middleware/rateLimit.js"
+        "../shared/middleware/rateLimit.js"
       ));
     });
 

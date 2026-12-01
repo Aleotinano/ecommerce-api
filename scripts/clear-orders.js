@@ -1,4 +1,4 @@
-import prisma from "../lib/prisma.js";
+import prisma from "../shared/prisma.js";
 
 /**
  * Vacía la tabla Order de TODOS los tenants. Cascada del schema (Order →

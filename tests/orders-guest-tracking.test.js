@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
 
-const prisma = (await import("../lib/prisma.js")).default;
+const prisma = (await import("../shared/prisma.js")).default;
 const { app } = await import("../app.js");
 const { seedTenants, seedTenantConfig } = await import("./helpers.js");
-const { ORDER_TRACKING_TTL_MS } = await import("../lib/tokens.js");
+const { ORDER_TRACKING_TTL_MS } = await import("../shared/tokens.js");
 
 /**
  * Seguimiento de un pedido SIN cuenta (`GET /store/orders/track/:token`).

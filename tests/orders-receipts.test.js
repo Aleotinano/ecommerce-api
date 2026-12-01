@@ -10,7 +10,7 @@ const { uploadMock, destroyMock, signMock, CREDS } = vi.hoisted(() => ({
   signMock: vi.fn(),
   CREDS: { cloud_name: "cuenta-test", api_key: "key", api_secret: "secret" },
 }));
-vi.mock("../lib/cloudinary.js", () => ({
+vi.mock("../shared/cloudinary.js", () => ({
   default: {
     uploader: { upload: uploadMock, destroy: destroyMock },
     utils: { private_download_url: signMock },
@@ -22,7 +22,7 @@ vi.mock("../lib/cloudinary.js", () => ({
   platformAccountConfigured: () => true,
 }));
 
-const prisma = (await import("../lib/prisma.js")).default;
+const prisma = (await import("../shared/prisma.js")).default;
 const { app } = await import("../app.js");
 const { OrderModel } = await import("../services/orders/index.js");
 const { OrderReceiptModel } = await import("../services/orders/receipts.js");
@@ -38,7 +38,7 @@ let cookie;
 let staffCookie;
 let shopcoCookie;
 
-// Bytes reales de cada formato: el sniff de `middleware/upload.js` los mira, así
+// Bytes reales de cada formato: el sniff de `shared/middleware/upload.js` los mira, así
 // que un fixture con contenido inventado no pasaría (que es justamente el punto).
 const JPEG = Buffer.concat([
   Buffer.from([0xff, 0xd8, 0xff, 0xe0]),

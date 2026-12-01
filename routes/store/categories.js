@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { StoreCategoriesController } from "../../controllers/store/categories.js";
-import { validate } from "../../middleware/validate.js";
+import { validate } from "../../shared/middleware/validate.js";
 import { validateId } from "../../schemas/id.schema.js";
 import { categoryQuery } from "../../schemas/category.schema.js";
 import { optionalStoreAuth } from "../../middleware/auth.js";

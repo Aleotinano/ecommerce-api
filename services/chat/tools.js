@@ -28,7 +28,7 @@ import { ProductModel } from "../productos.js";
 import { CategoryModel } from "../categories.js";
 import { OrderModel } from "../orders/index.js";
 import { TenantAttributeModel } from "../tenant-attributes.js";
-import { getProductPrice, resolveVariantForProduct } from "../../helpers/price.js";
+import { getProductPrice, resolveVariantForProduct } from "../../shared/price.js";
 import {
   DEFAULT_SALE_UNIT,
   QUANTITY_DECIMALS,
@@ -36,12 +36,12 @@ import {
   isValidQuantity,
   roundQuantity,
   saleUnitLabel,
-} from "../../helpers/sale-unit.js";
+} from "../../shared/sale-unit.js";
 import {
   TOOL_DEFINITIONS,
   AUTHENTICATED_TOOLS,
   CHANNEL_ORDER_TOOLS,
-} from "../../lib/llm/tools/schema.js";
+} from "../../shared/llm/tools/schema.js";
 
 const SEARCH_LIMIT = 8;
 
@@ -64,7 +64,7 @@ const attributesMatch = (variantAttrs = {}, requested = {}) =>
 /**
  * Normaliza el argumento `attributes` que propone el LLM: puede venir como objeto
  * (Anthropic) o como JSON string (Gemini serializa los object sin properties, ver
- * lib/llm/providers/gemini.js). Cualquier cosa no parseable se trata como "sin
+ * shared/llm/providers/gemini.js). Cualquier cosa no parseable se trata como "sin
  * filtro" — el flujo de desambiguación pide los atributos de nuevo.
  */
 const parseRequestedAttributes = (value) => {

@@ -2,11 +2,11 @@ import { VariantModel } from "../services/variants.js";
 import {
   deleteCloudinaryImage,
   uploadImageToCloudinary,
-} from "../lib/imageManager.js";
+} from "../shared/imageManager.js";
 import {
   cleanupUploadedImage,
   getUploadedImageFile,
-} from "../middleware/upload.js";
+} from "../shared/middleware/upload.js";
 
 const VARIANT_IMAGE_ENTITY = "variants";
 

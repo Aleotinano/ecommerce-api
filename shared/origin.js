@@ -1,4 +1,4 @@
-// Orígenes de desarrollo local. Vive acá y no dentro de middleware/cors.js porque
+// Orígenes de desarrollo local. Vive acá y no dentro de shared/middleware/cors.js porque
 // lo consultan dos lugares que TIENEN que coincidir: el bypass de CORS y los
 // atributos de la cookie del carrito de invitado (middleware/guestCart.js). Si
 // uno acepta un origen que el otro considera ajeno, el catálogo carga pero el
@@ -45,7 +45,7 @@ export const isDevCrossSiteOrigin = (origin) => {
 // `.env` y reiniciar el backend.
 //
 // `ORIGINS` es la defensa de CSRF y no una lista de lectura (ver el comentario
-// largo de middleware/cors.js), así que el patrón afloja lo mínimo:
+// largo de shared/middleware/cors.js), así que el patrón afloja lo mínimo:
 //
 //   - el esquema es parte del patrón: `https://*.d.com` no acepta `http://`;
 //   - el puerto también: si el patrón no lo lleva, el origen tampoco;

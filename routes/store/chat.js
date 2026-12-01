@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { ChatController } from "../../controllers/store/chat.js";
-import { validate } from "../../middleware/validate.js";
+import { validate } from "../../shared/middleware/validate.js";
 import { optionalStoreAuth } from "../../middleware/auth.js";
-import { chatLimiter } from "../../middleware/rateLimit.js";
+import { chatLimiter } from "../../shared/middleware/rateLimit.js";
 import { chatMessageBody } from "../../schemas/chat.schema.js";
 
 export const storeChatRouter = Router();

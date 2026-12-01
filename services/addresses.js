@@ -1,5 +1,5 @@
-import prisma from "../lib/prisma.js";
-import { createError } from "../helpers/error.js";
+import prisma from "../shared/prisma.js";
+import { createError } from "../shared/error.js";
 
 // Tope por usuario: es un endpoint de escritura sin otro límite y una libreta
 // realista no pasa de un puñado de lugares.

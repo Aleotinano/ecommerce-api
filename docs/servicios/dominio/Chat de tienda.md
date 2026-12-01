@@ -89,7 +89,7 @@ ChatModel.sendMessage({ tenantId, user, message, history, channel, now }) -> { r
 
 ## Máquina de estados (si aplica)
 
-No hay máquina de estados conversacional. Hay un **loop agéntico** (`lib/llm/agent.js → runAgent`):
+No hay máquina de estados conversacional. Hay un **loop agéntico** (`shared/llm/agent.js → runAgent`):
 
 1. Arma `messages = [...history saneado, { role:"user", content: message }]`.
 2. `provider.runTurn({ system, messages, tools })`.
@@ -122,7 +122,7 @@ loguea y devuelve `FALLBACK_REPLY` en vez de un 500 crudo.
 - [[Redis y cache]] — backend del cost-guard (`consumeChatQuota`).
 - [[Multi-tenancy]] — `req.tenantId` resuelto por slug.
 - [[Rate limiting]] — `chatLimiter` (por IP) además del cost-guard por tenant.
-- `helpers/price.js` (`getProductPrice`), `helpers/error.js` (`createError`).
+- `shared/price.js` (`getProductPrice`), `shared/error.js` (`createError`).
 
 ## Integraciones externas
 

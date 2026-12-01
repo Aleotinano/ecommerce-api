@@ -90,7 +90,7 @@ dos superficies, no molesta.
 
 ## Instrumentación
 
-`middleware/httpLogger.js` loguea `guest`, un hash de 8 hex del guestId (nunca el valor: es un
+`shared/middleware/httpLogger.js` loguea `guest`, un hash de 8 hex del guestId (nunca el valor: es un
 secreto portador, quien lo tiene se lleva el carrito). Sirve para verificar de un vistazo que cada
 visitante tiene su propia identidad. Sacarlo cuando el testeo termine.
 

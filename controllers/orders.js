@@ -1,5 +1,5 @@
 import { OrderModel } from "../services/orders/index.js";
-import { can, PERMISSIONS } from "../lib/permissions.js";
+import { can, PERMISSIONS } from "../shared/permissions.js";
 import { OrderReceiptModel } from "../services/orders/receipts.js";
 import { staffActor } from "../services/orders/use-cases/delivery.js";
 import { evaluateOrder } from "../services/orders/state.js";
@@ -12,16 +12,16 @@ import {
 import {
   buildOrderWhatsappLink,
   buildCourierWhatsappLink,
-} from "../lib/whatsapp-link.js";
-import { sendXlsx } from "../helpers/xlsx.js";
-import { lineSubtotal, roundMoney } from "../helpers/price.js";
-import { DEFAULT_SALE_UNIT, saleUnitLabel, saleUnitStep } from "../helpers/sale-unit.js";
+} from "../shared/whatsapp-link.js";
+import { sendXlsx } from "../shared/xlsx.js";
+import { lineSubtotal, roundMoney } from "../shared/price.js";
+import { DEFAULT_SALE_UNIT, saleUnitLabel, saleUnitStep } from "../shared/sale-unit.js";
 import {
   cleanupUploadedReceipt,
   getUploadedReceiptFile,
-} from "../middleware/upload.js";
-import { logger } from "../lib/logger.js";
-import { serviceBookingOf } from "../helpers/service-booking.js";
+} from "../shared/middleware/upload.js";
+import { logger } from "../shared/logger.js";
+import { serviceBookingOf } from "../shared/service-booking.js";
 
 const log = logger.child({ module: "orders-controller" });
 
@@ -104,7 +104,7 @@ function fulfillmentOf(order) {
   };
 }
 
-// Deep-link de WhatsApp con el pedido redactado (lib/whatsapp-link.js).
+// Deep-link de WhatsApp con el pedido redactado (shared/whatsapp-link.js).
 // Best-effort, igual que el email de cambio de estado: la orden ya está creada
 // y confirmada en DB, así que un problema armando el link no puede tumbar la
 // respuesta. Devuelve null si el tenant no tiene un teléfono usable.
@@ -152,7 +152,7 @@ function buildCourierWhatsappBlock(order) {
 // catálogo A PROPÓSITO: el front ya mapea `saleUnit`/`saleUnitLabel` de un producto, y
 // dos nombres para el mismo dato terminan diciendo cosas distintas de la misma fila.
 // Se lee EN VIVO del producto, sin snapshot — igual que `nombre` e `image` acá abajo.
-// El rótulo lo computa la extensión de lib/prisma.js.
+// El rótulo lo computa la extensión de shared/prisma.js.
 function saleUnitOf(item) {
   const unit = item.product?.saleUnit ?? DEFAULT_SALE_UNIT;
   return {

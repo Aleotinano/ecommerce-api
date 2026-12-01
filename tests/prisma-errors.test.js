@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
-import prisma from "../lib/prisma.js";
-import { errorHandler } from "../middleware/errorHandler.js";
+import prisma from "../shared/prisma.js";
+import { errorHandler } from "../shared/middleware/errorHandler.js";
 import { seedTenants } from "./helpers.js";
 
 // Dos requests simultáneos pasan los dos el chequeo previo del service y el

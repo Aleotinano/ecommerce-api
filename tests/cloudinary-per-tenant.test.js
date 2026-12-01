@@ -15,7 +15,7 @@ import request from "supertest";
 process.env.SECRET_ENC_KEY ||= randomBytes(32).toString("hex");
 
 /**
- * Acá el sujeto es `lib/cloudinary.js`, así que lo que se mockea es el **paquete**
+ * Acá el sujeto es `shared/cloudinary.js`, así que lo que se mockea es el **paquete**
  * `cloudinary`, no nuestro módulo. Lo que se verifica en casi todos los casos es
  * con qué `cloud_name` se llamó al SDK: es la única evidencia real de que dos
  * tenants terminaron en cuentas distintas.
@@ -35,9 +35,9 @@ vi.mock("cloudinary", () => ({
   },
 }));
 
-const prisma = (await import("../lib/prisma.js")).default;
+const prisma = (await import("../shared/prisma.js")).default;
 const { app } = await import("../app.js");
-const { encryptSecret, decryptSecret } = await import("../lib/crypto.js");
+const { encryptSecret, decryptSecret } = await import("../shared/crypto.js");
 const {
   ENV_CREDENTIALS,
   credentialsFor,
@@ -45,9 +45,9 @@ const {
   invalidateCredentials,
   platformAccountConfigured,
   resetCredentialsCache,
-} = await import("../lib/cloudinary.js");
+} = await import("../shared/cloudinary.js");
 const { uploadImageToCloudinary, deleteCloudinaryImage } = await import(
-  "../lib/imageManager.js"
+  "../shared/imageManager.js"
 );
 const { seedTenants, seedTenantConfig, cookieFor } = await import(
   "./helpers.js"

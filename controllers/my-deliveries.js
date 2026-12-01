@@ -5,7 +5,7 @@ import {
   deliveryStateOf,
 } from "../services/orders/delivery-state.js";
 import { paymentSummary } from "../services/orders/state.js";
-import { mapsLinkFor } from "../lib/whatsapp-link.js";
+import { mapsLinkFor } from "../shared/whatsapp-link.js";
 
 // Lo que el repartidor necesita de un pedido para llevarlo y cobrarlo, y nada
 // más: sin el libro de cobros ni los blockers del panel, y sin quién del local

@@ -2,7 +2,7 @@ import { UserModel } from "../../services/users.js";
 import { CartModel } from "../../services/cart.js";
 import { DEFAULTS } from "../../config.js";
 import { GUEST_CART_COOKIE, guestCartCookieAttrs } from "../../middleware/guestCart.js";
-import { logger } from "../../lib/logger.js";
+import { logger } from "../../shared/logger.js";
 import jwt from "jsonwebtoken";
 
 export class StoreAuthController {

@@ -1,8 +1,8 @@
 import { UserModel } from "../services/users.js";
 import { DEFAULTS } from "../config.js";
 import jwt from "jsonwebtoken";
-import { isDevCrossSiteOrigin } from "../helpers/origin.js";
-import { permissionsOf } from "../lib/permissions.js";
+import { isDevCrossSiteOrigin } from "../shared/origin.js";
+import { permissionsOf } from "../shared/permissions.js";
 
 const ACCESS_TOKEN_COOKIE = "access_token";
 const ACCESS_TOKEN_MAX_AGE = 1000 * 60 * 60 * 8; // 8 h, igual que el JWT
@@ -36,7 +36,7 @@ const isProd = DEFAULTS.NODE_ENV === "production";
  * browsers tratan a localhost como contexto seguro — no hace falta TLS local.
  *
  * Lo que esto cambia: `Strict` era la defensa de CSRF de este backend — no hay
- * middleware de CSRF en ningún lado (ver middleware/cors.js). Con `None` la
+ * middleware de CSRF en ningún lado (ver shared/middleware/cors.js). Con `None` la
  * defensa pasa a ser el allowlist de `ORIGINS`: un origen no listado se come un
  * 403 en el preflight, y como la API sólo parsea JSON, un POST de formulario
  * cross-site —el único que no preflightea— no llega a ningún handler con un body
@@ -143,7 +143,7 @@ export class usersController {
           email: data.email,
           role: data.role,
           // Lo que el panel puede mostrar: arma el menú y protege cada página con
-          // esta lista (la misma que valida cada endpoint, lib/permissions.js).
+          // esta lista (la misma que valida cada endpoint, shared/permissions.js).
           permissions: data.permissions,
           tenantId: data.tenantId,
         },

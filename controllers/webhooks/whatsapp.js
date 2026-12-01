@@ -12,7 +12,7 @@
  * - Modulo inactivo si faltan env vars: respondemos 200 sin procesar.
  */
 import { DEFAULTS } from "../../config.js";
-import { logger } from "../../lib/logger.js";
+import { logger } from "../../shared/logger.js";
 import { isValidSignature } from "../../services/whatsapp/signature.js";
 import {
   extractTextMessages,

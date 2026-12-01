@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { coordsFromMapsUrl } from "../lib/maps-url.js";
+import { coordsFromMapsUrl } from "../shared/maps-url.js";
 
 describe("coordsFromMapsUrl", () => {
   it.each([

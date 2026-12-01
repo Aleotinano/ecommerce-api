@@ -2,9 +2,9 @@ import { Router } from "express";
 import { mercadopagoController } from "../controllers/mercadopago.js";
 import { verifyToken } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/permission.js";
-import { PERMISSIONS } from "../lib/permissions.js";
-import { validate } from "../middleware/validate.js";
-import { webhookLimiter } from "../middleware/rateLimit.js";
+import { PERMISSIONS } from "../shared/permissions.js";
+import { validate } from "../shared/middleware/validate.js";
+import { webhookLimiter } from "../shared/middleware/rateLimit.js";
 import { validateId } from "../schemas/id.schema.js";
 
 export const mercadopagoRouter = Router();

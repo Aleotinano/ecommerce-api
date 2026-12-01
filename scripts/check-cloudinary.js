@@ -1,6 +1,6 @@
 import "dotenv/config";
 
-import prisma from "../lib/prisma.js";
+import prisma from "../shared/prisma.js";
 import { DEFAULTS } from "../config.js";
 import {
   ENV_CREDENTIALS,
@@ -8,7 +8,7 @@ import {
   isEnvAccount,
   platformAccountConfigured,
   verifyCredentials,
-} from "../lib/cloudinary.js";
+} from "../shared/cloudinary.js";
 
 /**
  * Diagnóstico de Cloudinary: qué cuenta va a usar cada tenant, y si esa cuenta

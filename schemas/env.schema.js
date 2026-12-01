@@ -4,7 +4,7 @@ import {
   isWildcardEntry,
   parseOriginList,
   parseOriginPattern,
-} from "../helpers/origin.js";
+} from "../shared/origin.js";
 
 const envShape = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
@@ -16,7 +16,7 @@ const envShape = z.object({
   // El default "0" es el correcto en local, donde no hay nadie adelante.
   //
   // Sin esto, detrás de un reverse proxy `req.ip` es la IP del proxy y los cinco
-  // rate limiters de middleware/rateLimit.js meten a TODOS los visitantes en el
+  // rate limiters de shared/middleware/rateLimit.js meten a TODOS los visitantes en el
   // mismo balde. Ver docs/DEPLOY.md.
   TRUST_PROXY: z.string().default("0"),
 
@@ -51,7 +51,7 @@ const envShape = z.object({
   // acá para que exista en un solo lugar y aparezca en `.env.example`.
   MP_WEBHOOK_SECRET: z.string().min(1).optional(),
   // Cuenta de Cloudinary de la PLATAFORMA. Opcionales a propósito: cada cliente de
-  // producción carga la suya en `TenantConfig` (ver lib/cloudinary.js), así que un
+  // producción carga la suya en `TenantConfig` (ver shared/cloudinary.js), así que un
   // deploy donde todas las tiendas tienen cuenta propia no necesita ninguna acá — y
   // dejarlas vacías es lo que garantiza que ningún archivo de un cliente pueda
   // terminar en nuestra cuenta por accidente.
@@ -64,7 +64,7 @@ const envShape = z.object({
   CLOUDINARY_API_SECRET: z.string().min(1).optional(),
   // Alias de las tres de arriba: es la línea que el dashboard de Cloudinary da para
   // copiar y pegar. Las explícitas le ganan (ver `ENV_CREDENTIALS` en
-  // lib/cloudinary.js). El prefijo se valida acá porque el SDK tira
+  // shared/cloudinary.js). El prefijo se valida acá porque el SDK tira
   // `Invalid CLOUDINARY_URL protocol` desde el import y eso deja el server sin
   // arrancar por una variable que es opcional.
   CLOUDINARY_URL: z
@@ -81,7 +81,7 @@ const envShape = z.object({
   // Secreto compartido con el SERVIDOR del frontend (no con el browser). Las tres
   // lecturas que hace el SSR lo mandan en `X-SSR-Key` y eso las manda al balde de
   // rate limit de máquina, mucho más alto que el de una persona
-  // (middleware/rateLimit.js).
+  // (shared/middleware/rateLimit.js).
   //
   // Opcional a propósito: sin ella se cae a distinguir por el header `Origin`, que
   // es lo que se hacía antes y funciona, sólo que se puede omitir con curl.
@@ -163,7 +163,7 @@ const envShape = z.object({
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
   WHATSAPP_GRAPH_API_VERSION: z.string().default("v21.0"),
   // Clave para cifrar los secretos per-tenant en reposo (access token de WhatsApp
-  // y credenciales de Cloudinary del cliente; AES-256-GCM, ver lib/crypto.js).
+  // y credenciales de Cloudinary del cliente; AES-256-GCM, ver shared/crypto.js).
   // 32 bytes en hex (64 chars) o base64. Sin ella no se guardan ni se usan
   // secretos de DB (se cae a la cuenta / token global de env).
   //
@@ -175,7 +175,7 @@ const envShape = z.object({
 
 // En producción, `ORIGINS` vacía no degrada nada: **rechaza todas** las requests
 // de browser, porque fuera de dev no hay ningún origen permitido por default
-// (middleware/cors.js). Y hasta acá la app arrancaba igual, así que el síntoma era
+// (shared/middleware/cors.js). Y hasta acá la app arrancaba igual, así que el síntoma era
 // un panel entero muerto con un error de CORS y ninguna pista de por qué.
 //
 // Fallar al arrancar es más ruidoso y mucho más barato de diagnosticar: el

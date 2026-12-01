@@ -9,9 +9,9 @@
  * Sin Redis no podemos contar: devolvemos `true` (permitimos). El cost-guard del
  * chat ya degrada CERRADO por tenant, asi que el gasto de LLM sigue protegido.
  */
-import { getRedis } from "../../lib/redis.js";
-import { tenantNs } from "../../lib/cache.js";
-import { logger } from "../../lib/logger.js";
+import { getRedis } from "../../shared/redis.js";
+import { tenantNs } from "../../shared/cache.js";
+import { logger } from "../../shared/logger.js";
 
 const log = logger.child({ module: "whatsapp:rate-limit" });
 

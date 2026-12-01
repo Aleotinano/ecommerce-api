@@ -16,7 +16,7 @@ beforeAll(async () => {
   vi.resetModules();
 
   ({ app } = await import("../app.js"));
-  prisma = (await import("../lib/prisma.js")).default;
+  prisma = (await import("../shared/prisma.js")).default;
   const { seedTenants, seedTenantConfig, cookieFor } = await import("./helpers.js");
 
   ({ acme } = await seedTenants());

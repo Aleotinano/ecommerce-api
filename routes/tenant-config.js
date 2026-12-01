@@ -3,12 +3,12 @@ import { TenantConfigController } from "../controllers/tenant-config.js";
 import { verifyToken } from "../middleware/auth.js";
 import { requirePermission, requireActiveAccount } from "../middleware/permission.js";
 import { requireOwnTenantParam } from "../middleware/tenant.js";
-import { PERMISSIONS } from "../lib/permissions.js";
-import { validate } from "../middleware/validate.js";
+import { PERMISSIONS } from "../shared/permissions.js";
+import { validate } from "../shared/middleware/validate.js";
 import {
   uploadImage,
   normalizeMultipartBody,
-} from "../middleware/upload.js";
+} from "../shared/middleware/upload.js";
 import {
   getTenantConfig,
   updateTenantConfig,

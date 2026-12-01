@@ -8,13 +8,13 @@ lado: backend
 # Crypto
 
 > [!todo] Pendiente de documentar
-> Stub generado en Fase 3. Fuentes a leer: `lib/crypto.js`. Cifrado AES-256-GCM usado para guardar el
+> Stub generado en Fase 3. Fuentes a leer: `shared/crypto.js`. Cifrado AES-256-GCM usado para guardar el
 > access token por tenant de [[WhatsApp]] (`TenantConfig.whatsappAccessToken`). Capturar: parseo/
 > validación de la clave, env requerido, formato del payload cifrado. `estado: TBD` (ver convención en
 > [[App]]).
 >
 > **Corrección (2026-07-22):** "derivación de clave" es impreciso — `getKey`
-> (`lib/crypto.js:22-41`) **no deriva nada** (no hay KDF tipo scrypt/pbkdf2/HKDF): toma
+> (`shared/crypto.js:22-41`) **no deriva nada** (no hay KDF tipo scrypt/pbkdf2/HKDF): toma
 > `process.env.WHATSAPP_TOKEN_ENC_KEY` tal cual y lo interpreta directamente como 32 bytes, en hex
 > (64 chars) o base64, validando el largo. Al redactar el doc, hablar de "parseo/validación" de la
 > clave, no de "derivación".

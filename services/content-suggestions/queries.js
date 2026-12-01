@@ -1,4 +1,4 @@
-import prisma from "../../lib/prisma.js";
+import prisma from "../../shared/prisma.js";
 
 /**
  * Trae los datos necesarios para elegir el producto a destacar:

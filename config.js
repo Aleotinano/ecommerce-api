@@ -1,6 +1,6 @@
 import "dotenv/config";
 
-import { parseOriginList } from "./helpers/origin.js";
+import { parseOriginList } from "./shared/origin.js";
 import { envSchema } from "./schemas/env.schema.js";
 
 const env = envSchema.parse(process.env);

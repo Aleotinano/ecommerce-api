@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import express from "express";
 import request from "supertest";
 
-// El bypass de localhost de middleware/cors.js sólo existe fuera de producción y
+// El bypass de localhost de shared/middleware/cors.js sólo existe fuera de producción y
 // hasta acá no lo ejercitaba NINGUNA suite: tests/production-mode.test.js fuerza
 // "production" y el resto corre en "test", donde la rama se toma pero nadie
 // afirma sobre ella. El agujero se notó cuando `mesa-dulce.localhost:3000` —la
@@ -18,7 +18,7 @@ describe("modo desarrollo", () => {
     vi.stubEnv("ORIGINS", "https://panel.produccion.test");
     vi.resetModules();
 
-    ({ middleWare } = await import("../middleware/cors.js"));
+    ({ middleWare } = await import("../shared/middleware/cors.js"));
   });
 
   afterAll(() => {
@@ -30,7 +30,7 @@ describe("modo desarrollo", () => {
     const app = express();
     app.use(cors);
     app.get("/health", (req, res) => res.json({ status: "ok" }));
-    // Misma forma de respuesta que middleware/errorHandler.js, para poder
+    // Misma forma de respuesta que shared/middleware/errorHandler.js, para poder
     // afirmar sobre el `code` sin arrastrar acá el logger real.
     app.use((err, _req, res, _next) =>
       res

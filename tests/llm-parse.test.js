@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseLlmJson } from "../lib/llm/parse.js";
+import { parseLlmJson } from "../shared/llm/parse.js";
 
 describe("parseLlmJson", () => {
   it("parsea JSON limpio", () => {

@@ -7,10 +7,10 @@
  * IMPORTANTE: solo se debe llamar a `consumeLlmQuota` cuando efectivamente se va a
  * invocar el LLM. Un cache/DB hit no consume cuota.
  */
-import { getRedis } from "../../lib/redis.js";
-import { tenantNs } from "../../lib/cache.js";
-import { logger } from "../../lib/logger.js";
-import { createError } from "../../helpers/error.js";
+import { getRedis } from "../../shared/redis.js";
+import { tenantNs } from "../../shared/cache.js";
+import { logger } from "../../shared/logger.js";
+import { createError } from "../../shared/error.js";
 
 /** Tope diario de generaciones con LLM por tenant. Alto: solo frena el abuso. */
 export const DAILY_LLM_LIMIT = 15;

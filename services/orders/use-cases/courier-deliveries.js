@@ -2,8 +2,8 @@
  * «Mis envíos»: lo que ve el repartidor logueado. Solo sus pedidos, y solo lo que
  * todavía le toca: lo rendido ya no es asunto suyo.
  */
-import prisma from "../../../lib/prisma.js";
-import { roundMoney } from "../../../helpers/price.js";
+import prisma from "../../../shared/prisma.js";
+import { roundMoney } from "../../../shared/price.js";
 import {
   DELIVERY_STATES,
   ON_THE_WAY_STATES,

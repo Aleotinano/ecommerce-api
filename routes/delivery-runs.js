@@ -2,8 +2,8 @@ import { Router } from "express";
 import { DeliveryRunController } from "../controllers/delivery-runs.js";
 import { verifyToken } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/permission.js";
-import { PERMISSIONS } from "../lib/permissions.js";
-import { validate } from "../middleware/validate.js";
+import { PERMISSIONS } from "../shared/permissions.js";
+import { validate } from "../shared/middleware/validate.js";
 import { validateId } from "../schemas/id.schema.js";
 
 export const deliveryRunsRouter = Router();

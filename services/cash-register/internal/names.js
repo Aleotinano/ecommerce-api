@@ -1,4 +1,4 @@
-import prisma from "../../../lib/prisma.js";
+import prisma from "../../../shared/prisma.js";
 import { MOVEMENT_ORDER_SELECT } from "./constants.js";
 
 /** `{id, username}` de un set de ids de usuario, como Map. */

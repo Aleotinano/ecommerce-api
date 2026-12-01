@@ -9,10 +9,10 @@
  *
  * Maps NO reordena las paradas: respeta el orden que reciba. Optimizarlas es la
  * Directions API, que cobra. Por eso el orden lo decide `sortByDistanceFrom`
- * (lib/geo.js) antes de llegar acá.
+ * (shared/geo.js) antes de llegar acá.
  *
  * Módulo puro, sin efectos ni dependencias del dominio: mismo espíritu que
- * lib/geo.js.
+ * shared/geo.js.
  */
 
 // Límite de la Maps URLs API: 9 waypoints intermedios. Con el destino, 10

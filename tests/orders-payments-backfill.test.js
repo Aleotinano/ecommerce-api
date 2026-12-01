@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { readFile } from "node:fs/promises";
 
-const prisma = (await import("../lib/prisma.js")).default;
+const prisma = (await import("../shared/prisma.js")).default;
 const { derivePaymentStatus } = await import("../services/orders/state.js");
 const { seedTenants } = await import("./helpers.js");
 

@@ -81,7 +81,7 @@ Cruzado contra backend y los dos fronts. [V]
 | Campo(s) | Backend | Panel | Tienda | Veredicto |
 |---|---|---|---|---|
 | `storeName`, `storeTagline`, `storeDescription`, `contactAddress`, `socialInstagram/Tiktok/Facebook/Youtube` | — | edita | muestra | ✅ en uso |
-| `socialWhatsapp`, `contactPhone` | arma el link de WhatsApp del checkout (`lib/whatsapp-link.js:227`) | edita | muestra | ✅ en uso |
+| `socialWhatsapp`, `contactPhone` | arma el link de WhatsApp del checkout (`shared/whatsapp-link.js:227`) | edita | muestra | ✅ en uso |
 | `customerPhoneMode/Country/Area`, `currency`, `locale` | valida y formatea | edita | — | ✅ en uso |
 | `storeMode`, `paymentMethodsEnabled`, `fulfillmentMethodsEnabled`, `deposit*` | gobiernan el checkout | lee | lee | ✅ en uso |
 | `themeSections` | — | edita | lee | ✅ en uso |
@@ -103,7 +103,7 @@ nada.
 
 | # | Severidad | Problema | Dónde | Evidencia |
 |---|---|---|---|---|
-| T1 | **Alta** | **Cualquiera puede crear una tienda.** `POST /auth/register` es público, y como el SMTP está apagado, auto-verifica: la cuenta queda lista para entrar al panel al instante. Solo lo frena un rate limit de 10 por hora por IP (`middleware/rateLimit.js:280`). Contradice la decisión de producto: las cuentas de admin se entregan a mano | `routes/users.js:23`, `services/users.js:113` (`autoVerify`) | [L] |
+| T1 | **Alta** | **Cualquiera puede crear una tienda.** `POST /auth/register` es público, y como el SMTP está apagado, auto-verifica: la cuenta queda lista para entrar al panel al instante. Solo lo frena un rate limit de 10 por hora por IP (`shared/middleware/rateLimit.js:280`). Contradice la decisión de producto: las cuentas de admin se entregan a mano | `routes/users.js:23`, `services/users.js:113` (`autoVerify`) | [L] |
 | T2 | Media | **La respuesta pública de la config es la misma que la del panel.** `GET /store/config` y `GET /tenant-config/:id` (sin login) devuelven ~50 campos, incluidos `mercadoPagoUserId`, `whatsappPhoneNumberId`, `cashShiftStarts`, `orderSlaTargets` y flags internos. No son secretos, pero son datos operativos del comercio | `services/tenant-config.js:35` | [V] |
 | T3 | Media | ~20 campos editables sin efecto (tabla de arriba) | — | [V] |
 | T4 | Media | **El perfil por defecto prende la caja** (`cashRegisterEnabled: true` en `estandar`). Con caja congelada, todo tenant nuevo nace exigiendo turno abierto para cobrar en el mostrador | `services/tenant-profiles.js:64` | [L] |
@@ -132,7 +132,7 @@ nada.
 | T2 | ✅ | `/store/config` devuelve solo `STOREFRONT_FIELDS` (`services/tenant-config.js`); `GET /tenant-config/:id` pide login y que sea la tienda propia. Tests en `tests/tenant-config.test.js` («quién lee qué de la config») |
 | T3 | ✅ backend | Borrados `productVariantsEnabled` (el selector se decide por cantidad de variantes), `allowCartGuest` y `seoKeywords` (migración `20261201120000_tenant_config_drop_unused`). Las 7 columnas `theme*` **se quedan**: la tienda las lee y pisan al tema de la page-spec (`apps/storefront/lib/tenant-theme.ts`); estaban mal marcadas como sin efecto. Para la tarea 12 (front): sacar los toggles y el campo de keywords del panel, implementar `showOutOfStock`, SEO y páginas de políticas en la tienda, y ocultar Twitter/Pinterest del formulario |
 | T4 | ✅ tarea 8 | El perfil sigue naciendo con caja, pero con `CASH_DELIVERY_MODULES` apagado la caja no cuenta (`isCashRegisterOn`): no exige turno para cobrar. Al descongelar vuelve sola |
-| T5 | ✅ | `helpers/tenant-name.js` (`storeName` y si no, `name`) en notify, update-status, settlement y los mails de users. Test: `tests/tenant-name.test.js` |
+| T5 | ✅ | `shared/tenant-name.js` (`storeName` y si no, `name`) en notify, update-status, settlement y los mails de users. Test: `tests/tenant-name.test.js` |
 | T6 | Abierto | Sin cambios (limpieza final) |
 | T7 | ✅ | Sacadas las 3 queries de existencia del tenant |
 | T8 | Se queda | Los tests crean tiendas sin config y usan esa rama; no es un bug |
@@ -397,7 +397,7 @@ Solo la tienda: `GET/DELETE /store/cart`, `POST /store/cart/:productId` (suma 1)
 | # | Severidad | Problema | Dónde | Evidencia |
 |---|---|---|---|---|
 | O1 | **Alta** | **Dos «Confirmar» seguidos creaban dos pedidos.** El carrito se leía fuera de la transacción y se vaciaba al final: los dos requests convertían el mismo carrito | `use-cases/create.js` | [V] test que fallaba |
-| O2 | Media | **Turnos vencidos en el checkout** (tarea 11): el checkout no validaba la fecha, y la validación del carrito comparaba solo el día (un turno de hoy a las 10 se reservaba a las 18) | `helpers/service-booking.js`, `internal/pricing.js` | [V] test que fallaba |
+| O2 | Media | **Turnos vencidos en el checkout** (tarea 11): el checkout no validaba la fecha, y la validación del carrito comparaba solo el día (un turno de hoy a las 10 se reservaba a las 18) | `shared/service-booking.js`, `internal/pricing.js` | [V] test que fallaba |
 | O3 | Baja | El historial que ve el cliente (`timeline`) incluye las notas que escribe el equipo al cambiar de estado | `controllers/orders.js` (`customerOrderView`) | [L] — ¿son para el cliente? |
 | O4 | Baja | Plata en `Float` (`total`, `deliveryFee`, montos): se redondea en cada paso (`roundMoney`), pero sigue siendo `Float` | `prisma/schema.prisma` | Fuera del MVP |
 | O5 | — | Columnas de caja y delivery en `Order` | — | Tarea 8 (congelar) |

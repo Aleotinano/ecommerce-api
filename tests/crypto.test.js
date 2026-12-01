@@ -6,7 +6,7 @@ beforeAll(() => {
   process.env.WHATSAPP_TOKEN_ENC_KEY = randomBytes(32).toString("hex");
 });
 
-const { encryptSecret, decryptSecret } = await import("../lib/crypto.js");
+const { encryptSecret, decryptSecret } = await import("../shared/crypto.js");
 
 describe("lib/crypto", () => {
   it("hace round-trip: decrypt(encrypt(x)) === x", () => {

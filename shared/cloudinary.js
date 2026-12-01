@@ -20,7 +20,7 @@
 import { v2 as cloudinary } from "cloudinary";
 
 import prisma from "./prisma.js";
-import { createError } from "../helpers/error.js";
+import { createError } from "./error.js";
 import { decryptSecret } from "./crypto.js";
 import { logger } from "./logger.js";
 

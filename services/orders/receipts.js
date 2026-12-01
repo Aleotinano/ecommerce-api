@@ -1,14 +1,14 @@
 import path from "node:path";
 
-import prisma from "../../lib/prisma.js";
-import { createError } from "../../helpers/error.js";
-import { logger } from "../../lib/logger.js";
+import prisma from "../../shared/prisma.js";
+import { createError } from "../../shared/error.js";
+import { logger } from "../../shared/logger.js";
 import {
   deleteFile,
   putFile,
   signedUrl,
   RECEIPT_RETENTION_MONTHS,
-} from "../../lib/storage/index.js";
+} from "../../shared/storage/index.js";
 
 const log = logger.child({ module: "order-receipts" });
 

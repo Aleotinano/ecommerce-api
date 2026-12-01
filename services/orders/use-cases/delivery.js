@@ -7,9 +7,9 @@
  * Todo lo puede marcar el panel. El repartidor, desde «Mis envíos», marca un
  * subconjunto y solo sobre lo suyo: eso es el `actor` (ver `courierActor`).
  */
-import prisma from "../../../lib/prisma.js";
-import { createError } from "../../../helpers/error.js";
-import { coordsFromMapsUrl } from "../../../lib/maps-url.js";
+import prisma from "../../../shared/prisma.js";
+import { createError } from "../../../shared/error.js";
+import { coordsFromMapsUrl } from "../../../shared/maps-url.js";
 import { invalidateProductsCache } from "../../productos.js";
 import { paymentSummary } from "../state.js";
 import { assertDeliveryAction, assertRunCanDepart } from "../delivery-state.js";

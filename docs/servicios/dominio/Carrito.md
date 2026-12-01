@@ -38,7 +38,7 @@ Fuente: `prisma/schema.prisma` (modelos `Cart`, `CartItem`).
   Para PRODUCTO, si no viene `variantId` se resuelve la variante **default**
   (`resolveVariantForProduct`); `400 VARIANT_REQUIRED` solo si el producto no tiene ninguna variante
   activa todavía (alta en 2 pasos). Prohibido para COMBO (`400 PRODUCT_IS_COMBO` — usar `addCombo`).
-  Chequea stock vía `helpers/price.js:resolveProductStock` antes de incrementar.
+  Chequea stock vía `shared/price.js:resolveProductStock` antes de incrementar.
 - **`CartModel.addCombo({ tenantId, userId, guestId, comboProductId, selection })`**: valida la
   selección contra la whitelist del combo (`services/combos.js:validateComboSelection`, compartida
   con [[Órdenes]]) y guarda `comboSelection` serializado en la única `CartItem` del combo. Volver a

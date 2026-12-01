@@ -2,7 +2,7 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/index.js";
 import { DEFAULTS } from "../config.js";
-import { saleUnitLabel, saleUnitStep } from "../helpers/sale-unit.js";
+import { saleUnitLabel, saleUnitStep } from "./sale-unit.js";
 
 const connectionString = DEFAULTS.DATABASE_URL;
 

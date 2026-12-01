@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 
-import { roundMoney } from "../../helpers/price.js";
+import { roundMoney } from "../../shared/price.js";
 import {
   MONEY_FORMAT,
   DATETIME_FORMAT,
@@ -9,7 +9,7 @@ import {
   isoDay,
   styleHeader,
   toWallClock,
-} from "../../helpers/xlsx.js";
+} from "../../shared/xlsx.js";
 import { signedAmount, summarizeMovements } from "./math.js";
 import { shiftLabel } from "./shifts.js";
 

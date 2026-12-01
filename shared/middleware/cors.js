@@ -1,11 +1,11 @@
 import cors from "cors";
-import { DEFAULTS } from "../config.js";
-import { createError } from "../helpers/error.js";
+import { DEFAULTS } from "../../config.js";
+import { createError } from "../error.js";
 import {
   compileOrigins,
   isLocalhostOrigin,
   matchesOrigin,
-} from "../helpers/origin.js";
+} from "../origin.js";
 
 const ACCEPTED_ORIGINS = DEFAULTS.ORIGINS;
 const isProd = DEFAULTS.NODE_ENV === "production";
@@ -20,7 +20,7 @@ const PREFLIGHT_MAX_AGE = 86400;
 // cualquier SUBDOMINIO de localhost, que es como se entra a un tenant en dev:
 // `http://mesa-dulce.localhost:3000`. Sin eso, el storefront multi-tenant local
 // caía a la lista de ORIGINS —que enumera puertos de localhost pelado— y todo
-// /store/* moría en el preflight con 403. Ver helpers/origin.js.
+// /store/* moría en el preflight con 403. Ver shared/origin.js.
 //
 // Esto NO toca producción: la puerta sigue siendo `!isProd` unas líneas más
 // abajo, así que fuera de dev un `*.localhost` se evalúa contra ORIGINS como
@@ -50,7 +50,7 @@ const NO_ORIGIN = false;
 
 export const middleWare = ({ acceptedOrigins = ACCEPTED_ORIGINS } = {}) => {
   // Los orígenes exactos se separan de los patrones UNA vez, al montar el
-  // middleware, y no en cada request. Ver helpers/origin.js.
+  // middleware, y no en cada request. Ver shared/origin.js.
   const compiled = compileOrigins(acceptedOrigins);
 
   return cors({

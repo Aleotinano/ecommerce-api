@@ -8,10 +8,10 @@
  * a la vez sin problema: la clave única (tenantId, source, externalId) hace que
  * importar dos veces la misma ventana no duplique nada.
  */
-import prisma from "../../lib/prisma.js";
-import { createError } from "../../helpers/error.js";
-import { decryptSecret } from "../../lib/crypto.js";
-import { paymentClientFor } from "../../lib/mercadopago-account.js";
+import prisma from "../../shared/prisma.js";
+import { createError } from "../../shared/error.js";
+import { decryptSecret } from "../../shared/crypto.js";
+import { paymentClientFor } from "../../shared/mercadopago-account.js";
 import { isIncomingTransfer, toMovement } from "./mercadopago.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;

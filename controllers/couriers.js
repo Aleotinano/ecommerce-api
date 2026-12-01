@@ -1,8 +1,8 @@
 import { CourierModel } from "../services/couriers.js";
 import { OrderModel } from "../services/orders/index.js";
 import { collectionOf } from "../services/orders/delivery-state.js";
-import { buildMapsRoute } from "../lib/maps-route.js";
-import { buildCourierRouteLink, mapsLinkFor } from "../lib/whatsapp-link.js";
+import { buildMapsRoute } from "../shared/maps-route.js";
+import { buildCourierRouteLink, mapsLinkFor } from "../shared/whatsapp-link.js";
 
 // Lo que el repartidor necesita de una entrega, y nada más: sin los items (no
 // los va a leer) y sin el libro de cobros, que se consume acá mismo para dejar

@@ -2,7 +2,7 @@ import { TenantConfigModel } from "../services/tenant-config.js";
 import {
   cleanupUploadedImage,
   getUploadedImageFile,
-} from "../middleware/upload.js";
+} from "../shared/middleware/upload.js";
 import { UPDATABLE_TENANT_CONFIG_FIELDS } from "../schemas/tenant-config.schema.js";
 
 export class TenantConfigController {
@@ -26,7 +26,7 @@ export class TenantConfigController {
 
       // Whitelist derivado del schema Zod: solo se persisten los campos que el
       // body trae explícitamente. `req.body` ya viene validado y con las claves
-      // desconocidas descartadas (ver middleware/validate.js).
+      // desconocidas descartadas (ver shared/middleware/validate.js).
       const data = {};
       for (const field of UPDATABLE_TENANT_CONFIG_FIELDS) {
         if (req.body[field] !== undefined) {

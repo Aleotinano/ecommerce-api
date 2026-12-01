@@ -6,7 +6,7 @@ const { uploadMock, destroyMock, signMock, CREDS } = vi.hoisted(() => ({
   signMock: vi.fn(),
   CREDS: { cloud_name: "cuenta-test", api_key: "key", api_secret: "secret" },
 }));
-vi.mock("../lib/cloudinary.js", () => ({
+vi.mock("../shared/cloudinary.js", () => ({
   default: {
     uploader: { upload: uploadMock, destroy: destroyMock },
     utils: { private_download_url: signMock },
@@ -21,13 +21,13 @@ vi.mock("../lib/cloudinary.js", () => ({
 }));
 
 // El puerto borra el temporal después de subir; en este test no hay archivo real.
-vi.mock("../lib/imageManager.js", async (importOriginal) => ({
+vi.mock("../shared/imageManager.js", async (importOriginal) => ({
   ...(await importOriginal()),
   removeLocalFile: vi.fn(),
 }));
 
-const { putFile, deleteFile, signedUrl } = await import("../lib/storage/index.js");
-const { resourceTypeFor } = await import("../lib/storage/cloudinary.js");
+const { putFile, deleteFile, signedUrl } = await import("../shared/storage/index.js");
+const { resourceTypeFor } = await import("../shared/storage/cloudinary.js");
 const { DEFAULTS } = await import("../config.js");
 
 beforeEach(() => {

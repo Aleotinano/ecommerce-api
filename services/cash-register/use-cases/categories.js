@@ -1,5 +1,5 @@
-import prisma from "../../../lib/prisma.js";
-import { createError } from "../../../helpers/error.js";
+import prisma from "../../../shared/prisma.js";
+import { createError } from "../../../shared/error.js";
 import { CATEGORY_FIELDS } from "../internal/constants.js";
 import {
   DEFAULT_CASH_CATEGORIES,

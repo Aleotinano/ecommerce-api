@@ -8,12 +8,12 @@ lado: backend
 # Mailer
 
 > [!todo] Pendiente de documentar
-> Stub generado en Fase 3. Fuentes a leer: `lib/mailer.js` (`sendMail`, `buildOrderStatusEmail`, y los
+> Stub generado en Fase 3. Fuentes a leer: `shared/mailer.js` (`sendMail`, `buildOrderStatusEmail`, y los
 > builders de verificación de email). Best-effort (no rompe el flujo del caller). Lo consumen [[Órdenes]]
 > (cambio de estado) y [[Usuarios y Auth]] (verificación). `estado: TBD` (ver convención en [[App]]).
 >
 > **Corrección (2026-07-22):** "flags/modo mock de envío" es impreciso — no hay ningún flag explícito
-> tipo `MAIL_MOCK=true`. `isSmtpConfigured` (`lib/mailer.js:9-11`) decide automáticamente según si
+> tipo `MAIL_MOCK=true`. `isSmtpConfigured` (`shared/mailer.js:9-11`) decide automáticamente según si
 > `DEFAULTS.SMTP.HOST`/`PORT` están seteados; si no, `getTransporter` (línea 26-30) cae a
 > `nodemailer.createTransport({ jsonTransport: true })` — un transporte de nodemailer que no envía
 > nada de verdad. Al redactar el doc, aclarar que el fallback es automático por ausencia de env de

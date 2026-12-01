@@ -27,9 +27,9 @@
 import "dotenv/config";
 import { pathToFileURL } from "node:url";
 
-import prisma from "../lib/prisma.js";
-import { haversineKm, sortByDistanceFrom } from "../lib/geo.js";
-import { formatPhoneDisplay } from "../lib/phone.js";
+import prisma from "../shared/prisma.js";
+import { haversineKm, sortByDistanceFrom } from "../shared/geo.js";
+import { formatPhoneDisplay } from "../shared/phone.js";
 import { CourierModel } from "../services/couriers.js";
 import { elegirVariantes, seedOrdersForUser } from "./lib/seed-helpers.js";
 

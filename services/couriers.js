@@ -1,9 +1,9 @@
-import prisma from "../lib/prisma.js";
-import { createError } from "../helpers/error.js";
-import { normalizeCustomerPhone } from "../lib/phone.js";
-import { sortByDistanceFrom } from "../lib/geo.js";
+import prisma from "../shared/prisma.js";
+import { createError } from "../shared/error.js";
+import { normalizeCustomerPhone } from "../shared/phone.js";
+import { sortByDistanceFrom } from "../shared/geo.js";
 import { createPanelAccount } from "./staff.js";
-import { hashPassword } from "../helpers/password.js";
+import { hashPassword } from "../shared/password.js";
 
 const COURIER_SELECT = {
   id: true,
@@ -68,7 +68,7 @@ async function findCourierWithAccess(client, { tenantId, id }) {
 /**
  * Mismo criterio que `Order.contactPhone`: se normaliza a dígitos E.164 con la
  * característica del tenant, para que el número sirva de verdad en un link
- * `wa.me` (lib/whatsapp-link.js). A diferencia del cliente, acá SIEMPRE hace
+ * `wa.me` (shared/whatsapp-link.js). A diferencia del cliente, acá SIEMPRE hace
  * falta un teléfono usable — un repartidor sin WhatsApp no sirve para lo único
  * que existe esta tabla.
  */

@@ -7,7 +7,7 @@
  *    ningún `Cache-Control`. Sin directiva explícita, cada intermediario (browser,
  *    proxy, CDN) aplica su propia heurística: el catálogo del cliente puede quedar
  *    servido desde disco sin siquiera revalidar. El cache real de este backend es
- *    Redis (ver `lib/cache.js`), invalidado en cada escritura; el HTTP no debe
+ *    Redis (ver `shared/cache.js`), invalidado en cada escritura; el HTTP no debe
  *    agregar una segunda capa que el write no puede invalidar.
  *
  * 2. **Aislamiento por tenant.** El tenant viaja en el header `X-Tenant-Slug`

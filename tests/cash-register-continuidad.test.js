@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import request from "supertest";
 
-const prisma = (await import("../lib/prisma.js")).default;
+const prisma = (await import("../shared/prisma.js")).default;
 const { Prisma } = await import("../generated/prisma/index.js");
 const { app } = await import("../app.js");
 const { CashRegisterModel } = await import("../services/cash-register/index.js");

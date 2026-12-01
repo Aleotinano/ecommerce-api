@@ -6,7 +6,7 @@ import { z } from "zod";
 // revisión (`orderReview`), schemas/order.schema.js.
 //
 // Acá solo se valida la FORMA. Si el producto es un servicio, si pide destinatario o
-// si la fecha ya pasó lo decide `resolveServiceBooking` (helpers/service-booking.js),
+// si la fecha ya pasó lo decide `resolveServiceBooking` (shared/service-booking.js),
 // que es quien conoce el producto.
 
 // Mismo patrón que `cashSchedule` (services/cash-register-schedule.js).

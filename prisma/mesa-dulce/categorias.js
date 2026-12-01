@@ -5,9 +5,9 @@
 import "dotenv/config";
 import { pathToFileURL } from "node:url";
 
-import prisma from "../../lib/prisma.js";
+import prisma from "../../shared/prisma.js";
 import { CategoryModel } from "../../services/categories.js";
-import { closeRedis } from "../../lib/redis.js";
+import { closeRedis } from "../../shared/redis.js";
 import { cld } from "../lib/seed-helpers.js";
 
 const TENANT_SLUG = "mesa-dulce";

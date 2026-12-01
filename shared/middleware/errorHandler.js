@@ -1,5 +1,5 @@
-import { DEFAULTS } from "../config.js";
-import { logger } from "../lib/logger.js";
+import { DEFAULTS } from "../../config.js";
+import { logger } from "../logger.js";
 
 // Errores de Prisma que son del cliente y no del server. Los services chequean
 // antes (nombre repetido, registro inexistente), pero dos requests simultáneos

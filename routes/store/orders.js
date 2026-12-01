@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { OrderController } from "../../controllers/orders.js";
-import { validate } from "../../middleware/validate.js";
+import { validate } from "../../shared/middleware/validate.js";
 import { validateId } from "../../schemas/id.schema.js";
 import {
   orderQuery,
@@ -12,8 +12,8 @@ import { resolveCartOwner } from "../../middleware/guestCart.js";
 import {
   orderTrackLimiter,
   guestCheckoutLimiter,
-} from "../../middleware/rateLimit.js";
-import { createError } from "../../helpers/error.js";
+} from "../../shared/middleware/rateLimit.js";
+import { createError } from "../../shared/error.js";
 
 export const storeOrdersRouter = Router();
 

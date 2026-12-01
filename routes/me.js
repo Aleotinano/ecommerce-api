@@ -3,8 +3,8 @@ import { MyDeliveriesController } from "../controllers/my-deliveries.js";
 import { CourierModel } from "../services/couriers.js";
 import { verifyToken } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/permission.js";
-import { PERMISSIONS } from "../lib/permissions.js";
-import { validate } from "../middleware/validate.js";
+import { PERMISSIONS } from "../shared/permissions.js";
+import { validate } from "../shared/middleware/validate.js";
 import { orderDelivered, orderDeliveryFailed } from "../schemas/order.schema.js";
 import { validateId } from "../schemas/id.schema.js";
 

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { createError } from "../helpers/error.js";
+import { createError } from "./error.js";
 
 const MAX_LEN = 40;
 const MIN_LEN = 3;

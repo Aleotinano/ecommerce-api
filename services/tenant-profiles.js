@@ -1,4 +1,4 @@
-import { createError } from "../helpers/error.js";
+import { createError } from "../shared/error.js";
 
 /**
  * Perfiles de flujo de venta: el "kit de arranque" de la configuración de un

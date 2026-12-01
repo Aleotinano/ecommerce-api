@@ -1,5 +1,5 @@
-import prisma from "../lib/prisma.js";
-import { createError } from "../helpers/error.js";
+import prisma from "../shared/prisma.js";
+import { createError } from "../shared/error.js";
 
 /**
  * Corta las rutas de COMPRA del storefront cuando el tenant es una carta.

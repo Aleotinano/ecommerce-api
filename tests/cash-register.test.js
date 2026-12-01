@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
 import ExcelJS from "exceljs";
 
-const prisma = (await import("../lib/prisma.js")).default;
+const prisma = (await import("../shared/prisma.js")).default;
 const { app } = await import("../app.js");
 const { CashRegisterModel, DEFAULT_CASH_CATEGORIES } = await import(
   "../services/cash-register/index.js"

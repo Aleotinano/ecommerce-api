@@ -2,8 +2,8 @@ import { ORDER_STATUS_KEYS } from "./constants.js";
 import { getStatusMeta } from "../orders/statuses.js";
 import { getOrderUnits, isCompletedOrder } from "./order-helpers.js";
 import { round } from "./utils.js";
-import { lineSubtotal } from "../../helpers/price.js";
-import { roundQuantity } from "../../helpers/sale-unit.js";
+import { lineSubtotal } from "../../shared/price.js";
+import { roundQuantity } from "../../shared/sale-unit.js";
 
 // Acá queda SOLO el color: es un token de este panel, no del dominio (el listado
 // de órdenes pinta los mismos estados con otra paleta). El nombre sale del
@@ -149,7 +149,7 @@ const resolveProductLabel = ({ product, metrics, isTopSeller, lowStockThreshold 
     return { key: "best_seller", label: "mas vendido", tone: "danger" };
   }
 
-  // SERVICIO: sin stock, igual que COMBO (ver helpers/price.js).
+  // SERVICIO: sin stock, igual que COMBO (ver shared/price.js).
   if (product.type === "COMBO" || product.type === "SERVICIO") {
     if (metrics.unitsSold === 0 && product.isActive) {
       return { key: "forgotten", label: "olvidado", tone: "info" };

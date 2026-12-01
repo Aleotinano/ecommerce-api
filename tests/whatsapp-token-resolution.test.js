@@ -9,11 +9,11 @@ process.env.WHATSAPP_ACCESS_TOKEN = ENV_TOKEN;
 
 // Mock de prisma: solo nos interesa tenantConfig.findUnique.
 const { findUniqueMock } = vi.hoisted(() => ({ findUniqueMock: vi.fn() }));
-vi.mock("../lib/prisma.js", () => ({
+vi.mock("../shared/prisma.js", () => ({
   default: { tenantConfig: { findUnique: findUniqueMock } },
 }));
 
-const { encryptSecret } = await import("../lib/crypto.js");
+const { encryptSecret } = await import("../shared/crypto.js");
 const { resolveTenantByPhoneNumberId } = await import(
   "../services/whatsapp/tenant-resolver.js"
 );

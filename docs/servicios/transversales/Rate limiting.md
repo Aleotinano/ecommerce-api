@@ -8,7 +8,7 @@ lado: backend
 # Rate limiting
 
 > [!todo] Pendiente de documentar
-> Stub generado en Fase 3. Fuentes a leer: `middleware/rateLimit.js`. Distinguir de los cost-guards de
+> Stub generado en Fase 3. Fuentes a leer: `shared/middleware/rateLimit.js`. Distinguir de los cost-guards de
 > aplicación (`services/chat/cost-guard.js`, `services/content-suggestions/cost-guard.js`,
 > `services/whatsapp/rate-limit.js`), que son límites por tenant/identidad a nivel servicio, no el
 > middleware HTTP. `estado: TBD` (ver convención en [[App]]).

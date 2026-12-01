@@ -1,23 +1,23 @@
-import prisma from "../lib/prisma.js";
-import { PANEL_ROLES, permissionsOf } from "../lib/permissions.js";
-import { hashPassword, verifyPassword } from "../helpers/password.js";
-import { createError } from "../helpers/error.js";
-import { slugify, suggestSlugAlternatives } from "../lib/slug.js";
+import prisma from "../shared/prisma.js";
+import { PANEL_ROLES, permissionsOf } from "../shared/permissions.js";
+import { hashPassword, verifyPassword } from "../shared/password.js";
+import { createError } from "../shared/error.js";
+import { slugify, suggestSlugAlternatives } from "../shared/slug.js";
 import {
   generateEmailVerificationToken,
   hashToken,
-} from "../lib/tokens.js";
-import { sendMail, buildVerificationEmail, isSmtpConfigured } from "../lib/mailer.js";
-import { normalizeCustomerPhone } from "../lib/phone.js";
+} from "../shared/tokens.js";
+import { sendMail, buildVerificationEmail, isSmtpConfigured } from "../shared/mailer.js";
+import { normalizeCustomerPhone } from "../shared/phone.js";
 import {
   DEFAULT_TENANT_PROFILE,
   resolveProfile,
 } from "./tenant-profiles.js";
 import { CashRegisterModel } from "./cash-register/index.js";
-import { logger } from "../lib/logger.js";
+import { logger } from "../shared/logger.js";
 import jwt from "jsonwebtoken";
 import { DEFAULTS } from "../config.js";
-import { TENANT_NAME_SELECT, tenantDisplayName } from "../helpers/tenant-name.js";
+import { TENANT_NAME_SELECT, tenantDisplayName } from "../shared/tenant-name.js";
 import { assertPanelEmailAvailable } from "./staff.js";
 
 const log = logger.child({ module: "users" });

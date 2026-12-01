@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
-import prisma from "../lib/prisma.js";
+import prisma from "../shared/prisma.js";
 import { app } from "../app.js";
-import { hashPassword } from "../helpers/password.js";
+import { hashPassword } from "../shared/password.js";
 import { StaffModel } from "../services/staff.js";
 import { seedTenants, seedTenantConfig, cookieFor } from "./helpers.js";
 

@@ -8,7 +8,7 @@ const { generateMock, quotaMock } = vi.hoisted(() => ({
   generateMock: vi.fn(),
   quotaMock: vi.fn(),
 }));
-vi.mock("../lib/llm/providers/gemini.js", () => ({
+vi.mock("../shared/llm/providers/gemini.js", () => ({
   geminiProvider: { model: "test-model", generate: generateMock },
 }));
 vi.mock("../services/content-suggestions/cost-guard.js", () => ({
@@ -16,7 +16,7 @@ vi.mock("../services/content-suggestions/cost-guard.js", () => ({
   DAILY_LLM_LIMIT: 15,
 }));
 
-const prisma = (await import("../lib/prisma.js")).default;
+const prisma = (await import("../shared/prisma.js")).default;
 const { app } = await import("../app.js");
 const { seedTenants, seedTenantConfig, cookieFor } = await import("./helpers.js");
 
@@ -172,7 +172,7 @@ describe("POST /content-suggestions/products/:productId/generate", () => {
   });
 
   it("tope diario alcanzado → 429 LLM_DAILY_LIMIT", async () => {
-    const { createError } = await import("../helpers/error.js");
+    const { createError } = await import("../shared/error.js");
     quotaMock.mockRejectedValue(
       createError("limite", "LLM_DAILY_LIMIT", 429)
     );

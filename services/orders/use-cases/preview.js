@@ -9,9 +9,9 @@
  * un precio que cambió hace un minuto se reflejan igual acá que en el POST que
  * confirma el pedido.
  */
-import prisma from "../../../lib/prisma.js";
+import prisma from "../../../shared/prisma.js";
 import { priceItems } from "../internal/pricing.js";
-import { serviceBookingOf } from "../../../helpers/service-booking.js";
+import { serviceBookingOf } from "../../../shared/service-booking.js";
 
 /**
  * Pricea las líneas de un carrito con `priceItems`. Lo usan la cotización de envío

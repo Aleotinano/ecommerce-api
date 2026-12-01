@@ -7,8 +7,8 @@
 //   node prisma/maikai/index.js
 import "dotenv/config";
 
-import prisma from "../../lib/prisma.js";
-import { closeRedis } from "../../lib/redis.js";
+import prisma from "../../shared/prisma.js";
+import { closeRedis } from "../../shared/redis.js";
 import { seedMaikaiCategorias } from "./categorias.js";
 import { seedMaikaiProductos } from "./productos.js";
 import { seedMaikaiConfig } from "./config.js";

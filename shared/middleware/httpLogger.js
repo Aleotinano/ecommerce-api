@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import pinoHttp from "pino-http";
-import { logger } from "../lib/logger.js";
+import { logger } from "../logger.js";
 
 // Identidad del carrito de invitado en el log de acceso. Entró para diagnosticar el
 // incidente de carritos compartidos (docs/INCIDENTE_CARRITO_COMPARTIDO.md — que

@@ -1,5 +1,5 @@
-import prisma from "../../lib/prisma.js";
-import { isCashRegisterOn } from "../../helpers/cash-register.js";
+import prisma from "../../shared/prisma.js";
+import { isCashRegisterOn } from "../../shared/cash-register.js";
 
 export const Data = async ({ tenantId, currentStart, now, previousStart }) => {
   const [

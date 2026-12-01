@@ -1,9 +1,9 @@
-import prisma from "../lib/prisma.js";
+import prisma from "../shared/prisma.js";
 import { getPreference, getPayment } from "../config/mercadopago.js";
-import { getBackUrls, getPaymentMethods } from "../helpers/mercadopago.js";
-import { createError } from "../helpers/error.js";
+import { getBackUrls, getPaymentMethods } from "../shared/mercadopago.js";
+import { createError } from "../shared/error.js";
 import { DEFAULTS } from "../config.js";
-import { logger } from "../lib/logger.js";
+import { logger } from "../shared/logger.js";
 import { OrderModel } from "./orders/index.js";
 
 const log = logger.child({ module: "mercadopago" });

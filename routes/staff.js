@@ -2,8 +2,8 @@ import { Router } from "express";
 import { StaffController } from "../controllers/staff.js";
 import { verifyToken } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/permission.js";
-import { validate } from "../middleware/validate.js";
-import { PERMISSIONS } from "../lib/permissions.js";
+import { validate } from "../shared/middleware/validate.js";
+import { PERMISSIONS } from "../shared/permissions.js";
 import { createStaff, resetPassword, updateStaff } from "../schemas/staff.schema.js";
 import { validateId } from "../schemas/id.schema.js";
 

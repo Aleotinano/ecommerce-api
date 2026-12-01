@@ -3,14 +3,14 @@
  * corrige cantidades y completa lo que falte de entrega/pago (típico en las
  * órdenes del bot, que nacen sin nada de eso).
  */
-import prisma from "../../../lib/prisma.js";
-import { createError } from "../../../helpers/error.js";
-import { roundMoney } from "../../../helpers/price.js";
-import { normalizeCustomerPhone } from "../../../lib/phone.js";
+import prisma from "../../../shared/prisma.js";
+import { createError } from "../../../shared/error.js";
+import { roundMoney } from "../../../shared/price.js";
+import { normalizeCustomerPhone } from "../../../shared/phone.js";
 import { applyAutoAdvance } from "../state.js";
 import { orderItemsInclude } from "../internal/query.js";
 import { priceItems } from "../internal/pricing.js";
-import { serviceBookingOf } from "../../../helpers/service-booking.js";
+import { serviceBookingOf } from "../../../shared/service-booking.js";
 import { assertMethodEnabled } from "../internal/guards.js";
 import { notifyAutoAdvance } from "../internal/notify.js";
 import {

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 /**
- * El guard de middleware/betaModules.js, sin levantar la app.
+ * El guard de shared/middleware/betaModules.js, sin levantar la app.
  *
  * Lee `DEFAULTS.BETA_MODULES`, que se resuelve al importar config.js, así que cada
  * caso mockea el módulo y reimporta el guard con la caché limpia. Es un unit test
@@ -12,7 +12,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 async function loadGuard(betaModules) {
   vi.resetModules();
   vi.doMock("../config.js", () => ({ DEFAULTS: { BETA_MODULES: betaModules } }));
-  const { requireBetaModules } = await import("../middleware/betaModules.js");
+  const { requireBetaModules } = await import("../shared/middleware/betaModules.js");
   return requireBetaModules;
 }
 

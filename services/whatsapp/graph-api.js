@@ -7,7 +7,7 @@
  *
  * @see https://developers.facebook.com/docs/whatsapp/cloud-api/reference/messages
  */
-import { logger } from "../../lib/logger.js";
+import { logger } from "../../shared/logger.js";
 
 const log = logger.child({ module: "whatsapp:graph-api" });
 

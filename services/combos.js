@@ -1,5 +1,5 @@
-import { createError } from "../helpers/error.js";
-import { resolveProductStock, resolveVariantForProduct } from "../helpers/price.js";
+import { createError } from "../shared/error.js";
+import { resolveProductStock, resolveVariantForProduct } from "../shared/price.js";
 
 const selectionKey = (s) => `${s.productId}::${s.variantId ?? ""}`;
 

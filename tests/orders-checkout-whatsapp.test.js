@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
 
-const prisma = (await import("../lib/prisma.js")).default;
+const prisma = (await import("../shared/prisma.js")).default;
 const { app } = await import("../app.js");
 const { OrderModel } = await import("../services/orders/index.js");
 const { CartModel } = await import("../services/cart.js");
 const { normalizeWaPhone, buildOrderWhatsappMessage, buildOrderWhatsappLink } =
-  await import("../lib/whatsapp-link.js");
+  await import("../shared/whatsapp-link.js");
 const { seedTenants, seedTenantConfig, bearerFor } = await import("./helpers.js");
 
 let acme, acmeVariant, acmeProductId, acmeCustomer, acmeAdminId, acmeCustomerBearer;

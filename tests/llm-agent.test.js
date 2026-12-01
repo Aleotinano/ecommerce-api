@@ -2,11 +2,11 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 // Mockeamos el provider Gemini: controlamos cada turno (text vs toolCalls).
 const { runTurnMock } = vi.hoisted(() => ({ runTurnMock: vi.fn() }));
-vi.mock("../lib/llm/providers/gemini.js", () => ({
+vi.mock("../shared/llm/providers/gemini.js", () => ({
   geminiProvider: { model: "test-model", generate: vi.fn(), runTurn: runTurnMock },
 }));
 
-const { runAgent } = await import("../lib/llm/agent.js");
+const { runAgent } = await import("../shared/llm/agent.js");
 
 describe("runAgent — loop agentico", () => {
   beforeEach(() => {

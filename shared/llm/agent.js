@@ -8,7 +8,7 @@
  *
  * El provider es lo UNICO que cambia entre Gemini/Anthropic: este loop, los
  * handlers de tools y el rate limit no dependen de el. La seleccion sigue el
- * mismo patron que lib/llm/index.js (DEFAULTS.LLM.PROVIDER), sin tocar ese archivo.
+ * mismo patron que shared/llm/index.js (DEFAULTS.LLM.PROVIDER), sin tocar ese archivo.
  *
  * Best-effort: si el provider falla (red, sin API key, formato inesperado),
  * loguea y devuelve un texto amable de error en vez de propagar un 500 crudo.

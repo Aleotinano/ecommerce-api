@@ -1,6 +1,6 @@
-import prisma from "../lib/prisma.js";
-import { createError } from "../helpers/error.js";
-import { wrap, del, delPattern, tenantNs } from "../lib/cache.js";
+import prisma from "../shared/prisma.js";
+import { createError } from "../shared/error.js";
+import { wrap, del, delPattern, tenantNs } from "../shared/cache.js";
 import { HEX_COLOR_REGEX } from "../schemas/tenant-attribute.schema.js";
 
 const TENANT_ATTRIBUTES_TTL = 600;

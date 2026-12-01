@@ -11,7 +11,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
-import prisma from "../lib/prisma.js";
+import prisma from "../shared/prisma.js";
 import { app } from "../app.js";
 import { ProductModel } from "../services/productos.js";
 import { seedTenants, seedTenantConfig, cookieFor } from "./helpers.js";

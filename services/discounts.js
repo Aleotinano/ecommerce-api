@@ -1,7 +1,7 @@
-import prisma from "../lib/prisma.js";
-import { createError } from "../helpers/error.js";
-import { roundMoney } from "../helpers/price.js";
-import { QTY_EPS } from "../helpers/sale-unit.js";
+import prisma from "../shared/prisma.js";
+import { createError } from "../shared/error.js";
+import { roundMoney } from "../shared/price.js";
+import { QTY_EPS } from "../shared/sale-unit.js";
 import { invalidateProductsCache } from "./productos.js";
 
 /**

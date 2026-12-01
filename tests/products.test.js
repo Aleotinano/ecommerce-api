@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import prisma from "../lib/prisma.js";
-import { getProductPrice } from "../helpers/price.js";
+import prisma from "../shared/prisma.js";
+import { getProductPrice } from "../shared/price.js";
 import { ProductModel } from "../services/productos.js";
 import { createProduct } from "../schemas/product.schema.js";
 import { seedTenants } from "./helpers.js";

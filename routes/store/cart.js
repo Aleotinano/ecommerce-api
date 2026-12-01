@@ -2,7 +2,7 @@ import { Router } from "express";
 import { cartController } from "../../controllers/cart.js";
 import { optionalStoreAuth } from "../../middleware/auth.js";
 import { resolveCartOwner } from "../../middleware/guestCart.js";
-import { validate } from "../../middleware/validate.js";
+import { validate } from "../../shared/middleware/validate.js";
 import { productIdParam } from "../../schemas/product.schema.js";
 import { cartItemBody, cartQuantityBody } from "../../schemas/cart.schema.js";
 import { comboSelectionBody } from "../../schemas/combo.schema.js";

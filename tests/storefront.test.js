@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
-import prisma from "../lib/prisma.js";
+import prisma from "../shared/prisma.js";
 import { app } from "../app.js";
 import { seedTenants, storeLoginAs, bearerFor } from "./helpers.js";
-import { hashPassword } from "../helpers/password.js";
+import { hashPassword } from "../shared/password.js";
 
 let acme;
 let shopco;

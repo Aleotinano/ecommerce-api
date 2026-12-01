@@ -8,11 +8,11 @@ import {
   isoDay,
   styleHeader,
   toWallClock,
-} from "../../helpers/xlsx.js";
+} from "../../shared/xlsx.js";
 import { paymentSummary } from "./state.js";
-import { lineSubtotal } from "../../helpers/price.js";
+import { lineSubtotal } from "../../shared/price.js";
 import { getStatusMeta } from "./statuses.js";
-import { serviceBookingOf } from "../../helpers/service-booking.js";
+import { serviceBookingOf } from "../../shared/service-booking.js";
 
 /**
  * Exportación de órdenes a Excel.

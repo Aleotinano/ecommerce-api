@@ -8,7 +8,7 @@ import request from "supertest";
  * casos fijan que una sesión no se filtre a la otra.
  */
 
-const prisma = (await import("../lib/prisma.js")).default;
+const prisma = (await import("../shared/prisma.js")).default;
 const { app } = await import("../app.js");
 const { seedTenants, loginAs, storeLoginAs, bearerFor } = await import("./helpers.js");
 

@@ -24,7 +24,7 @@ Verificado de punta a punta el 2026-08-18, desde fuera de la tailnet:
 
 ## 2. Por qué hace falta tocar algo
 
-Con `NODE_ENV=production`, la rama de `middleware/cors.js` que acepta cualquier origen de
+Con `NODE_ENV=production`, la rama de `shared/middleware/cors.js` que acepta cualquier origen de
 localhost está apagada:
 
 ```js
@@ -100,7 +100,7 @@ un origen listado pueda aprovechar.
 
 - **No** sirve confiar en que `storeCors()` acepta cualquier origen: el CORS global de
   `app.js` corre antes y contesta 403 primero. La request muere ahí.
-- **No** sirve poner un comodín. `middleware/cors.js` compara por igualdad exacta contra la
+- **No** sirve poner un comodín. `shared/middleware/cors.js` compara por igualdad exacta contra la
   lista; no hay patrones, y está bien que no los haya.
 
 ---
@@ -188,7 +188,7 @@ probá la restauración una vez contra una base descartable.
 
 ### 6.2 Los stack traces de los 404 llenan la rotación — hecho
 
-`middleware/errorHandler.js` pasaba el objeto `err` completo al logger también en los 4xx.
+`shared/middleware/errorHandler.js` pasaba el objeto `err` completo al logger también en los 4xx.
 En un 404 de ruta inexistente el stack son 8 líneas que siempre dicen lo mismo
 (`notFoundHandler` y el router de Express): cero información, ~1,5 KB por request. Con el
 hostname público recibiendo escaneo automatizado constante, esa basura iba empujando los

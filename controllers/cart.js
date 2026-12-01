@@ -1,7 +1,7 @@
 import { CartModel } from "../services/cart.js";
-import { getProductPrice, resolveProductStock } from "../helpers/price.js";
-import { DEFAULT_SALE_UNIT, saleUnitLabel, saleUnitStep } from "../helpers/sale-unit.js";
-import { serviceBookingOf } from "../helpers/service-booking.js";
+import { getProductPrice, resolveProductStock } from "../shared/price.js";
+import { DEFAULT_SALE_UNIT, saleUnitLabel, saleUnitStep } from "../shared/sale-unit.js";
+import { serviceBookingOf } from "../shared/service-booking.js";
 import { priceCartItems } from "../services/orders/use-cases/preview.js";
 
 // Solo lo monta /store/cart: `resolveCartOwner` deja el dueño (cliente o invitado).
@@ -79,7 +79,7 @@ export class cartController {
                   // En qué unidad está expresado el `quantity` de más abajo, y a qué se
                   // refiere `price`. Sin esto el carrito muestra "3" y "$18.000" para
                   // algo que se vende por kilo, que es otra cosa. `saleUnitLabel` lo
-                  // computa la extensión de lib/prisma.js.
+                  // computa la extensión de shared/prisma.js.
                   saleUnit: item.product.saleUnit,
                   saleUnitLabel: item.product.saleUnitLabel,
                   saleUnitStep: item.product.saleUnitStep,

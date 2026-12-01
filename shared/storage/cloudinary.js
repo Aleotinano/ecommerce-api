@@ -9,11 +9,11 @@ import { removeLocalFile } from "../imageManager.js";
 
 /**
  * Adaptador de Cloudinary para el puerto de almacenamiento. **Único archivo del
- * subsistema que importa `lib/cloudinary.js`**: todo lo de arriba habla con
- * `lib/storage/index.js`, así que cambiar de proveedor (S3, R2) es escribir otro
+ * subsistema que importa `shared/cloudinary.js`**: todo lo de arriba habla con
+ * `shared/storage/index.js`, así que cambiar de proveedor (S3, R2) es escribir otro
  * adaptador y no tocar el servicio.
  *
- * No reemplaza a `lib/imageManager.js`, que sigue siendo el camino de las imágenes
+ * No reemplaza a `shared/imageManager.js`, que sigue siendo el camino de las imágenes
  * de catálogo (productos, categorías, logo del tenant). La diferencia real entre
  * los dos no es el proveedor sino el **acceso**: aquellas son públicas y estas no.
  */
@@ -127,7 +127,7 @@ export async function signedUrl(
  * `image`/`upload` si no se los pasás, así que borrar un PDF (`raw`) o cualquier
  * asset `authenticated` con los defaults devuelve "not found" **sin fallar** y el
  * archivo se queda ahí para siempre. Es justo el modo de falla que no queremos en
- * algo que guarda CBUs. (`deleteCloudinaryImage` en lib/imageManager.js fija
+ * algo que guarda CBUs. (`deleteCloudinaryImage` en shared/imageManager.js fija
  * `resource_type: "image"` — correcto para lo suyo, inservible para esto.)
  */
 export async function deleteFile({

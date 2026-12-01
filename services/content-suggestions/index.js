@@ -1,9 +1,9 @@
-import prisma from "../../lib/prisma.js";
-import { get, set, tenantNs } from "../../lib/cache.js";
-import { createError } from "../../helpers/error.js";
+import prisma from "../../shared/prisma.js";
+import { get, set, tenantNs } from "../../shared/cache.js";
+import { createError } from "../../shared/error.js";
 import { startOfDay, addDays } from "../stats/utils.js";
 import { TenantConfigModel } from "../tenant-config.js";
-import { generateCopy, refineCopy } from "../../lib/llm/index.js";
+import { generateCopy, refineCopy } from "../../shared/llm/index.js";
 import { selectProduct, anglesForProduct } from "./selection.js";
 import { consumeLlmQuota } from "./cost-guard.js";
 

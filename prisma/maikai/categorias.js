@@ -11,9 +11,9 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import prisma from "../../lib/prisma.js";
+import prisma from "../../shared/prisma.js";
 import { CategoryModel } from "../../services/categories.js";
-import { closeRedis } from "../../lib/redis.js";
+import { closeRedis } from "../../shared/redis.js";
 
 const TENANT_SLUG = "maikai";
 

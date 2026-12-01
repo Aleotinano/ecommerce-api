@@ -1,11 +1,11 @@
-import prisma from "../lib/prisma.js";
-import { createError } from "../helpers/error.js";
-import { deleteCloudinaryImage } from "../lib/imageManager.js";
-import { generateUniqueVariantSku } from "../utils/sku.js";
+import prisma from "../shared/prisma.js";
+import { createError } from "../shared/error.js";
+import { deleteCloudinaryImage } from "../shared/imageManager.js";
+import { generateUniqueVariantSku } from "../shared/sku.js";
 import { TenantAttributeModel } from "./tenant-attributes.js";
-import { DEFAULT_SALE_UNIT } from "../helpers/sale-unit.js";
-import { usesVariants, VARIANT_PRODUCT_TYPES } from "../helpers/service-booking.js";
-import { wrap, delPattern, hashParams, tenantNs } from "../lib/cache.js";
+import { DEFAULT_SALE_UNIT } from "../shared/sale-unit.js";
+import { usesVariants, VARIANT_PRODUCT_TYPES } from "../shared/service-booking.js";
+import { wrap, delPattern, hashParams, tenantNs } from "../shared/cache.js";
 import { hiddenCategoryIds, isInHiddenCategory } from "./categories.js";
 import { addDays, startOfDay } from "./stats/utils.js";
 import {

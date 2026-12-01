@@ -3,7 +3,7 @@
  * del dominio que ESCRIBE en el catálogo, y su forma —un UPDATE condicional— es lo
  * que cierra la sobreventa por carrera.
  */
-import { createError } from "../../../helpers/error.js";
+import { createError } from "../../../shared/error.js";
 
 /**
  * Líneas que representan stock REAL: para un combo, sus hijos (los componentes

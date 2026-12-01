@@ -26,12 +26,12 @@ una sola base de datos compartida.
 | Pieza | Qué se usa |
 |---|---|
 | Runtime | Node 24, **JavaScript ESM** (`"type": "module"`), sin build. Entrada: `app.js` |
-| HTTP | Express 5 (`app.js:52`), helmet, compression, cookie-parser, CORS propio (`middleware/cors.js`) |
-| DB | PostgreSQL + **Prisma 7** con `@prisma/adapter-pg`. Cliente generado en `generated/prisma/` (`lib/prisma.js:3`) |
-| Validación | Zod 4 (`schemas/*.schema.js`) vía `middleware/validate.js` |
+| HTTP | Express 5 (`app.js:52`), helmet, compression, cookie-parser, CORS propio (`shared/middleware/cors.js`) |
+| DB | PostgreSQL + **Prisma 7** con `@prisma/adapter-pg`. Cliente generado en `generated/prisma/` (`shared/prisma.js:3`) |
+| Validación | Zod 4 (`schemas/*.schema.js`) vía `shared/middleware/validate.js` |
 | Auth | JWT (`jsonwebtoken`) + argon2 para passwords |
-| Cache / rate limit | Redis (`ioredis`, `lib/redis.js`, `lib/cache.js`) + `express-rate-limit` |
-| Imágenes | Cloudinary por tenant (`lib/cloudinary.js`, `lib/storage/`) |
+| Cache / rate limit | Redis (`ioredis`, `shared/redis.js`, `shared/cache.js`) + `express-rate-limit` |
+| Imágenes | Cloudinary por tenant (`shared/cloudinary.js`, `lib/storage/`) |
 | Pagos | MercadoPago (implementado, **apagado** en producción) |
 | Tests | Vitest + supertest contra una DB real `omise_test` (`vitest.config.js`, `tests/global-setup.js`) |
 | Deploy | Server casero + Tailscale Funnel; fronts en Vercel. Ver [DEPLOY.md](DEPLOY.md) |
@@ -88,7 +88,7 @@ vive en `services/`.
 | MercadoPago | `/mercadopago`, `/store/mercadopago` | Apagado (sin credenciales en prod) |
 | Movimientos MP | `/movements` | Fuera del MVP |
 | WhatsApp bot, chat LLM | `/webhooks/whatsapp`, `/store/chat` | Fuera del MVP |
-| Sugerencias de contenido, page-spec | `/content-suggestions`, `/page-spec` | **Beta apagado** por `BETA_MODULES` (`app.js:102-103`, `middleware/betaModules.js`) |
+| Sugerencias de contenido, page-spec | `/content-suggestions`, `/page-spec` | **Beta apagado** por `BETA_MODULES` (`app.js:102-103`, `shared/middleware/betaModules.js`) |
 
 ---
 
@@ -96,7 +96,7 @@ vive en `services/`.
 
 `prisma/schema.prisma` tiene **32 modelos**. Todos los de negocio llevan `tenantId` y
 `@@index([tenantId])`. Plata en `Float` (no `Decimal`); se redondea a 2 decimales con
-`helpers/price.js:4` (`roundMoney`).
+`shared/price.js:4` (`roundMoney`).
 
 ### Por dominio
 
@@ -147,7 +147,7 @@ erDiagram
 
 - **Producto siempre con variante default.** Un `PRODUCTO` "simple" igual tiene una
   `ProductVariant` con `isDefault: true`; precio y stock viven en la variante.
-  `Product.price` solo se usa como precio del **COMBO** (`helpers/price.js:26-31`).
+  `Product.price` solo se usa como precio del **COMBO** (`shared/price.js:26-31`).
 - **`Product.isCombo` es redundante** con `type === "COMBO"`: se escribe
   (`services/productos.js:761`, `:986`) pero nadie lo lee.
 - **`Order` acumula columnas de todos los módulos**: pago (`paymentMethod`, `cashAmount`,
@@ -194,7 +194,7 @@ ignoran hosts locales, `www`/`api`/`app` y el host propio de la API (derivado de
 - **No:** nada impide que un service nuevo olvide el `tenantId`. Es disciplina, no
   mecanismo.
 
-Cache Redis: namespaced por tenant (`lib/cache.js`, `tenantNs(tenantId)`); el storefront
+Cache Redis: namespaced por tenant (`shared/cache.js`, `tenantNs(tenantId)`); el storefront
 responde con `Vary: X-Tenant-Slug` (`middleware/storeCache.js:23`).
 
 ---
@@ -208,7 +208,7 @@ responde con `Vary: X-Tenant-Slug` (`middleware/storeCache.js:23`).
 | Permisos | `requirePermission(...)` (`middleware/permission.js:14`) lee rol e `isActive` **de la DB** en cada request | El rol sale del JWT |
 | Invitado | — | Cookie httpOnly `guestId` (`middleware/guestCart.js`), `resolveCartOwner` arma `{ userId }` o `{ guestId }` |
 
-**Roles fijos** y un solo mapa rol → permisos en `lib/permissions.js:37-51`:
+**Roles fijos** y un solo mapa rol → permisos en `shared/permissions.js:37-51`:
 
 | Rol | Permisos |
 |---|---|
@@ -266,7 +266,7 @@ Los routers de compra (`/cart`, `/orders`, `/delivery`) llevan `requireShopMode`
 | **Precio de cada línea** (variante, combo, promo por cantidad, stock) — único lugar | `services/orders/internal/pricing.js:52` (`priceItems`) |
 | Crear orden desde el carrito (o desde `items` en mostrador), costo de envío, seña, token de seguimiento, vaciar carrito | `services/orders/use-cases/create.js:57` |
 | Total del carrito para cotizar envío (reusa `priceItems`) | `services/orders/use-cases/preview.js` |
-| Validación de carrito al agregar (producto del tenant, variante, combo válido, turno de servicio) | `services/cart.js:57`, `:158`; `services/combos.js`; `helpers/service-booking.js` |
+| Validación de carrito al agregar (producto del tenant, variante, combo válido, turno de servicio) | `services/cart.js:57`, `:158`; `services/combos.js`; `shared/service-booking.js` |
 | Qué le falta a una orden para producirse (revisión, método de pago/entrega, dirección, seña/transferencia confirmada) | `services/orders/state.js:279-370` (`moneyBlocker`, `collectBlockers`), `:386` (`evaluateOrder`), `:445` (`assertCanProduce`) |
 | Transiciones de estado permitidas | `services/orders/state.js:414` (`assertTransition`) |
 | Cambio de estado manual: efectos, historial, mail | `services/orders/use-cases/update-status.js:25` |
@@ -337,7 +337,7 @@ Orden sugerido, de afuera hacia adentro (≈2 horas):
 
 1. `app.js` — qué está montado y en qué orden.
 2. `middleware/tenant.js`, `middleware/auth.js`, `middleware/permission.js`,
-   `lib/permissions.js` — quién es el tenant y quién es el usuario.
+   `shared/permissions.js` — quién es el tenant y quién es el usuario.
 3. `routes/store/index.js` → `routes/store/cart.js` → `controllers/cart.js` →
    `services/cart.js` — el carrito completo.
 4. `routes/store/orders.js` → `controllers/orders.js:279` (`create`) →

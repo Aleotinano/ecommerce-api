@@ -1,9 +1,9 @@
 import crypto from "node:crypto";
 import { rateLimit, ipKeyGenerator } from "express-rate-limit";
 import RedisStore from "rate-limit-redis";
-import { getRedis } from "../lib/redis.js";
-import { DEFAULTS } from "../config.js";
-import { logger } from "../lib/logger.js";
+import { getRedis } from "../redis.js";
+import { DEFAULTS } from "../../config.js";
+import { logger } from "../logger.js";
 
 const isProd = DEFAULTS.NODE_ENV === "production";
 
@@ -92,7 +92,7 @@ const isSsrReadPath = (req) =>
  * 2. **Sin secreto** (el fallback): se infiere por el header `Origin`. Un fetch
  *    server-to-server de Next no lo manda y un browser en cross-origin lo manda
  *    siempre — que es el caso hoy, porque no hay rewrite y el front le pega directo
- *    al Funnel. Mismo criterio que middleware/cors.js usa para "esto no es un
+ *    al Funnel. Mismo criterio que shared/middleware/cors.js usa para "esto no es un
  *    browser". Funciona, pero `Origin` se puede omitir con curl.
  *
  * Con el rewrite puesto y SIN secreto, el modo 2 se da vuelta y falla en silencio:

@@ -73,7 +73,7 @@ Dentro de "Deuda técnica" cada ítem se etiqueta por **tipo de acción**, para 
 - [[Estadísticas]] — métricas y reportes del tenant (ventas, productos, ventanas temporales). `services/stats.js` + `services/stats/*`.
 - [[Usuarios y Auth]] — registro/login, verificación de email, usuarios del tenant. `services/users.js`, `controllers/store/auth.js`.
 - [[Roles]] — roles fijos Admin/Encargado/Cajero/Repartidor, el mapa único de permisos
-  (`lib/permissions.js`, `middleware/permission.js`) y «Personal» (`services/staff.js`, `/staff`).
+  (`shared/permissions.js`, `middleware/permission.js`) y «Personal» (`services/staff.js`, `/staff`).
 - [[Despacho]] — vueltas por cadete, entrega separada de la rendición, la diferencia de rendición en
   caja. `services/orders/delivery-state.js`, `use-cases/delivery.js`, `use-cases/settlement.js`.
 - [[TenantConfig]] — configuración por tenant. Dos clases de campo: lo que edita el tenant (branding,
@@ -94,7 +94,7 @@ Dentro de "Deuda técnica" cada ítem se etiqueta por **tipo de acción**, para 
   `services/orders/`. Ver también [[mesa dulce demo]].
 - [[Servicios]] — productos que se venden como turno (peluquería canina, peluquería, catering):
   `type = "SERVICIO"`, precio por variante, sin stock, y cada línea del pedido lleva día, hora y para
-  quién. `helpers/service-booking.js` (reglas del turno), `services/cart.js`, `services/orders/`.
+  quién. `shared/service-booking.js` (reglas del turno), `services/cart.js`, `services/orders/`.
 - [[Caja]] — turno de caja física: apertura, movimientos, arqueo. Además del cobro de las órdenes
   (que cae solo, un movimiento por fila del libro), es el libro de la plata del local: sueldos,
   insumos y retiros con etiqueta del catálogo del tenant y destinatario. Opt-in por tenant
@@ -132,12 +132,12 @@ Fichas de los clientes que pasaron por acá: qué se cargó, con qué criterio y
 - [[Multi-tenancy]] — resolución de `tenantId` por subdominio o header `X-Tenant-Slug` (ambos
   dominados por el cliente), revalidado contra el `tenantId` del JWT en rutas con sesión; sin scoping
   automático a nivel de Prisma (convención por servicio, no garantía del ORM). `middleware/tenant.js`.
-- [[Auth y tokens]] — autenticación Bearer y emisión/verificación de tokens. `middleware/auth.js`, `lib/tokens.js`.
+- [[Auth y tokens]] — autenticación Bearer y emisión/verificación de tokens. `middleware/auth.js`, `shared/tokens.js`.
 - [[Cliente LLM]] — cliente provider-agnóstico (Anthropic / Gemini) con fallback y parseo de salida. `lib/llm/*`.
-- [[Agente LLM]] — loop de agente con tool-calling para el chat. `lib/llm/agent.js`, `lib/llm/tools/`.
-- [[Redis y cache]] — cache y contadores con degradación **mixta**: abierta en cache/contadores, cerrada en el cost-guard del chat ([[Chat de tienda]]). `lib/cache.js`, `lib/redis.js`.
-- [[Crypto]] — cifrado AES-256-GCM de los secretos per-tenant en reposo (token de WhatsApp, credenciales de Cloudinary). `lib/crypto.js`.
-- [[Mailer]] — envío de emails transaccionales (verificación, cambios de estado de orden). `lib/mailer.js`.
-- [[Rate limiting]] — límites de tasa por ruta/identidad. `middleware/rateLimit.js`.
-- [[Almacenamiento de imágenes]] — subida/borrado de imágenes en Cloudinary. `lib/cloudinary.js`, `lib/imageManager.js`.
-- [[Cloudinary por tenant]] — cada cliente con su propia cuenta sobre una instancia multi-tenant única; credenciales cifradas en `TenantConfig` y resueltas en runtime, con fallback a la cuenta global. `lib/cloudinary.js`.
+- [[Agente LLM]] — loop de agente con tool-calling para el chat. `shared/llm/agent.js`, `lib/llm/tools/`.
+- [[Redis y cache]] — cache y contadores con degradación **mixta**: abierta en cache/contadores, cerrada en el cost-guard del chat ([[Chat de tienda]]). `shared/cache.js`, `shared/redis.js`.
+- [[Crypto]] — cifrado AES-256-GCM de los secretos per-tenant en reposo (token de WhatsApp, credenciales de Cloudinary). `shared/crypto.js`.
+- [[Mailer]] — envío de emails transaccionales (verificación, cambios de estado de orden). `shared/mailer.js`.
+- [[Rate limiting]] — límites de tasa por ruta/identidad. `shared/middleware/rateLimit.js`.
+- [[Almacenamiento de imágenes]] — subida/borrado de imágenes en Cloudinary. `shared/cloudinary.js`, `shared/imageManager.js`.
+- [[Cloudinary por tenant]] — cada cliente con su propia cuenta sobre una instancia multi-tenant única; credenciales cifradas en `TenantConfig` y resueltas en runtime, con fallback a la cuenta global. `shared/cloudinary.js`.

@@ -226,7 +226,7 @@ no llega con TLS válido de todos modos.
 > escrito (`*` en el medio, sin punto, sin esquema) — descartarlas en silencio
 > deja el mismo síntoma que no haberlas puesto, con el agravante de que el que las
 > escribió se cree cubierto. La validación corre en todo entorno, no sólo en
-> producción; ver `helpers/origin.js`.
+> producción; ver `shared/origin.js`.
 >
 > `https://*.midominio.com` sí es válido: dos labels donde el primero es un
 > dominio registrable.
@@ -238,7 +238,7 @@ lista tenga la forma correcta no prueba que el backend la haya leído.
 > carrito que no
 > Con `browser → Vercel → Funnel → app` el browser habla *same-origin* contra
 > Vercel, así que un **GET no lleva header `Origin`** y cae en la rama sin origen
-> de `middleware/cors.js`: pasa igual, con `ORIGINS` mal configurada. Pero los
+> de `shared/middleware/cors.js`: pasa igual, con `ORIGINS` mal configurada. Pero los
 > **POST/PUT/DELETE sí mandan `Origin`** aun same-origin, y Vercel lo reenvía
 > upstream. Si ese dominio no está en `ORIGINS`, el catálogo se ve perfecto y el
 > carrito tira 403 — parece un bug de la tienda y no lo es.
@@ -397,7 +397,7 @@ Repetilo por cada storefront y por el panel.
 El compose deja `TRUST_PROXY: "1"` asumiendo un salto (`tailscaled` agregando
 `X-Forwarded-For`). **Confirmalo la primera vez**, porque si el número está mal,
 `req.ip` es la IP equivocada y los cinco rate limiters de
-`middleware/rateLimit.js` meten a todos los visitantes en el mismo balde — 200
+`shared/middleware/rateLimit.js` meten a todos los visitantes en el mismo balde — 200
 req / 15 min compartidos entre toda la tienda.
 
 Pegale al hostname público **desde fuera de la tailnet** (datos del celular, por
@@ -474,7 +474,7 @@ Si la IP del request es la tuya real, `1` está bien.
 > | Browser (con `Origin`) | `browserReadLimiter` | `<ip>` | 120 |
 >
 > Si agregás una ruta nueva que consuma el SSR, sumala a `SSR_PATHS` en
-> `middleware/rateLimit.js` **y montale los dos limiters**, o vas a ver 429 sin
+> `shared/middleware/rateLimit.js` **y montale los dos limiters**, o vas a ver 429 sin
 > explicación.
 >
 > Con `SSR_SHARED_SECRET` seteada en los dos lados, la separación deja de inferirse:
@@ -509,7 +509,7 @@ una tabla estática del sistema, sin datos de nadie.
 ### Probar con el frontend en localhost
 
 Mientras los fronts no estén deployados se los puede correr en local contra esta API,
-pero hay una trampa: con `NODE_ENV=production` la rama de `middleware/cors.js` que
+pero hay una trampa: con `NODE_ENV=production` la rama de `shared/middleware/cors.js` que
 acepta cualquier `*.localhost` **está apagada** (la condición es `!isProd &&
 isLocalhostOrigin(origin)`). Contra este server un origen de localhost pasa sólo si
 está listado **explícitamente**:
@@ -577,7 +577,7 @@ credenciales en `.env` y listo.**
 
 > [!important] No hay interruptor por módulo: el chat y las sugerencias comparten la key
 > `services/chat/` y `services/content-suggestions/` importan **el mismo** cliente
-> (`lib/llm/index.js`), que elige proveedor con `LLM_PROVIDER` (`gemini` por
+> (`shared/llm/index.js`), que elige proveedor con `LLM_PROVIDER` (`gemini` por
 > default, `anthropic` la otra opción). O sea que la key —`GEMINI_API_KEY` o
 > `ANTHROPIC_API_KEY`— los prende y los apaga a los dos juntos.
 >
@@ -788,7 +788,7 @@ justamente lo que hay que hacer.
 Nada de esto se manifestaba en desarrollo — `NODE_ENV=production` es un modo que
 nadie corre en local, así que ninguno de estos caminos se ejercitaba nunca:
 
-1. **Requests sin `Origin` se rechazaban con 500.** `middleware/cors.js` trataba
+1. **Requests sin `Origin` se rechazaban con 500.** `shared/middleware/cors.js` trataba
    la ausencia de `Origin` como un origen no permitido cuando `NODE_ENV=production`.
    Pero una request sin `Origin` no es cross-origin: es curl, el `HEALTHCHECK` del
    Dockerfile, una navegación top-level del browser o un webhook server-to-server.
@@ -798,7 +798,7 @@ nadie corre en local, así que ninguno de estos caminos se ejercitaba nunca:
    cookie, no ese filtro.
 
 2. **No había `app.set("trust proxy")`.** Detrás de un proxy, `req.ip` era la IP
-   del proxy, así que los cinco rate limiters de `middleware/rateLimit.js` metían a
+   del proxy, así que los cinco rate limiters de `shared/middleware/rateLimit.js` metían a
    todos los visitantes en un mismo balde — 200 req / 15 min **compartidos entre
    toda la tienda**. Ahora sale de `TRUST_PROXY`. Ojo con el tipo: Express
    interpreta un string como *lista de IPs*, no como cantidad de saltos, por eso
@@ -814,7 +814,7 @@ nadie corre en local, así que ninguno de estos caminos se ejercitaba nunca:
 
 5. **Los 4xx se logueaban como `error`.** Con el 403 puesto, la línea de log
    seguía saliendo en el mismo nivel que una caída de la base — y cada 404 de
-   `notFoundHandler` también. `middleware/errorHandler.js` ahora elige el nivel
+   `notFoundHandler` también. `shared/middleware/errorHandler.js` ahora elige el nivel
    por status: `warn` para 4xx, `error` para 5xx. Es el único cambio que toca
    todos los errores y no sólo CORS.
 
