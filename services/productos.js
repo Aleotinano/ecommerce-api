@@ -6,6 +6,7 @@ import { TenantAttributeModel } from "./tenant-attributes.js";
 import { DEFAULT_SALE_UNIT } from "../helpers/sale-unit.js";
 import { usesVariants, VARIANT_PRODUCT_TYPES } from "../helpers/service-booking.js";
 import { wrap, delPattern, hashParams, tenantNs } from "../lib/cache.js";
+import { hiddenCategoryIds, isInHiddenCategory } from "./categories.js";
 import { addDays, startOfDay } from "./stats/utils.js";
 import {
   ANGLE_PREDICATES,
@@ -48,6 +49,13 @@ const buildVariantAttributeFilter = (attributes = {}) => {
   }
   return filter;
 };
+
+// Sin `NOT IN` a secas: en SQL un `categoryId` NULL no pasa un NOT IN y los
+// productos sin categoría desaparecerían.
+const outsideHiddenCategories = (hiddenIds) =>
+  hiddenIds.length
+    ? { OR: [{ categoryId: null }, { categoryId: { notIn: hiddenIds } }] }
+    : null;
 
 const buildPriceRange = ({ minPrice, maxPrice }) => {
   const range = {};
@@ -436,6 +444,11 @@ export const ProductModel = {
         maxPrice,
       });
 
+      if (!includeInactive) {
+        const visibleCategory = outsideHiddenCategories(await hiddenCategoryIds(tenantId));
+        if (visibleCategory) where.AND = [...(where.AND ?? []), visibleCategory];
+      }
+
       return prisma.product.findMany({
         where,
         include: {
@@ -468,9 +481,11 @@ export const ProductModel = {
     const now = new Date();
     const windowStart = startOfDay(addDays(now, -(WINDOW_DAYS - 1)));
 
+    const visibleCategory = outsideHiddenCategories(await hiddenCategoryIds(tenantId));
+
     const [products, completedOrders] = await Promise.all([
       prisma.product.findMany({
-        where: { tenantId, isActive: true },
+        where: { tenantId, isActive: true, ...visibleCategory },
         include: {
           variants: { where: { isActive: true }, orderBy: { id: "asc" } },
         },
@@ -615,7 +630,24 @@ export const ProductModel = {
     });
   },
 
-  async getById({ tenantId, id }) {
+  /**
+   * `onlyAvailable` es la lectura de la tienda: un producto desactivado, o de una
+   * categoría que la tienda no muestra, no existe. El panel lo sigue viendo.
+   */
+  async getById({ tenantId, id, onlyAvailable = false }) {
+    const product = await ProductModel.getDetail({ tenantId, id });
+
+    if (onlyAvailable) {
+      const hidden = await hiddenCategoryIds(tenantId);
+      if (!product.isActive || isInHiddenCategory(product, hidden)) {
+        throw createError("Producto no encontrado", "PRODUCT_NOT_FOUND", 404);
+      }
+    }
+
+    return product;
+  },
+
+  async getDetail({ tenantId, id }) {
     const key = productDetailKey(tenantId, id);
 
     return wrap(key, PRODUCT_DETAIL_TTL, async () => {
@@ -676,7 +708,6 @@ export const ProductModel = {
     description,
     categoryId,
     price,
-    compareAtPrice,
     stock,
     saleUnit,
     img,
@@ -747,8 +778,6 @@ export const ProductModel = {
       categoryId: categoryId ?? null,
       // Exclusivo de COMBO — para PRODUCTO el precio vive en cada variante.
       price: type === "COMBO" ? price : null,
-      // Mismo criterio que `price`: precio de lista para tachar, solo en combos.
-      compareAtPrice: type === "COMBO" ? compareAtPrice ?? null : null,
       img: img ?? null,
       imgPublicId: imgPublicId ?? null,
       isActive: isActive ?? true,
@@ -846,7 +875,6 @@ export const ProductModel = {
       description,
       categoryId,
       price,
-      compareAtPrice,
       saleUnit,
       img,
       imgPublicId,
@@ -970,8 +998,6 @@ export const ProductModel = {
       description,
       categoryId,
       price: targetType === "COMBO" ? price : isTypeChange ? null : undefined,
-      compareAtPrice:
-        targetType === "COMBO" ? compareAtPrice : isTypeChange ? null : undefined,
       // Espejo del ternario de `price`, con UNIT donde aquel pone null: la columna es
       // NOT NULL, así que "volver al default" acá es UNIT, no ausencia. Al pasar a COMBO
       // se resetea (un producto que se vendía por kilo y se convierte en combo deja de

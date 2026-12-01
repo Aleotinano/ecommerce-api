@@ -161,14 +161,6 @@ export const createProduct = z
       .number({ invalid_type_error: "El precio debe ser un número" })
       .positive("El precio debe ser mayor a 0")
       .optional(),
-    // Precio de lista para tachar ("antes $X"): el ahorro que se muestra es
-    // `compareAtPrice - price`. Solo COMBO, igual que `price`. Es un dato cargado
-    // (lo que costarían los componentes sueltos según la carta), no se recalcula.
-    compareAtPrice: z.coerce
-      .number({ invalid_type_error: "El precio de lista debe ser un número" })
-      .positive("El precio de lista debe ser mayor a 0")
-      .nullable()
-      .optional(),
     // Solo aplica a PRODUCTO, junto con `price` (ver comentario de `price` arriba). Un
     // SERVICIO no tiene stock: su atajo de alta en 1 paso es `price` solo.
     stock: z.coerce
@@ -262,17 +254,6 @@ export const createProduct = z
           message: "La unidad de venta no aplica a combos: un combo se vende por unidad",
         });
       }
-      if (
-        data.compareAtPrice != null &&
-        data.price !== undefined &&
-        data.compareAtPrice <= data.price
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["compareAtPrice"],
-          message: "El precio de lista tiene que ser mayor al precio del combo",
-        });
-      }
     } else if (data.type === "SERVICIO") {
       if (data.stock !== undefined) {
         ctx.addIssue({
@@ -286,13 +267,6 @@ export const createProduct = z
           code: z.ZodIssueCode.custom,
           path: ["variants"],
           message: "Enviá price o variants, no ambos",
-        });
-      }
-      if (data.compareAtPrice != null) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["compareAtPrice"],
-          message: "El precio de lista solo aplica a combos",
         });
       }
     } else {
@@ -321,13 +295,6 @@ export const createProduct = z
           message: "price y stock van juntos",
         });
       }
-      if (data.compareAtPrice != null) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["compareAtPrice"],
-          message: "El precio de lista solo aplica a combos",
-        });
-      }
     }
   });
 
@@ -354,14 +321,6 @@ export const updateProduct = z
     price: z.coerce
       .number({ invalid_type_error: "El precio debe ser un número" })
       .positive("El precio debe ser mayor a 0")
-      .optional(),
-    // Precio de lista para tachar ("antes $X"): el ahorro que se muestra es
-    // `compareAtPrice - price`. Solo COMBO, igual que `price`. Es un dato cargado
-    // (lo que costarían los componentes sueltos según la carta), no se recalcula.
-    compareAtPrice: z.coerce
-      .number({ invalid_type_error: "El precio de lista debe ser un número" })
-      .positive("El precio de lista debe ser mayor a 0")
-      .nullable()
       .optional(),
     // En qué unidad se vende el producto (ver helpers/sale-unit.js). Opcional: sin
     // esto se vende por unidad, que es lo que hacían todos hasta que existió la
@@ -425,13 +384,6 @@ export const updateProduct = z
     }
     if (data.type !== undefined && data.type !== "SERVICIO") {
       rejectServiceFields(data, ctx);
-    }
-    if (variantPriced && data.compareAtPrice != null) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["compareAtPrice"],
-        message: "El precio de lista solo aplica a combos",
-      });
     }
     if (data.type === "COMBO" && data.saleUnit !== undefined) {
       ctx.addIssue({

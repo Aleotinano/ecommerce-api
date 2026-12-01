@@ -62,6 +62,7 @@ export class StoreProductsController {
       const product = await ProductModel.getById({
         tenantId: req.tenantId,
         id,
+        onlyAvailable: true,
       });
       return res.json(product);
     } catch (error) {

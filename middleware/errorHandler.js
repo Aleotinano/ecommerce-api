@@ -1,7 +1,29 @@
 import { DEFAULTS } from "../config.js";
 import { logger } from "../lib/logger.js";
 
-export function errorHandler(err, req, res, _next) {
+// Errores de Prisma que son del cliente y no del server. Los services chequean
+// antes (nombre repetido, registro inexistente), pero dos requests simultáneos
+// pasan los dos el chequeo y el segundo choca contra la base: sin esto salía un
+// 500 enmascarado en vez del 409/404 que hubiera dado un request solo.
+const PRISMA_CLIENT_ERRORS = {
+  P2002: { statusCode: 409, code: "ALREADY_EXISTS", message: "Ya existe un registro con esos datos" },
+  P2025: { statusCode: 404, code: "NOT_FOUND", message: "El registro no existe" },
+};
+
+function translatePrismaError(err) {
+  const known = !err.statusCode && PRISMA_CLIENT_ERRORS[err.code];
+  if (!known) return err;
+
+  const translated = new Error(known.message);
+  translated.statusCode = known.statusCode;
+  translated.code = known.code;
+  const fields = err.meta?.target;
+  if (fields) translated.details = { fields };
+  return translated;
+}
+
+export function errorHandler(rawErr, req, res, _next) {
+  const err = translatePrismaError(rawErr);
   const statusCode = err.statusCode || 500;
   const code = err.code || "INTERNAL_ERROR";
   const isProd = DEFAULTS.NODE_ENV === "production";

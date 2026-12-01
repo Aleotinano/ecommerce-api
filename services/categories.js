@@ -1,6 +1,7 @@
 import prisma from "../lib/prisma.js";
 import { createError } from "../helpers/error.js";
 import { wrap, delPattern, tenantNs } from "../lib/cache.js";
+import { invalidateProductsCache } from "./productos.js";
 
 const CATEGORIES_TREE_TTL = 300;
 
@@ -33,6 +34,23 @@ function storefrontVisibility(categories) {
   return isVisible;
 }
 
+/**
+ * Categorías que la tienda no muestra. Sus productos tampoco se venden: apagar
+ * «Desayunos» a la noche es sacar los desayunos de la carta, no solo el título.
+ */
+export async function hiddenCategoryIds(tenantId, client = prisma) {
+  const categories = await client.categories.findMany({
+    where: { tenantId },
+    select: { id: true, parentId: true, isActive: true },
+  });
+  const isVisible = storefrontVisibility(categories);
+  return categories.filter((category) => !isVisible(category)).map((c) => c.id);
+}
+
+export function isInHiddenCategory(product, hiddenIds) {
+  return product.categoryId !== null && hiddenIds.includes(product.categoryId);
+}
+
 async function visibleCategories(tenantId, type) {
   const categories = await prisma.categories.findMany({
     where: { tenantId, ...(type && { type }) },
@@ -41,8 +59,13 @@ async function visibleCategories(tenantId, type) {
   return categories.filter(storefrontVisibility(categories));
 }
 
+// También el de productos: qué productos ve la tienda depende de qué categorías
+// están activas.
 async function invalidateCategoriesCache(tenantId) {
-  await delPattern(`${tenantNs(tenantId)}:cat:*`);
+  await Promise.all([
+    delPattern(`${tenantNs(tenantId)}:cat:*`),
+    invalidateProductsCache(tenantId),
+  ]);
 }
 
 async function ensureParentExists(tx, tenantId, parentId) {

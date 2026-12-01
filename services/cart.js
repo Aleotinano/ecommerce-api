@@ -4,6 +4,7 @@ import { resolveProductStock, resolveVariantForProduct } from "../helpers/price.
 import { validateComboSelection } from "./combos.js";
 import { assertValidQuantity, roundQuantity } from "../helpers/sale-unit.js";
 import { resolveServiceBooking } from "../helpers/service-booking.js";
+import { hiddenCategoryIds, isInHiddenCategory } from "./categories.js";
 
 // Dueño del carrito: userId (autenticado) o guestId (cookie de invitado) — nunca
 // ambos ni ninguno, ver constraint CHECK en la migración de Cart. `where` usa el
@@ -64,7 +65,7 @@ export const CartModel = {
       if (!product) {
         throw createError("Producto no encontrado", "PRODUCT_NOT_FOUND", 404);
       }
-      if (!product.isActive) {
+      if (!product.isActive || isInHiddenCategory(product, await hiddenCategoryIds(tenantId, tx))) {
         throw createError("Producto no disponible", "PRODUCT_NOT_AVAILABLE", 400);
       }
       if (product.type === "COMBO") {
@@ -164,7 +165,10 @@ export const CartModel = {
       if (!comboProduct) {
         throw createError("Producto no encontrado", "PRODUCT_NOT_FOUND", 404);
       }
-      if (!comboProduct.isActive) {
+      if (
+        !comboProduct.isActive ||
+        isInHiddenCategory(comboProduct, await hiddenCategoryIds(tenantId, tx))
+      ) {
         throw createError("Producto no disponible", "PRODUCT_NOT_AVAILABLE", 400);
       }
       if (comboProduct.type !== "COMBO") {

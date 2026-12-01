@@ -18,18 +18,10 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
 
 - **`Product`** — `tenantId`, `name`, `description?`, `price: Float?` (**exclusivo de COMBO** — para
   PRODUCTO es siempre `null`, el precio vive en la variante default),
-  `compareAtPrice: Float?` (precio de lista para tachar; misma invariante que `price`: solo COMBO —
-  ver abajo), `categoryId?`, `img?`/`imgPublicId?` (Cloudinary), `isActive=true`, `createdAt`.
+  `categoryId?`, `img?`/`imgPublicId?` (Cloudinary), `isActive=true`, `createdAt`.
   Relación `variants: ProductVariant[]`, `category?`, `contentSuggestions`, `cartItems`,
   `orderItems`.
-- **`compareAtPrice`** (migración `20260810204839_add_product_compare_at_price`) — el "antes $X" que
-  se tacha; el ahorro a mostrar es `compareAtPrice - price`. Es un dato **cargado, no calculado**:
-  en un combo es lo que costarían sus componentes sueltos según la carta del local, y nadie lo
-  deriva de la whitelist (que define qué se puede elegir, no cuánto valdría). `null` = sin precio de
-  lista, no se muestra nada. Validado en `schemas/product.schema.js`: tiene que ser mayor a `price`,
-  y en un PRODUCTO se rechaza. El día que un PRODUCTO necesite precio tachado, el campo espejo va en
-  `ProductVariant`, que es donde vive su precio. Primer uso real: las 10 promos con "AHORRÁ $X"
-  impreso de [[punto-healthy]].
+- **`compareAtPrice`** se borró el 2026-12-01 (migración `20261201130000_product_drop_compare_at_price`): ningún front mostraba el precio tachado.
 - **`saleUnit: SaleUnit`** (`UNIT | DOZEN | PACK | PORTION | KG | LITER | METER`, **NOT NULL**,
   default `UNIT`; migraciones `20260915120000_product_sale_unit` y
   `20260915140000_fractional_quantity`) — en qué unidad se vende. Define qué **significan**

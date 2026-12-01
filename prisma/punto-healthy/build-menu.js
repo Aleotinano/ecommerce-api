@@ -397,9 +397,6 @@ function main() {
       category: combo.category,
       description: combo.description ?? null,
       price: combo.price,
-      // El "AHORRÁ $X" impreso se guarda como precio de lista: el ahorro que muestra el
-      // storefront es `compareAtPrice - price`. Ver Product.compareAtPrice.
-      compareAtPrice: combo.savings != null ? combo.price + combo.savings : null,
       savings: combo.savings ?? null,
       patron: plan.patron,
       comboMinItems: plan.comboMinItems,
@@ -437,7 +434,6 @@ function main() {
   console.log(
     `  ${combos.length} combos: ${combos.filter((c) => c.patron === "categorias").length} por categoría, ${combos.filter((c) => c.patron === "standalone").length} standalone`
   );
-  console.log(`  ${combos.filter((c) => c.compareAtPrice != null).length} combos con precio de lista (el "AHORRÁ" impreso)`);
 
   // Combos donde el cliente puede desbalancear la selección: standalone con un ítem
   // fijo y algún grupo con más de una opción (el mínimo del ítem fijo no se exige si el

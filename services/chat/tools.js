@@ -194,7 +194,7 @@ export const buildToolContext = ({ tenantId, user, config, channel }) => {
         return { error: "Falta el identificador del producto." };
       }
 
-      const product = await ProductModel.getById({ tenantId, id: productId });
+      const product = await ProductModel.getById({ tenantId, id: productId, onlyAvailable: true });
 
       if (product.type === "COMBO") {
         const disponible = hasStock(product);
@@ -240,7 +240,7 @@ export const buildToolContext = ({ tenantId, user, config, channel }) => {
         return { error: "Falta el identificador del producto." };
       }
 
-      const product = await ProductModel.getById({ tenantId, id: productId });
+      const product = await ProductModel.getById({ tenantId, id: productId, onlyAvailable: true });
 
       if (product.type === "COMBO" || product.type === "SERVICIO") {
         return { disponible: true };
@@ -335,7 +335,7 @@ export const buildToolContext = ({ tenantId, user, config, channel }) => {
 
         let product;
         try {
-          product = await ProductModel.getById({ tenantId, id: productId });
+          product = await ProductModel.getById({ tenantId, id: productId, onlyAvailable: true });
         } catch {
           return { error: `No encontre el producto ${productId}.` };
         }

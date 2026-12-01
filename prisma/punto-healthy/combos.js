@@ -118,7 +118,6 @@ async function ensureCombo({ tenantId, spec, categoryId, stats }) {
       description: spec.description,
       categoryId,
       price: spec.price,
-      compareAtPrice: spec.compareAtPrice,
       type: "COMBO",
       comboMinItems: spec.comboMinItems,
       comboMaxItems: spec.comboMaxItems,
@@ -133,7 +132,6 @@ async function ensureCombo({ tenantId, spec, categoryId, stats }) {
   const datosCambiaron =
     existing.description !== (spec.description ?? null) ||
     existing.price !== spec.price ||
-    existing.compareAtPrice !== spec.compareAtPrice ||
     existing.categoryId !== categoryId ||
     existing.comboMinItems !== spec.comboMinItems ||
     existing.comboMaxItems !== spec.comboMaxItems;
@@ -147,7 +145,6 @@ async function ensureCombo({ tenantId, spec, categoryId, stats }) {
       description: spec.description,
       categoryId,
       price: spec.price,
-      compareAtPrice: spec.compareAtPrice,
       type: "COMBO",
       comboMinItems: spec.comboMinItems,
       comboMaxItems: spec.comboMaxItems,

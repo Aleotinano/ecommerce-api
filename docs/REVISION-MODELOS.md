@@ -240,6 +240,63 @@ nada.
 |---|---|---|
 | C1 | ✅ | `onlyActive` en `getAll`, `getTree` y `getById`, que la tienda siempre pasa: visible = activa y con toda la cadena de padres activa. El panel sigue viendo todo. Test: `tests/store-categories-active.test.js` |
 | C2 | ✅ | Fuera el `include: { parent }` del árbol |
-| C3 | Pendiente | Decisión de producto |
-| C4 | Pendiente | Propuesta: traducir `P2002` a 409 en el `errorHandler` (vale para todas las tablas) |
+| C3 | ✅ | Hecho con la tabla 4: ver «Disponible en la tienda» |
+| C4 | ✅ | `errorHandler` traduce `P2002` → 409 `ALREADY_EXISTS` y `P2025` → 404 `NOT_FOUND`, para todas las tablas. Test con errores reales de Prisma: `tests/prisma-errors.test.js` |
 | C5 | → tarea 14 | — |
+
+---
+
+## 4. `Product` y `ProductVariant`
+
+### Qué son
+
+`Product` es lo que se muestra; `ProductVariant` es lo que se vende (precio, stock, SKU, atributos). Todo `PRODUCTO` y `SERVICIO` tiene al menos una variante (la default); un `COMBO` tiene precio propio en `Product.price` y se arma con reglas (`ComboAllowedProduct`, `ComboAllowedCategory`).
+
+### Quién los lee y quién los escribe
+
+| Superficie | Rutas | Archivo |
+|---|---|---|
+| Panel | `GET /products`, `/options`, `/:id`, `/:id/combo-options` (solo login); escrituras con permiso `catalogo`. `/variants`: todo con `catalogo` | `routes/productos.js`, `routes/variants.js` → `services/productos.js`, `services/variants.js` |
+| Tienda | `GET /store/products` (filtros, `?angle=` para destacados), `/options`, `/:id`, `/:id/combo-options` | `routes/store/products.js` |
+| Chat de la tienda | `searchProducts`, `getProductDetail`, `checkAvailability`, `createDraftOrder` | `services/chat/tools.js` |
+
+### Disponible en la tienda (regla nueva)
+
+Un producto está disponible si **está activo** y **su categoría se ve en la tienda** (activa, con toda la cadena de padres activa) o no tiene categoría. Se aplica en:
+
+- listado, destacados por ángulo y detalle de la tienda (`onlyAvailable` en `getById`);
+- herramientas del chat;
+- agregar al carrito (producto y combo);
+- checkout: `priceItems`, que también usa el mostrador, así que una categoría apagada tampoco se vende en el local.
+
+El panel sigue viendo todo. Cambiar una categoría invalida también el cache de productos. Lo que **no** cubre: un producto de una categoría apagada que es componente de un combo sigue elegible dentro del combo (la whitelist la arma el admin a mano).
+
+### Campos: uso real
+
+| Campo | Backend | Front | Estado |
+|---|---|---|---|
+| `isCombo` | se escribe siempre igual a `type === "COMBO"` | tienda y panel lo leen | ⚠️ duplicado de `type`; borrar cuando el front lea `type` |
+| `compareAtPrice` (precio tachado) | — | **nadie** | 🗑 borrado (P3) |
+| `serviceRecipient`, `serviceRecipientLabel` | turnos de servicios | el front no tiene servicios todavía | ⏸ feature sin front |
+| `price` (Product) | solo `COMBO` | ✅ | ✅ |
+| `saleUnit`, variantes, imágenes | ✅ | ✅ | ✅ |
+
+### Problemas
+
+| # | Severidad | Problema | Dónde | Evidencia |
+|---|---|---|---|---|
+| P1 | **Media** | **`GET /store/products/:id` devolvía productos desactivados**: el listado los filtraba, el detalle no | `controllers/store/products.js` | [V] test que fallaba |
+| P2 | Baja | `isCombo` duplica `type` | `services/productos.js` | [L] |
+| P3 | Baja | `compareAtPrice` no lo muestra ningún front | — | [V] grep |
+| P4 | Baja | Plata y stock en `Float` (ya anotado en las revisiones semanales) | `prisma/schema.prisma` | Fuera del MVP |
+| P5 | Baja | Las lecturas del panel solo piden login | `routes/productos.js` | Tarea 14 del AUDIT |
+
+### Estado (2026-12-01, rama `fix/revision-products`)
+
+| # | Estado | Cómo quedó |
+|---|---|---|
+| P1 + C3 | ✅ | Regla «disponible en la tienda» (arriba). `hiddenCategoryIds` / `isInHiddenCategory` en `services/categories.js`. Test: `tests/store-products-available.test.js` (5 de 8 fallaban sin el arreglo) |
+| P2 | Se queda | Hasta que el front lea `type` |
+| P3 | ✅ | Borrado (migración `20261201130000_product_drop_compare_at_price`). Los «AHORRÁ» de punto-healthy siguen en `savings` de sus datos fuente |
+| P4 | Fuera del MVP | — |
+| P5 | → tarea 14 | — |

@@ -14,6 +14,7 @@ import {
   roundMoney,
 } from "../../../helpers/price.js";
 import { validateComboSelection } from "../../combos.js";
+import { hiddenCategoryIds, isInHiddenCategory } from "../../categories.js";
 import { assertValidQuantity } from "../../../helpers/sale-unit.js";
 import { resolveServiceBooking } from "../../../helpers/service-booking.js";
 import {
@@ -71,6 +72,9 @@ export async function priceItems(tx, tenantId, items, { checkStock = true } = {}
     ? await getPromoTiersByProduct(tx, tenantId, [...qtyByProduct.keys()])
     : new Map();
 
+  // Vale también para el mostrador: una categoría apagada no se vende.
+  const hiddenIds = await hiddenCategoryIds(tenantId, tx);
+
   const pricedItems = [];
   for (const item of items) {
     const product = productMap.get(item.productId);
@@ -79,7 +83,7 @@ export async function priceItems(tx, tenantId, items, { checkStock = true } = {}
       throw createError("Producto no encontrado", "PRODUCT_NOT_FOUND", 404);
     }
 
-    if (!product.isActive) {
+    if (!product.isActive || isInHiddenCategory(product, hiddenIds)) {
       const error = createError(
         "Producto no disponible",
         "PRODUCT_NOT_AVAILABLE",
