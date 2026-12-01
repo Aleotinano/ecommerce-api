@@ -246,7 +246,7 @@ si el proyecto sigue (despacho → tabla `OrderDelivery`).
 | `TZ` sin fijar en el contenedor | Media (afecta "hoy" de servicios y stats) | [R#34] |
 | Backups en la misma máquina, sin restore probado | Alta para producción, irrelevante para la demo | [R#24] |
 | MercadoPago con **una sola cuenta de plataforma** (`config/mercadopago.js:33`); el webhook resuelve la orden por `external_reference` sin tenant | Fuera del MVP (apagado) | [L] |
-| Lecturas del panel sin permiso: `GET /products/:id`, `/products/options`, `/categories`, `/promos` solo piden `verifyToken` | Baja (un COURIER puede leer el catálogo de su tenant) | [L] `routes/productos.js:40,47`, `routes/categories.js:25,27`, `routes/promos.js:20,22` |
+| Lecturas del panel sin permiso: `GET /products/:id`, `/products/options`, `/categories`, `/promos` solo piden `verifyToken` | Baja (un COURIER puede leer el catálogo de su tenant) | [L] `routes/productos.js:40,47`, `routes/categories.js:25,27`, `routes/discounts.js:20,22` |
 
 ---
 

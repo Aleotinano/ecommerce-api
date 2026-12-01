@@ -3,7 +3,7 @@ import { createError } from "../../helpers/error.js";
 
 /**
  * `client` es `prisma` o un cliente de transacción — mismo patrón que
- * `getPromoTiersByProduct` (services/promos.js), para poder llamarse tanto
+ * `getDiscountTiersByProduct` (services/discounts.js), para poder llamarse tanto
  * dentro de una tx de checkout como fuera de ella.
  */
 export async function getDeliveryTiers(client, tenantId) {
@@ -18,7 +18,7 @@ export async function getDeliveryTiers(client, tenantId) {
  * Valida el SET COMPLETO de escalones antes de reemplazarlo: la invariante
  * ("maxKm creciente, price creciente, sin duplicados") es una propiedad del
  * conjunto, no de la fila — con altas/bajas una por una habría estados
- * intermedios inválidos. Molde: `validateTiers` en services/promos.js.
+ * intermedios inválidos. Molde: `validateTiers` en services/discounts.js.
  */
 function validateTiers(tiers) {
   const seenMaxKm = new Set();
@@ -57,7 +57,7 @@ export const DeliveryTierModel = {
   /**
    * El `deleteMany` va con `tenantId` en el `where` — sin eso borraría los escalones de TODOS los
    * tenants (es el mismo riesgo de aislamiento que el `deleteMany` de
-   * `PromoModel.edit`, pero acá no hay un `promoId` que lo acote solo).
+   * `DiscountModel.edit`, pero acá no hay un `discountId` que lo acote solo).
    */
   async replace({ tenantId, tiers }) {
     validateTiers(tiers);

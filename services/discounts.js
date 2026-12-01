@@ -6,24 +6,24 @@ import { invalidateProductsCache } from "./productos.js";
 
 /**
  * Trae, para un conjunto de `productIds` del tenant, los escalones (`tiers`) de su
- * Promo ACTIVA (si tiene una). `client` es `prisma` o un cliente de transacción — se
+ * descuento ACTIVO (si tiene uno). `client` es `prisma` o un cliente de transacción — se
  * llama tanto desde `priceItems` (dentro de tx) como desde el carrito (sin tx).
  * Devuelve `Map<productId, tiers[]>` con `tiers` ordenados ascendente por `minQty`;
- * un producto sin promo activa simplemente no aparece en el Map.
+ * un producto sin descuento activo simplemente no aparece en el Map.
  */
-export async function getPromoTiersByProduct(client, tenantId, productIds) {
-  const links = await client.promoProduct.findMany({
-    where: { tenantId, productId: { in: productIds }, promo: { isActive: true } },
-    include: { promo: { include: { tiers: { orderBy: { minQty: "asc" } } } } },
+export async function getDiscountTiersByProduct(client, tenantId, productIds) {
+  const links = await client.discountProduct.findMany({
+    where: { tenantId, productId: { in: productIds }, discount: { isActive: true } },
+    include: { discount: { include: { tiers: { orderBy: { minQty: "asc" } } } } },
   });
 
   const map = new Map();
   for (const link of links) {
-    // Invariante de escritura: a lo sumo una promo activa por producto (ver
-    // ensureNoActivePromoConflict). Si por algún motivo hubiera más de una, no
+    // Invariante de escritura: a lo sumo un descuento activo por producto (ver
+    // ensureNoActiveDiscountConflict). Si por algún motivo hubiera más de una, no
     // rompemos el pricing: concatenamos y reordenamos en vez de tirar error acá.
     const existing = map.get(link.productId) ?? [];
-    const merged = [...existing, ...link.promo.tiers].sort((a, b) => a.minQty - b.minQty);
+    const merged = [...existing, ...link.discount.tiers].sort((a, b) => a.minQty - b.minQty);
     map.set(link.productId, merged);
   }
   return map;
@@ -36,7 +36,7 @@ export async function getPromoTiersByProduct(client, tenantId, productIds) {
  * así que la comparación lleva tolerancia: sin ella, un 2.9999999999999996 pierde el
  * escalón de "3 o más" y el cliente no ve el descuento que le corresponde.
  */
-export function pickPromoTier(tiers, quantity) {
+export function pickDiscountTier(tiers, quantity) {
   let best = null;
   for (const tier of tiers ?? []) {
     if (quantity + QTY_EPS >= tier.minQty && (!best || tier.minQty > best.minQty)) {
@@ -47,7 +47,7 @@ export function pickPromoTier(tiers, quantity) {
 }
 
 /** Aplica el descuento del escalón a un precio unitario, redondeado a 2 decimales. */
-export function applyPromoDiscount(unitPrice, tier) {
+export function applyDiscountTier(unitPrice, tier) {
   if (!tier) return unitPrice;
   return roundMoney(unitPrice * (1 - tier.discountPercentage / 100));
 }
@@ -99,7 +99,7 @@ async function validateProducts(tx, tenantId, productIds) {
   const comboIds = products.filter((p) => p.type !== "PRODUCTO").map((p) => p.id);
   if (comboIds.length) {
     const error = createError(
-      "Solo los productos pueden tener promociones por cantidad (ni combos ni servicios)",
+      "Solo los productos pueden tener descuentos por cantidad (ni combos ni servicios)",
       "PROMO_PRODUCT_TYPE_NOT_ALLOWED",
       400
     );
@@ -109,47 +109,49 @@ async function validateProducts(tx, tenantId, productIds) {
 }
 
 /**
- * Un producto puede estar a lo sumo en una Promo ACTIVA a la vez — evita ambigüedad
- * de qué escalón aplica. Solo se chequea si la promo resultante queda activa.
+ * Un producto puede estar a lo sumo en un descuento ACTIVO a la vez — evita ambigüedad
+ * de qué escalón aplica. Solo se chequea si el descuento resultante queda activo.
  */
-async function ensureNoActivePromoConflict(tx, tenantId, productIds, { excludePromoId } = {}) {
-  const conflict = await tx.promoProduct.findFirst({
+async function ensureNoActiveDiscountConflict(tx, tenantId, productIds, { excludeDiscountId } = {}) {
+  const conflict = await tx.discountProduct.findFirst({
     where: {
       tenantId,
       productId: { in: productIds },
-      promo: {
+      discount: {
         isActive: true,
-        ...(excludePromoId != null ? { id: { not: excludePromoId } } : {}),
+        ...(excludeDiscountId != null ? { id: { not: excludeDiscountId } } : {}),
       },
     },
-    select: { productId: true, promoId: true },
+    select: { productId: true, discountId: true },
   });
 
   if (conflict) {
     const error = createError(
-      "Ese producto ya tiene una promoción activa",
+      "Ese producto ya tiene un descuento activo",
       "PROMO_PRODUCT_ALREADY_LINKED",
       409
     );
-    error.details = { productId: conflict.productId, conflictingPromoId: conflict.promoId };
+    // `conflictingPromoId` y los códigos `PROMO_*` son contrato con el front: la API
+    // sigue hablando de promos hasta que el front migre.
+    error.details = { productId: conflict.productId, conflictingPromoId: conflict.discountId };
     throw error;
   }
 }
 
-const promoInclude = {
+const discountInclude = {
   tiers: { orderBy: { minQty: "asc" } },
   products: { include: { product: { select: { id: true, name: true, img: true } } } },
 };
 
-export const PromoModel = {
+export const DiscountModel = {
   async getAll({ tenantId, isActive, productId, limit = 10, offset = 0 }) {
     const where = { tenantId };
     if (isActive !== undefined) where.isActive = isActive;
     if (productId !== undefined) where.products = { some: { productId } };
 
-    return prisma.promo.findMany({
+    return prisma.discount.findMany({
       where,
-      include: promoInclude,
+      include: discountInclude,
       orderBy: { id: "desc" },
       take: limit,
       skip: offset,
@@ -157,16 +159,16 @@ export const PromoModel = {
   },
 
   async getById({ tenantId, id }) {
-    const promo = await prisma.promo.findFirst({
+    const discount = await prisma.discount.findFirst({
       where: { id, tenantId },
-      include: promoInclude,
+      include: discountInclude,
     });
 
-    if (!promo) {
-      throw createError("La promoción no existe", "PROMO_NOT_FOUND", 404);
+    if (!discount) {
+      throw createError("El descuento no existe", "PROMO_NOT_FOUND", 404);
     }
 
-    return promo;
+    return discount;
   },
 
   async create({ tenantId, name, description, isActive = true, tiers, productIds }) {
@@ -175,26 +177,26 @@ export const PromoModel = {
     const result = await prisma.$transaction(async (tx) => {
       await validateProducts(tx, tenantId, productIds);
       if (isActive) {
-        await ensureNoActivePromoConflict(tx, tenantId, productIds);
+        await ensureNoActiveDiscountConflict(tx, tenantId, productIds);
       }
 
-      const promo = await tx.promo.create({
+      const discount = await tx.discount.create({
         data: { tenantId, name, description: description ?? null, isActive },
       });
 
-      await tx.promoTier.createMany({
+      await tx.discountTier.createMany({
         data: tiers.map((t) => ({
           tenantId,
-          promoId: promo.id,
+          discountId: discount.id,
           minQty: t.minQty,
           discountPercentage: t.discountPercentage,
         })),
       });
-      await tx.promoProduct.createMany({
-        data: productIds.map((productId) => ({ tenantId, promoId: promo.id, productId })),
+      await tx.discountProduct.createMany({
+        data: productIds.map((productId) => ({ tenantId, discountId: discount.id, productId })),
       });
 
-      return tx.promo.findFirst({ where: { id: promo.id }, include: promoInclude });
+      return tx.discount.findFirst({ where: { id: discount.id }, include: discountInclude });
     });
 
     await invalidateProductsCache(tenantId);
@@ -203,32 +205,32 @@ export const PromoModel = {
 
   async edit({ tenantId, id, name, description, isActive, tiers, productIds }) {
     const result = await prisma.$transaction(async (tx) => {
-      const promo = await tx.promo.findFirst({
+      const discount = await tx.discount.findFirst({
         where: { id, tenantId },
         include: { products: true },
       });
 
-      if (!promo) {
-        throw createError("La promoción no existe", "PROMO_NOT_FOUND", 404);
+      if (!discount) {
+        throw createError("El descuento no existe", "PROMO_NOT_FOUND", 404);
       }
 
       if (tiers !== undefined) {
         validateTiers(tiers);
       }
 
-      const effectiveProductIds = productIds ?? promo.products.map((p) => p.productId);
-      const effectiveIsActive = isActive ?? promo.isActive;
+      const effectiveProductIds = productIds ?? discount.products.map((p) => p.productId);
+      const effectiveIsActive = isActive ?? discount.isActive;
 
       if (productIds !== undefined) {
         await validateProducts(tx, tenantId, productIds);
       }
       if (effectiveIsActive) {
-        await ensureNoActivePromoConflict(tx, tenantId, effectiveProductIds, {
-          excludePromoId: id,
+        await ensureNoActiveDiscountConflict(tx, tenantId, effectiveProductIds, {
+          excludeDiscountId: id,
         });
       }
 
-      await tx.promo.update({
+      await tx.discount.update({
         where: { id },
         data: {
           ...(name !== undefined && { name }),
@@ -238,11 +240,11 @@ export const PromoModel = {
       });
 
       if (tiers !== undefined) {
-        await tx.promoTier.deleteMany({ where: { promoId: id } });
-        await tx.promoTier.createMany({
+        await tx.discountTier.deleteMany({ where: { discountId: id } });
+        await tx.discountTier.createMany({
           data: tiers.map((t) => ({
             tenantId,
-            promoId: id,
+            discountId: id,
             minQty: t.minQty,
             discountPercentage: t.discountPercentage,
           })),
@@ -250,13 +252,13 @@ export const PromoModel = {
       }
 
       if (productIds !== undefined) {
-        await tx.promoProduct.deleteMany({ where: { promoId: id } });
-        await tx.promoProduct.createMany({
-          data: productIds.map((productId) => ({ tenantId, promoId: id, productId })),
+        await tx.discountProduct.deleteMany({ where: { discountId: id } });
+        await tx.discountProduct.createMany({
+          data: productIds.map((productId) => ({ tenantId, discountId: id, productId })),
         });
       }
 
-      return tx.promo.findFirst({ where: { id }, include: promoInclude });
+      return tx.discount.findFirst({ where: { id }, include: discountInclude });
     });
 
     await invalidateProductsCache(tenantId);
@@ -264,13 +266,13 @@ export const PromoModel = {
   },
 
   async delete({ tenantId, id }) {
-    const promo = await prisma.promo.findFirst({ where: { id, tenantId } });
+    const discount = await prisma.discount.findFirst({ where: { id, tenantId } });
 
-    if (!promo) {
-      throw createError("La promoción no existe", "PROMO_NOT_FOUND", 404);
+    if (!discount) {
+      throw createError("El descuento no existe", "PROMO_NOT_FOUND", 404);
     }
 
-    const result = await prisma.promo.delete({ where: { id } });
+    const result = await prisma.discount.delete({ where: { id } });
     await invalidateProductsCache(tenantId);
     return result;
   },

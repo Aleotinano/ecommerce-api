@@ -1,17 +1,17 @@
-import { PromoModel } from "../services/promos.js";
+import { DiscountModel } from "../services/discounts.js";
 
-export class PromoController {
+export class DiscountController {
   static async getAll(req, res, next) {
     try {
       const { isActive, productId, limit, offset } = req.search;
-      const promos = await PromoModel.getAll({
+      const discounts = await DiscountModel.getAll({
         tenantId: req.tenantId,
         isActive,
         productId,
         limit,
         offset,
       });
-      return res.json(promos);
+      return res.json(discounts);
     } catch (error) {
       next(error);
     }
@@ -20,8 +20,8 @@ export class PromoController {
   static async getById(req, res, next) {
     try {
       const { id } = req.params;
-      const promo = await PromoModel.getById({ tenantId: req.tenantId, id });
-      return res.json(promo);
+      const discount = await DiscountModel.getById({ tenantId: req.tenantId, id });
+      return res.json(discount);
     } catch (error) {
       next(error);
     }
@@ -29,8 +29,8 @@ export class PromoController {
 
   static async create(req, res, next) {
     try {
-      const promo = await PromoModel.create({ tenantId: req.tenantId, ...req.body });
-      return res.status(201).json({ message: "Promoción creada", promo });
+      const discount = await DiscountModel.create({ tenantId: req.tenantId, ...req.body });
+      return res.status(201).json({ message: "Descuento creado", promo: discount });
     } catch (error) {
       next(error);
     }
@@ -39,8 +39,8 @@ export class PromoController {
   static async edit(req, res, next) {
     try {
       const { id } = req.params;
-      const promo = await PromoModel.edit({ tenantId: req.tenantId, id, ...req.body });
-      return res.json({ message: "Promoción actualizada", promo });
+      const discount = await DiscountModel.edit({ tenantId: req.tenantId, id, ...req.body });
+      return res.json({ message: "Descuento actualizado", promo: discount });
     } catch (error) {
       next(error);
     }
@@ -49,8 +49,8 @@ export class PromoController {
   static async delete(req, res, next) {
     try {
       const { id } = req.params;
-      await PromoModel.delete({ tenantId: req.tenantId, id });
-      return res.json({ message: "Promoción eliminada" });
+      await DiscountModel.delete({ tenantId: req.tenantId, id });
+      return res.json({ message: "Descuento eliminado" });
     } catch (error) {
       next(error);
     }

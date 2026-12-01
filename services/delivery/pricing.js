@@ -11,7 +11,7 @@ import { haversineKm } from "../../lib/geo.js";
 const DEFAULT_DISTANCE_FACTOR = 1.3;
 
 /**
- * Lectura inversa de `pickPromoTier` (services/promos.js): ahí se busca el
+ * Lectura inversa de `pickDiscountTier` (services/discounts.js): ahí se busca el
  * escalón más ALTO que la cantidad todavía cumple; acá, el más BARATO que la
  * distancia todavía alcanza.
  */

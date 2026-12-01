@@ -18,10 +18,10 @@ import { hiddenCategoryIds, isInHiddenCategory } from "../../categories.js";
 import { assertValidQuantity } from "../../../helpers/sale-unit.js";
 import { resolveServiceBooking } from "../../../helpers/service-booking.js";
 import {
-  getPromoTiersByProduct,
-  pickPromoTier,
-  applyPromoDiscount,
-} from "../../promos.js";
+  getDiscountTiersByProduct,
+  pickDiscountTier,
+  applyDiscountTier,
+} from "../../discounts.js";
 
 /**
  * Valida una lista de items `{ productId, variantId?, quantity, note?, comboSelection?,
@@ -59,7 +59,7 @@ export async function priceItems(tx, tenantId, items, { checkStock = true } = {}
   const productMap = new Map(products.map((p) => [p.id, p]));
 
   // Cantidad total por producto (sumando TODAS sus variantes), para resolver el
-  // escalón de promo que corresponde — ver services/promos.js. Excluye COMBO (precio
+  // escalón de descuento que corresponde — ver services/discounts.js. Excluye COMBO (precio
   // fijo, no aplica). Se resuelve UNA vez para todo `items`, no por línea, así 2
   // líneas del mismo producto con distinta variante caen en el mismo balde.
   const qtyByProduct = new Map();
@@ -68,8 +68,8 @@ export async function priceItems(tx, tenantId, items, { checkStock = true } = {}
     if (product?.type !== "PRODUCTO") continue;
     qtyByProduct.set(item.productId, (qtyByProduct.get(item.productId) ?? 0) + item.quantity);
   }
-  const promoTiersByProduct = qtyByProduct.size
-    ? await getPromoTiersByProduct(tx, tenantId, [...qtyByProduct.keys()])
+  const discountTiersByProduct = qtyByProduct.size
+    ? await getDiscountTiersByProduct(tx, tenantId, [...qtyByProduct.keys()])
     : new Map();
 
   // Vale también para el mostrador: una categoría apagada no se vende.
@@ -148,9 +148,9 @@ export async function priceItems(tx, tenantId, items, { checkStock = true } = {}
 
     let finalPrice = Number(price);
     if (product.type === "PRODUCTO") {
-      const tiers = promoTiersByProduct.get(item.productId);
-      const tier = tiers ? pickPromoTier(tiers, qtyByProduct.get(item.productId)) : null;
-      if (tier) finalPrice = applyPromoDiscount(finalPrice, tier);
+      const tiers = discountTiersByProduct.get(item.productId);
+      const tier = tiers ? pickDiscountTier(tiers, qtyByProduct.get(item.productId)) : null;
+      if (tier) finalPrice = applyDiscountTier(finalPrice, tier);
     }
 
     let comboChildren;

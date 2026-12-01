@@ -15,7 +15,7 @@ código se marca como `> [!todo] TBD`.
 > - ✅ Documentados: [[Órdenes]], [[Sugerencias de contenido]], [[Productos]], [[TenantConfig]],
 >   [[Categorías]], [[Combos]], [[Variantes]], [[Carrito]], [[MercadoPago]], [[Estadísticas]], [[Roles]],
 >   [[Direcciones]], [[Perfiles de flujo de venta]], [[Caja]], [[Cloudinary por tenant]], [[Despacho]], [[Servicios]]
-> - ⚠️ Implementado **sin doc de dominio**: Promos (descuento por cantidad, `services/promos.js` + `/promos`)
+> - ⚠️ Implementado **sin doc de dominio**: Promos (descuento por cantidad, `services/discounts.js` + `/promos`)
 > - 📐 Propuestas: [[Sugerencias de contenido — Imágenes (propuesta)]] (librería lista, feature no
 >   expuesta), [[Producción sin cuentas (propuesta)]] (plan puro, nada implementado),
 >   [[Insumos (propuesta)]] (el costo de mercadería que le falta a [[Caja]] para dar margen; nada
@@ -68,7 +68,7 @@ Dentro de "Deuda técnica" cada ítem se etiqueta por **tipo de acción**, para 
 - [[Direcciones]] — libreta de direcciones del cliente del storefront (`UserAddress`), desacoplada de la
   orden: el checkout copia los campos como snapshot. `services/addresses.js`, `controllers/store/addresses.js`.
 - **Promos** — descuento por cantidad (escalones `minQty` → `%`) aplicado al pricear.
-  `services/promos.js`. *(sin doc de dominio todavía)*
+  `services/discounts.js`. *(sin doc de dominio todavía)*
 - [[MercadoPago]] — integración de pagos (preferencias, webhook, `paymentStatus`). `services/mercadopago.js`.
 - [[Estadísticas]] — métricas y reportes del tenant (ventas, productos, ventanas temporales). `services/stats.js` + `services/stats/*`.
 - [[Usuarios y Auth]] — registro/login, verificación de email, usuarios del tenant. `services/users.js`, `controllers/store/auth.js`.

@@ -106,7 +106,7 @@ vive en `services/`.
 | Usuarios | `User` (rol `ADMIN`/`STAFF`/`CASHIER`/`COURIER`/`CUSTOMER`, único por `[tenantId, email]` y `[tenantId, username]`), `UserAddress` |
 | Catálogo | `Categories` (árbol con `parentId`, `type`, `position`), `Product` (`type`: PRODUCTO/COMBO/SERVICIO, `saleUnit`), `ProductVariant` (`attributes` Json, `price`, `stock` Float, `sku`, `isDefault`) |
 | Combos | `ComboAllowedProduct`, `ComboAllowedCategory` |
-| Promos | `Promo`, `PromoTier` (descuento por cantidad), `PromoProduct` |
+| Descuentos (la API todavía dice `/promos`) | `Discount`, `DiscountTier` (descuento por cantidad), `DiscountProduct` |
 | Carrito | `Cart` (de `userId` **o** de `guestId`), `CartItem` (`comboSelection` Json, campos de turno para servicios) |
 | Órdenes | `Order` (~70 columnas), `OrderItem` (con `parentItemId` para líneas hijas de combo), `OrderStatusHistory`, `OrderPayment` (libro de cobros), `OrderReceipt` (comprobantes subidos) |
 | Caja *(congelado)* | `CashRegisterSession`, `CashMovement`, `CashCategory` |
@@ -128,9 +128,9 @@ erDiagram
   Product ||--|{ ProductVariant : "siempre >=1 (isDefault)"
   Product ||--o{ ComboAllowedProduct : "opciones del combo"
   Product ||--o{ ComboAllowedCategory : "categorías del combo"
-  Product ||--o{ PromoProduct : ""
-  Promo ||--o{ PromoTier : ""
-  Promo ||--o{ PromoProduct : ""
+  Product ||--o{ DiscountProduct : ""
+  Discount ||--o{ DiscountTier : ""
+  Discount ||--o{ DiscountProduct : ""
   User |o--o| Cart : "userId (o guestId)"
   Cart ||--o{ CartItem : ""
   CartItem }o--|| ProductVariant : "variantId"

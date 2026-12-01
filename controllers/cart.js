@@ -2,7 +2,7 @@ import prisma from "../lib/prisma.js";
 import { CartModel } from "../services/cart.js";
 import { getProductPrice, resolveProductStock } from "../helpers/price.js";
 import { DEFAULT_SALE_UNIT, saleUnitLabel, saleUnitStep } from "../helpers/sale-unit.js";
-import { getPromoTiersByProduct, pickPromoTier, applyPromoDiscount } from "../services/promos.js";
+import { getDiscountTiersByProduct, pickDiscountTier, applyDiscountTier } from "../services/discounts.js";
 import { serviceBookingOf } from "../helpers/service-booking.js";
 
 // Este controller es compartido por /cart (admin, exige login vía verifyToken, sin
@@ -31,8 +31,8 @@ export class cartController {
       const cart = await CartModel.getCart({ tenantId: req.tenantId, userId, guestId });
 
       // Cantidad total por producto (sumando todas sus variantes en el carrito),
-      // para resolver el escalón de promo que corresponde a cada línea — ver
-      // services/promos.js.
+      // para resolver el escalón de descuento que corresponde a cada línea — ver
+      // services/discounts.js.
       const qtyByProduct = new Map();
       for (const item of cart.items) {
         if (item.product?.type !== "PRODUCTO") continue;
@@ -41,8 +41,8 @@ export class cartController {
           (qtyByProduct.get(item.productId) ?? 0) + item.quantity
         );
       }
-      const promoTiersByProduct = qtyByProduct.size
-        ? await getPromoTiersByProduct(prisma, req.tenantId, [...qtyByProduct.keys()])
+      const discountTiersByProduct = qtyByProduct.size
+        ? await getDiscountTiersByProduct(prisma, req.tenantId, [...qtyByProduct.keys()])
         : new Map();
 
       return res.json({
@@ -54,8 +54,8 @@ export class cartController {
         products: cart.items.map((item) => {
           const originalPrice = getProductPrice(item.variant, item.product);
           const tiers =
-            item.product?.type === "PRODUCTO" ? promoTiersByProduct.get(item.productId) : null;
-          const tier = tiers ? pickPromoTier(tiers, qtyByProduct.get(item.productId)) : null;
+            item.product?.type === "PRODUCTO" ? discountTiersByProduct.get(item.productId) : null;
+          const tier = tiers ? pickDiscountTier(tiers, qtyByProduct.get(item.productId)) : null;
 
           return {
             product: item.product
@@ -81,7 +81,8 @@ export class cartController {
                 }
               : null,
             originalPrice,
-            price: tier ? applyPromoDiscount(originalPrice, tier) : originalPrice,
+            price: tier ? applyDiscountTier(originalPrice, tier) : originalPrice,
+            // `promo` es la clave que lee el front.
             promo: tier ? { minQty: tier.minQty, discountPercentage: tier.discountPercentage } : null,
             stock: resolveProductStock(item.product, item.variant),
             img: item.variant?.img ?? item.product?.img ?? null,

@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 import prisma from "../../lib/prisma.js";
 import { closeRedis } from "../../lib/redis.js";
 import { ProductModel, invalidateProductsCache } from "../../services/productos.js";
-import { PromoModel } from "../../services/promos.js";
+import { DiscountModel } from "../../services/discounts.js";
 import { cld } from "../lib/seed-helpers.js";
 import { requireTenant } from "./categorias.js";
 
@@ -433,10 +433,10 @@ async function syncPromo(tenantId) {
   });
   const productIds = products.map((p) => p.id);
 
-  const existing = await prisma.promo.findFirst({ where: { tenantId, name: PROMO_NAME } });
+  const existing = await prisma.discount.findFirst({ where: { tenantId, name: PROMO_NAME } });
 
   if (!existing) {
-    const created = await PromoModel.create({
+    const created = await DiscountModel.create({
       tenantId,
       name: PROMO_NAME,
       tiers: PROMO_TIERS,
@@ -446,7 +446,7 @@ async function syncPromo(tenantId) {
     return created;
   }
 
-  const updated = await PromoModel.edit({
+  const updated = await DiscountModel.edit({
     tenantId,
     id: existing.id,
     tiers: PROMO_TIERS,

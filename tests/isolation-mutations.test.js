@@ -74,7 +74,7 @@ let shopcoCustomer;
 const productRow = (id) => prisma.product.findUnique({ where: { id } });
 const variantRow = (id) => prisma.productVariant.findUnique({ where: { id } });
 const categoryRow = (id) => prisma.categories.findUnique({ where: { id } });
-const promoRow = (id) => prisma.promo.findUnique({ where: { id } });
+const promoRow = (id) => prisma.discount.findUnique({ where: { id } });
 const cashCategoryRow = (id) => prisma.cashCategory.findUnique({ where: { id } });
 const receiptRow = (id) => prisma.orderReceipt.findUnique({ where: { id } });
 const orderRow = (id) => prisma.order.findUnique({ where: { id } });
@@ -129,7 +129,7 @@ beforeAll(async () => {
     },
   });
 
-  shopcoPromo = await prisma.promo.create({
+  shopcoPromo = await prisma.discount.create({
     data: {
       tenantId: shopco.id,
       name: "2x1 ShopCo",

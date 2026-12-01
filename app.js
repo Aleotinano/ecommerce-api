@@ -19,7 +19,7 @@ import { variantRouter } from "./routes/variants.js";
 import { staffRouter } from "./routes/staff.js";
 import { usersRouter } from "./routes/users.js";
 import { categoriesRouter } from "./routes/categories.js";
-import { promosRouter } from "./routes/promos.js";
+import { discountsRouter } from "./routes/discounts.js";
 import { mercadopagoRouter } from "./routes/mercadopago.js";
 import { statsRouter } from "./routes/stats.js";
 import { cashRegisterRouter } from "./routes/cash-register.js";
@@ -86,7 +86,8 @@ app.use(
 app.use("/products", productosRouter);
 app.use("/variants", variantRouter);
 app.use("/categories", categoriesRouter);
-app.use("/promos", promosRouter);
+// La ruta sigue siendo /promos: es la que llama el panel. Se renombra con el front.
+app.use("/promos", discountsRouter);
 app.use("/staff", staffRouter);
 app.use("/mercadopago", mercadopagoRouter);
 app.use("/stats", statsRouter);

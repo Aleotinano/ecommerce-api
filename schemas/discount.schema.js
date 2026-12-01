@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const promoTier = z.object({
+const discountTier = z.object({
   minQty: z.coerce
     .number({
       required_error: "La cantidad mínima es requerida",
@@ -27,7 +27,7 @@ const productIdsField = z
   )
   .min(1, "Debés vincular al menos un producto");
 
-export const createPromo = z.object({
+export const createDiscount = z.object({
   name: z
     .string({ required_error: "El nombre es requerido" })
     .min(1, "El nombre no puede estar vacío")
@@ -45,12 +45,12 @@ export const createPromo = z.object({
     .boolean({ invalid_type_error: "El valor debe ser booleano" })
     .optional(),
 
-  tiers: z.array(promoTier).min(1, "Debés definir al menos un escalón de descuento"),
+  tiers: z.array(discountTier).min(1, "Debés definir al menos un escalón de descuento"),
 
   productIds: productIdsField,
 });
 
-export const updatePromo = z
+export const updateDiscount = z
   .object({
     name: z
       .string({ invalid_type_error: "El nombre debe ser texto" })
@@ -70,13 +70,13 @@ export const updatePromo = z
       .boolean({ invalid_type_error: "El valor debe ser booleano" })
       .optional(),
 
-    tiers: z.array(promoTier).min(1, "Debés definir al menos un escalón de descuento").optional(),
+    tiers: z.array(discountTier).min(1, "Debés definir al menos un escalón de descuento").optional(),
 
     productIds: productIdsField.optional(),
   })
   .strip();
 
-export const promoQuery = z.object({
+export const discountQuery = z.object({
   // z.coerce.boolean() convertiría "false" (string no vacío) en `true` — por eso se
   // valida contra los dos literales posibles en vez de coercionar.
   isActive: z

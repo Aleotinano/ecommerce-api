@@ -108,9 +108,9 @@ export async function seedTenants() {
   // —isolation-mutations— sobrevivía a la corrida entera y hacía fallar el
   // `tenant.deleteMany()` de abajo en TODOS los archivos de la corrida siguiente.
   // El síntoma era una suite que pasaba y a la vez dejaba la próxima rota.
-  await prisma.promoProduct.deleteMany();
-  await prisma.promoTier.deleteMany();
-  await prisma.promo.deleteMany();
+  await prisma.discountProduct.deleteMany();
+  await prisma.discountTier.deleteMany();
+  await prisma.discount.deleteMany();
   // Misma FK RESTRICT a Tenant, mismo síntoma si se olvida: un escalón de
   // envío creado por un test de couriers/delivery sobrevive y rompe el
   // `tenant.deleteMany()` de la corrida siguiente.

@@ -73,7 +73,7 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
 > `3264.0000000000005`, y si un solo sitio redondeara distinto que el total, los subtotales de una
 > pantalla dejarían de sumar lo que se cobró. Dos tolerancias acompañan: `MONEY_EPS` en la
 > comparación de envío gratis (`services/delivery/pricing.js`) y `QTY_EPS` en el escalón de promo
-> (`services/promos.js`).
+> (`services/discounts.js`).
 
 > [!note] `saleUnitLabel` y `saleUnitStep` son campos COMPUTADOS, no columnas
 > `lib/prisma.js` extiende el cliente (`$extends` → `result`) para que todo producto que salga de

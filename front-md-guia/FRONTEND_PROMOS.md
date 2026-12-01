@@ -27,11 +27,11 @@ cliente en el carrito y en el total que se cobra en la orden — no es solo un b
 |---|---|---|---|
 | `Promo` | `id`, `name`, `description` | — | `description` opcional |
 | | `isActive` | boolean | default `true`. Si está en `false`, no se aplica en pricing aunque tenga tiers/productos |
-| | `tiers` | `PromoTier[]` | ≥1, ordenados por `minQty` ascendente |
+| | `tiers` | `DiscountTier[]` | ≥1, ordenados por `minQty` ascendente |
 | | `products` | `{ productId, product: { id, name, img } }[]` | ≥1 |
-| `PromoTier` | `minQty` | int > 0 | cantidad mínima del escalón |
+| `DiscountTier` | `minQty` | int > 0 | cantidad mínima del escalón |
 | | `discountPercentage` | number, `(0, 100)` exclusivo | % de descuento de ese escalón |
-| `PromoProduct` | `productId` | int | producto vinculado — debe ser `type: "PRODUCTO"`, nunca `COMBO` |
+| `DiscountProduct` | `productId` | int | producto vinculado — debe ser `type: "PRODUCTO"`, nunca `COMBO` |
 
 Regla de escalones: se aplica el de **mayor `minQty`** que la cantidad todavía cumple (3 unidades con
 tiers `[3→10%, 5→20%]` da 10%; 5 unidades da 20%; 2 unidades no da ningún descuento). Al crear/editar,

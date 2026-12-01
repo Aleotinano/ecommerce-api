@@ -658,9 +658,9 @@ export const ProductModel = {
             where: { isActive: true },
             orderBy: { id: "asc" },
           },
-          promoLinks: {
-            where: { promo: { isActive: true } },
-            include: { promo: { include: { tiers: { orderBy: { minQty: "asc" } } } } },
+          discountLinks: {
+            where: { discount: { isActive: true } },
+            include: { discount: { include: { tiers: { orderBy: { minQty: "asc" } } } } },
           },
         },
       });
@@ -669,16 +669,16 @@ export const ProductModel = {
         throw createError("Producto no encontrado", "PRODUCT_NOT_FOUND", 404);
       }
 
-      const { promoLinks, ...rest } = product;
-      const activePromoLink = promoLinks[0] ?? null;
+      const { discountLinks, ...rest } = product;
+      const activeDiscountLink = discountLinks[0] ?? null;
 
       return {
         ...rest,
-        activePromo: activePromoLink
+        activePromo: activeDiscountLink
           ? {
-              id: activePromoLink.promo.id,
-              name: activePromoLink.promo.name,
-              tiers: activePromoLink.promo.tiers,
+              id: activeDiscountLink.discount.id,
+              name: activeDiscountLink.discount.name,
+              tiers: activeDiscountLink.discount.tiers,
             }
           : null,
       };
