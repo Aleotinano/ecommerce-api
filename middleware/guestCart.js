@@ -44,7 +44,7 @@ export function guestCartCookieAttrs(req) {
   };
 }
 
-export function guestCartCookieOptions(req) {
+function guestCartCookieOptions(req) {
   return { ...guestCartCookieAttrs(req), maxAge: GUEST_CART_MAX_AGE };
 }
 

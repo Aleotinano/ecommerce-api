@@ -1,4 +1,4 @@
-﻿import { StatsModel } from "../services/stats.js";
+import { StatsModel } from "../services/stats.js";
 
 export class StatsController {
   static async get(req, res, next) {

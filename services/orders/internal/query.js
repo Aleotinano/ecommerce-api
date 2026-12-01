@@ -72,7 +72,7 @@ export function buildAdminOrdersWhere({
 }
 
 /** Lo que el tablero necesita de una vuelta: sus dos relojes y si salió. */
-export const DELIVERY_RUN_SELECT = {
+const DELIVERY_RUN_SELECT = {
   id: true,
   courierId: true,
   createdAt: true,

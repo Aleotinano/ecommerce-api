@@ -7,8 +7,6 @@ export const SUGGESTION_ANGLES = [
   "NO_RECENT_SALES",
 ];
 
-export const SUGGESTION_STATUSES = ["SUGGESTED", "USED", "DISMISSED"];
-
 const ALLOWED_RANGES = [7, 15, 30];
 
 /** Timeline: GET /content-suggestions?range=7|15|30 (default 7). */
@@ -22,16 +20,8 @@ export const suggestionRangeQuery = z.object({
     .default(7),
 });
 
-/**
- * Por ahora `getToday` no necesita body ni params. Se deja preparado un schema
- * de query para filtrar historico por fecha mas adelante (Fase 2+).
- */
-export const suggestionQuery = z.object({
-  date: z.coerce.date().optional(),
-});
-
 /** Modos de refinamiento del copy. `custom` requiere instruccion libre. */
-export const REFINEMENT_MODES = ["shorter", "informal", "salesy", "custom"];
+const REFINEMENT_MODES = ["shorter", "informal", "salesy", "custom"];
 
 /** Param :productId compartido por los endpoints del tab de producto. */
 export const productIdParam = z.object({

@@ -90,9 +90,3 @@ export const variantListQuery = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
-export const variantId = z.object({
-  variantId: z.coerce
-    .number({ invalid_type_error: "El ID debe ser un número" })
-    .int("El ID debe ser un número entero")
-    .positive("ID de variante inválido"),
-});

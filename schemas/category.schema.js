@@ -90,13 +90,6 @@ export const updateCategory = z
   // mandan SOLO una imagen (que viaja en req.files, no en req.body).
   .strip();
 
-export const categoryId = z.object({
-  id: z.coerce
-    .number({ invalid_type_error: "El ID debe ser un número" })
-    .int("El ID debe ser un número entero")
-    .positive("El ID de la categoría es inválido"),
-});
-
 export const categoryQuery = z.object({
   type: categoryType.optional(),
 });

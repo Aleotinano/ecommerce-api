@@ -1,4 +1,4 @@
-﻿import prisma from "../../lib/prisma.js";
+import prisma from "../../lib/prisma.js";
 
 export const Data = async ({ tenantId, currentStart, now, previousStart }) => {
   const [

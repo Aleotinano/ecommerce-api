@@ -1,11 +1,5 @@
 import { z } from "zod";
 
-export const tenantSlugSchema = z
-  .string({ required_error: "El slug del tenant es requerido" })
-  .min(3, "El slug debe tener al menos 3 caracteres")
-  .max(40, "El slug es demasiado largo")
-  .regex(/^[a-z0-9-]+$/, "Solo minúsculas, números y guiones");
-
 // Las reglas de una cuenta, compartidas por el alta de un tenant y el alta de su
 // equipo (schemas/staff.schema.js): una cuenta es una cuenta, entre por donde entre.
 export const usernameField = z

@@ -24,8 +24,7 @@ import { requireTenant } from "./categorias.js";
 const STOCK_INICIAL = 999;
 
 // Fotos reales de productos de Mesa Dulce (mismo Cloudinary, subidas por el
-// admin del tenant real antes de la migración de tipos — ver
-// prisma/pre-type-migration-snapshot.json). A diferencia de las de categoría
+// admin del tenant real antes de la migración de tipos). A diferencia de las de categoría
 // son .png y viven en la carpeta products/.
 const MD_IMG = {
   browniesClasico: { id: "e-commerce-express/products/1782519094434-545073299_c7a7bh", v: 1782519095, ext: "png" },

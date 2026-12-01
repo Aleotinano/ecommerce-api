@@ -7,6 +7,12 @@ lado: backend
 
 # Cliente LLM
 
+> [!info] Código borrado el 2026-12-01 (tarea 5 de [[AUDIT]])
+> El pipeline de imágenes no estaba conectado a ninguna ruta y quedó fuera del MVP. Para
+> recuperarlo: `git show 5adcdb7:lib/llm/image.js` (y `lib/llm/image-prompt.js`,
+> `lib/llm/providers/gemini-image.js`, `services/content-suggestions/images.js`).
+
+
 > [!todo] Pendiente de documentar
 > Stub generado en Fase 3. Fuentes a leer: `lib/llm/index.js` (`generateCopy`, `refineCopy`),
 > `lib/llm/prompt.js`, `lib/llm/parse.js`, `lib/llm/fallback.js`, `lib/llm/providers/anthropic.js`,

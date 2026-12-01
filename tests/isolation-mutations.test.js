@@ -26,8 +26,7 @@ import request from "supertest";
  */
 
 // Cloudinary mockeado: nada sale a la red. Hace falta porque los caminos de
-// borrado (producto, variante, comprobante, imagen de sugerencia) llaman al
-// proveedor, y porque las imágenes de sugerencia se "suben" para armar el fixture.
+// borrado (producto, variante, comprobante, logo) llaman al proveedor.
 const { uploadMock, destroyMock, signMock, CREDS } = vi.hoisted(() => ({
   uploadMock: vi.fn(),
   destroyMock: vi.fn(),
@@ -48,9 +47,6 @@ vi.mock("../lib/cloudinary.js", () => ({
 const prisma = (await import("../lib/prisma.js")).default;
 const { app } = await import("../app.js");
 const { OrderModel } = await import("../services/orders/index.js");
-const { persistVariants, chooseVariant, deleteVariant } = await import(
-  "../services/content-suggestions/images.js"
-);
 const { seedTenants, seedTenantConfig, loginAs } = await import("./helpers.js");
 
 let acme;
@@ -74,8 +70,6 @@ let shopcoCourier;
 let shopcoOrder;
 let shopcoReceipt;
 let shopcoCustomer;
-let shopcoSuggestionId;
-let shopcoImages;
 
 const productRow = (id) => prisma.product.findUnique({ where: { id } });
 const variantRow = (id) => prisma.productVariant.findUnique({ where: { id } });
@@ -181,25 +175,6 @@ beforeAll(async () => {
       bytes: 1234,
       originalName: "comprobante.jpg",
     },
-  });
-
-  const suggestion = await prisma.contentSuggestion.create({
-    data: {
-      tenantId: shopco.id,
-      productId: shopcoProduct.id,
-      angle: "BEST_SELLER",
-      date: new Date("2026-07-30"),
-    },
-  });
-  shopcoSuggestionId = suggestion.id;
-  shopcoImages = await persistVariants({
-    suggestionId: shopcoSuggestionId,
-    tenantId: shopco.id,
-    variants: [
-      { data: "a", mimeType: "image/png" },
-      { data: "b", mimeType: "image/png" },
-    ],
-    prompt: "fixture shopco",
   });
 });
 
@@ -592,52 +567,6 @@ describe("equipo", () => {
 
     expect(res.status).toBe(404);
     expect((await userRow(shopcoCustomer.id)).role).toBe("CUSTOMER");
-  });
-});
-
-/**
- * Estas dos no tienen ruta HTTP todavía (`routes/content-suggestions.js` expone
- * timeline, ángulos, generate y refine; nada de imágenes). Se ejercen contra el
- * service, que es la superficie real que existe hoy — y son de las que más
- * dependen del scoping transitivo: `chooseVariant` termina en un
- * `update({ where: { id } })` pelado. Si mañana se montan por HTTP, estos casos
- * se mudan al bloque de arriba.
- */
-describe("sugerencias de contenido: imágenes (service, sin ruta HTTP)", () => {
-  it("acme no puede elegir una variante de imagen de shopco", async () => {
-    await expect(
-      chooseVariant({
-        tenantId: acme.id,
-        suggestionId: shopcoSuggestionId,
-        imageId: shopcoImages[0].id,
-      })
-    ).rejects.toMatchObject({
-      code: "SUGGESTION_IMAGE_NOT_FOUND",
-      statusCode: 404,
-    });
-
-    const filas = await prisma.suggestionImage.findMany({
-      where: { suggestionId: shopcoSuggestionId },
-    });
-    // Elegir borra las hermanas: que sigan las dos prueba que no se ejecutó nada.
-    expect(filas).toHaveLength(2);
-    expect(filas.every((f) => f.chosen === false)).toBe(true);
-    expect(destroyMock).not.toHaveBeenCalled();
-  });
-
-  it("acme no puede borrar una variante de imagen de shopco", async () => {
-    await expect(
-      deleteVariant({ tenantId: acme.id, imageId: shopcoImages[0].id })
-    ).rejects.toMatchObject({
-      code: "SUGGESTION_IMAGE_NOT_FOUND",
-      statusCode: 404,
-    });
-
-    const fila = await prisma.suggestionImage.findUnique({
-      where: { id: shopcoImages[0].id },
-    });
-    expect(fila).not.toBeNull();
-    expect(destroyMock).not.toHaveBeenCalled();
   });
 });
 

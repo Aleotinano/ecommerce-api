@@ -60,7 +60,7 @@ function sessionTitle(session) {
  * @param {string} [p.currency]
  * @param {Map<number,string>} [p.userNames] id → nombre, para no imprimir ids sueltos
  */
-export async function buildSessionWorkbook({
+async function buildSessionWorkbook({
   session,
   storeName = null,
   currency = "ARS",
@@ -237,7 +237,7 @@ export async function buildSessionXlsx(params) {
  * @param {Array}  p.sessions turnos del rango, con `movements` (y su `category`)
  * @param {{from: Date|null, to: Date|null}} p.range
  */
-export async function buildPeriodWorkbook({
+async function buildPeriodWorkbook({
   sessions = [],
   range = {},
   storeName = null,

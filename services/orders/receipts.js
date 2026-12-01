@@ -226,4 +226,3 @@ export const OrderReceiptModel = {
   },
 };
 
-export { toPublic as toPublicReceipt };

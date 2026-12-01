@@ -327,11 +327,11 @@ importa: seguridad y herramientas primero, porque todo lo demás se apoya en los
 
 | # | Tarea | Días | Hecho cuando |
 |---|---|---|---|
-| 1 | Levantar Postgres/Redis de test y correr `pnpm test` completo. Anotar los tests rotos | 0,5 | Se sabe qué tests pasan; los rojos tienen issue |
-| 2 | Arreglar d1: tenant de `req.tenantId` en `tenant-config` y `tenant-attributes` + tests de aislamiento | 0,5 | `isolation-mutations.test.js` cubre los dos recursos y pasa |
-| 3 | Arreglar d2: `extractToken` solo Bearer, login de tienda solo `CUSTOMER`, logout de tienda sin tocar `access_token`, `resendVerification` con tenant | 1 | Tests nuevos para cada caso |
-| 4 | Lint que corra: `eslint.config.js` flat con reglas de código muerto (no estilo) + script `pnpm lint`. Quitar `standard` | 0,5 | `pnpm lint` en 0 errores |
-| 5 | Limpieza de §a: borrar los 11 archivos, quitar `export` sin uso, quitar `morgan`, `@types/pg`, `tsx`; BOMs y encoding de `services/mercadopago.js` | 1 | knip `--production` sin archivos sin uso; tests verdes |
+| 1 ✅ | Levantar Postgres/Redis de test y correr `pnpm test` completo. Anotar los tests rotos | 0,5 | Se sabe qué tests pasan; los rojos tienen issue |
+| 2 ✅ | Arreglar d1: tenant de `req.tenantId` en `tenant-config` y `tenant-attributes` + tests de aislamiento | 0,5 | `isolation-mutations.test.js` cubre los dos recursos y pasa |
+| 3 ✅ | Arreglar d2: `extractToken` solo Bearer, login de tienda solo `CUSTOMER`, logout de tienda sin tocar `access_token`, `resendVerification` con tenant | 1 | Tests nuevos para cada caso |
+| 4 ✅ | Lint que corra: `eslint.config.js` flat con reglas de código muerto (no estilo) + script `pnpm lint`. Quitar `standard` | 0,5 | `pnpm lint` en 0 errores |
+| 5 ✅ | Limpieza de §a: borrar los 11 archivos, quitar `export` sin uso, quitar `morgan`, `@types/pg`, `tsx`; BOMs y encoding de `services/mercadopago.js` | 1 | knip `--production` sin archivos sin uso; tests verdes |
 | 6 | Fijar `TZ` en el contenedor [R#34] | 0,5 | `date` dentro del contenedor da hora de Argentina |
 | 7 | Buffer | 0,5 | — |
 

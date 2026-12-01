@@ -17,7 +17,7 @@ import { createError } from "../helpers/error.js";
 let client = null;
 let cached = null;
 
-export const isMercadopagoConfigured = () => Boolean(DEFAULTS.ACCESS_TOKEN);
+const isMercadopagoConfigured = () => Boolean(DEFAULTS.ACCESS_TOKEN);
 
 const getClient = () => {
   if (!isMercadopagoConfigured()) {

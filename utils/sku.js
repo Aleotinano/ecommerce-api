@@ -30,16 +30,10 @@ function extractInitials(name) {
   return initials.length >= 2 ? initials : (initials + "X").slice(0, 2);
 }
 
-export function generateSku({ productName, suffixLength = 4 }) {
+function generateSku({ productName, suffixLength = 4 }) {
   const initials = extractInitials(productName);
   const suffix = randomBase36(suffixLength);
   return `${initials}-${suffix}`;
-}
-
-export function generateSkuSequential(productName, existingCount) {
-  const initials = extractInitials(productName);
-  const seq = String(existingCount + 1).padStart(3, "0");
-  return `${initials}-${seq}`;
 }
 
 // Genera un SKU único por tenant reintentando contra `productVariant.findUnique`

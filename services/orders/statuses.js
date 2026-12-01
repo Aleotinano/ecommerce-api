@@ -145,7 +145,7 @@ export function getStatusMeta(code) {
  * `ORDER_TRANSITIONS`, que ya es la fuente de qué se puede mover a dónde— así que
  * el panel puede armar el pipeline sin volver a escribir las reglas.
  */
-export function toPublicStatus(entry) {
+function toPublicStatus(entry) {
   return {
     code: entry.code,
     position: entry.position,

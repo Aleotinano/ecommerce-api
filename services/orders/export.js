@@ -86,7 +86,7 @@ function addressOf(order) {
  * @param {string} [p.storeName]
  * @param {string} [p.currency]
  */
-export async function buildOrdersWorkbook({
+async function buildOrdersWorkbook({
   orders = [],
   range = {},
   storeName = null,

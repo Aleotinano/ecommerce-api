@@ -28,7 +28,7 @@ export const DEFAULT_SALE_UNIT = "UNIT";
  * media remera ni media docena de docenas. Es la lista que decide si `quantity` tiene
  * que ser entero, y por eso vive acá y no repartida por cada service.
  */
-export const CONTINUOUS_SALE_UNITS = ["KG", "LITER", "METER"];
+const CONTINUOUS_SALE_UNITS = ["KG", "LITER", "METER"];
 
 /** Máximo de decimales de una cantidad: el gramo, el mililitro y el milímetro. */
 export const QUANTITY_DECIMALS = 3;

@@ -32,9 +32,9 @@ import { collectionOf } from "./delivery-state.js";
  * Los estados desde los que se puede archivar. Sale de `TERMINAL_STATUSES`, que a
  * su vez sale de `ORDER_TRANSITIONS`: archivable = estado del que no se sale.
  */
-export const ARCHIVABLE_STATUSES = TERMINAL_STATUSES;
+const ARCHIVABLE_STATUSES = TERMINAL_STATUSES;
 
-export function isArchivable(status) {
+function isArchivable(status) {
   return ARCHIVABLE_STATUSES.includes(status);
 }
 

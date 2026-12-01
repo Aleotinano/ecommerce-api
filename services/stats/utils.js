@@ -1,4 +1,4 @@
-﻿import { DAY_IN_MS } from "./constants.js";
+import { DAY_IN_MS } from "./constants.js";
 
 /** Normaliza una fecha al inicio del dia local del servidor. */
 export const startOfDay = (date) =>
@@ -15,7 +15,7 @@ export const round = (value) => Number((value ?? 0).toFixed(2));
  * Calcula la variacion porcentual entre dos periodos.
  * Retorna null cuando no existe base comparativa y el periodo actual tiene valor.
  */
-export const percentageChange = ({ current, previous }) => {
+const percentageChange = ({ current, previous }) => {
   if (previous === 0) {
     return current === 0 ? 0 : null;
   }

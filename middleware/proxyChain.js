@@ -48,8 +48,3 @@ export function logProxyChainOnce(req, _res, next) {
 
   next();
 }
-
-// Sólo para los tests: el flag es de módulo y sobrevive entre casos.
-export function resetProxyChainLog() {
-  alreadyLogged = false;
-}

@@ -7,6 +7,11 @@ lado: backend
 
 # Sugerencias de contenido — Imágenes (propuesta)
 
+> [!info] Código borrado el 2026-12-01 (tarea 5 de [[AUDIT]])
+> El pipeline de imágenes no estaba conectado a ninguna ruta y quedó fuera del MVP. Para
+> recuperarlo: `git show 5adcdb7:lib/llm/image.js` (y `lib/llm/image-prompt.js`,
+> `lib/llm/providers/gemini-image.js`, `services/content-suggestions/images.js`).
+
 > [!warning] Ya NO es "solo diseño" — una porción sustancial ya está implementada y testeada
 > Esta nota reemplaza la versión anterior ("mientras no haya código, todo es propuesta"), que quedó
 > desactualizada: el **cliente de imagen, el pipeline multi-etapa de prompt, el modelo de datos

@@ -22,7 +22,7 @@ const allowedVariantId = z.coerce
   .nullable()
   .optional();
 
-export const comboOption = z.object({
+const comboOption = z.object({
   allowedProductId: z.coerce
     .number({ invalid_type_error: "El ID de producto debe ser un número" })
     .int("El ID de producto debe ser un número entero")
@@ -46,7 +46,7 @@ export const comboOption = z.object({
 // minQty/maxQty son el TOTAL DEL GRUPO (el admin manda minQty = maxQty = cantidad
 // exacta, ej. "4 brownies"); `productIds` son los miembros explícitos permitidos
 // dentro de la categoría — vacío = todos sus productos activos.
-export const comboCategoryOption = z.object({
+const comboCategoryOption = z.object({
   categoryId: z.coerce
     .number({ invalid_type_error: "El ID de categoría debe ser un número" })
     .int("El ID de categoría debe ser un número entero")
@@ -102,7 +102,7 @@ export const comboCategoryOption = z.object({
 export const PRODUCT_TYPES = ["PRODUCTO", "COMBO", "SERVICIO"];
 
 // Para quién es un servicio (ver enum `ServiceRecipient` en prisma/schema.prisma).
-export const SERVICE_RECIPIENTS = ["DIRECTO", "TERCERO", "AMBOS"];
+const SERVICE_RECIPIENTS = ["DIRECTO", "TERCERO", "AMBOS"];
 
 // Campos exclusivos de SERVICIO, compartidos por alta y edición.
 const serviceFields = {
@@ -457,16 +457,8 @@ export const assignProductCategory = z.object({
     .nullable(),
 });
 
-export const productId = z.object({
-  id: z.coerce
-    .number({ invalid_type_error: "El ID debe ser un número" })
-    .int("El ID debe ser un número entero")
-    .positive("ID de producto inválido"),
-});
-
 // Param `:productId` (rutas de carrito: POST/PATCH /cart/:productId,
-// POST /cart/combo/:productId) — mismo formato que `productId` de arriba, distinta
-// clave porque el param de la URL se llama distinto en esas rutas.
+// POST /cart/combo/:productId) — el param de la URL se llama `productId`, no `id`.
 export const productIdParam = z.object({
   productId: z.coerce
     .number({ invalid_type_error: "El ID debe ser un número" })

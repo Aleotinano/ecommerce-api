@@ -98,7 +98,7 @@ export const mercadopagoModel = {
 
       return mpResponse;
     } catch (error) {
-      console.log(error);
+      logger.error({ err: error }, "mercadopago: no se pudo crear la preferencia");
       throw createError(
         "Error processing payment",
         "PAYMENT_PROCESSING_ERROR",
@@ -113,7 +113,7 @@ export const mercadopagoModel = {
     });
 
     if (paymentInfo.status !== "approved") {
-      console.log("Pago no aprobado todav�a");
+      logger.info({ paymentId, status: paymentInfo.status }, "mercadopago: pago no aprobado todavía");
       return;
     }
 
@@ -121,7 +121,7 @@ export const mercadopagoModel = {
 
     if (!orderId) {
       throw createError(
-        "External reference inv�lida",
+        "External reference inválida",
         "INVALID_EXTERNAL_REFERENCE",
         400
       );
@@ -140,7 +140,7 @@ export const mercadopagoModel = {
     }
 
     if (Number(order.total) !== Number(paymentInfo.transaction_amount)) {
-      throw createError("Monto inv�lido", "AMOUNT_MISMATCH", 409);
+      throw createError("Monto inválido", "AMOUNT_MISMATCH", 409);
     }
 
     // El cobro se registra SIEMPRE, pase lo que pase con el estado: la plata

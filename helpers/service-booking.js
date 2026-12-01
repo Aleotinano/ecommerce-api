@@ -22,7 +22,7 @@ export const VARIANT_PRODUCT_TYPES = ["PRODUCTO", "SERVICIO"];
 
 export const usesVariants = (type) => VARIANT_PRODUCT_TYPES.includes(type);
 
-export const isService = (product) => product?.type === "SERVICIO";
+const isService = (product) => product?.type === "SERVICIO";
 
 // `YYYY-MM-DD` como Date a medianoche UTC: es lo que Prisma espera para una columna
 // `@db.Date`, y lo que devuelve al leerla. Nunca se interpreta en la zona del server.

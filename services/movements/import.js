@@ -29,7 +29,7 @@ const PAGE_SIZE = 50;
 const MAX_PAGES = 40;
 
 /** Token descifrado e id de la cuenta de MP del tenant, o un 409 si no conectó. */
-export async function getTenantAccount(tenantId) {
+async function getTenantAccount(tenantId) {
   const config = await prisma.tenantConfig.findUnique({
     where: { tenantId },
     select: { mercadoPagoAccessToken: true, mercadoPagoUserId: true },

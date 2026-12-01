@@ -1,4 +1,4 @@
-﻿import { Data } from "./stats/queries.js";
+import { Data } from "./stats/queries.js";
 import {
   buildDailySeries,
   buildOrderStatusPanel,

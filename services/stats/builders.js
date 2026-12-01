@@ -1,4 +1,4 @@
-﻿import { ORDER_STATUS_KEYS } from "./constants.js";
+import { ORDER_STATUS_KEYS } from "./constants.js";
 import { getStatusMeta } from "../orders/statuses.js";
 import { getOrderUnits, isCompletedOrder } from "./order-helpers.js";
 import { round } from "./utils.js";

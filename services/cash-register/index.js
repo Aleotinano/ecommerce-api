@@ -17,7 +17,7 @@
  * externo necesita crudas; `math.js` y `order-payments.js` se importan directo
  * desde su archivo, como siempre.
  */
-import { DEFAULT_CASH_CATEGORIES, SYSTEM_CASH_CATEGORIES } from "./internal/categories.js";
+import { DEFAULT_CASH_CATEGORIES } from "./internal/categories.js";
 import {
   close,
   getAll,
@@ -36,7 +36,7 @@ import {
 } from "./use-cases/categories.js";
 import { exportPeriod, exportSession } from "./use-cases/exports.js";
 
-export { DEFAULT_CASH_CATEGORIES, SYSTEM_CASH_CATEGORIES };
+export { DEFAULT_CASH_CATEGORIES };
 
 export const CashRegisterModel = {
   // Turno
