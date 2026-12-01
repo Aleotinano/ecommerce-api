@@ -1,13 +1,13 @@
 import { z } from "zod";
 
-import { isHttpUrl } from "../shared/url.js";
+import { isHttpUrl } from "../../shared/url.js";
 // El catálogo de estados es un módulo PURO (sin DB ni red), así que importarlo
 // desde un schema no arrastra nada. Es la misma fuente que sirve
 // `GET /order-statuses`, que es contra lo que el panel arma el formulario de SLA.
-import { ORDER_STATUS_CODES } from "../services/orders/statuses.js";
+import { ORDER_STATUS_CODES } from "../../services/orders/statuses.js";
 // Ídem: `shifts.js` es puro. Es la misma fuente de la que sale el turno al abrir la
 // caja, así que el horario que se guarda acá y el que se lee allá no pueden diferir.
-import { CASH_SHIFTS, toMinutes } from "../services/cash-register/shifts.js";
+import { CASH_SHIFTS, toMinutes } from "../../services/cash-register/shifts.js";
 
 // Hora del día en 24 h. El error sale por campo, así que el formulario del panel
 // puede marcar cuál de las tres horas está mal.
@@ -84,7 +84,7 @@ export const CLOUDINARY_CREDENTIAL_FIELDS = [
 
 /**
  * Campos que se guardan **cifrados** (shared/crypto.js) y que **nunca** salen por la
- * API. Los consume `services/tenant-config.js` para dos cosas: cifrar al escribir y
+ * API. Los consume `modules/tenants/tenant-config.service.js` para dos cosas: cifrar al escribir y
  * excluirlos de la proyección pública. Un campo secreto nuevo se agrega acá y queda
  * cubierto en los dos lados — que es justo lo que evita el bug de estrenar un
  * secreto que se devuelve en el GET sin que nadie lo note.
@@ -605,7 +605,7 @@ function cloudinaryCredentialsTogether(data, ctx) {
  * `TenantConfig_delivery_origin_pair_check` en la DB). Solo cubre el caso en
  * que AMBOS campos vienen en el mismo PATCH: si solo viene uno, hace falta el
  * valor que ya está en DB para saber si el resultado queda coherente, y eso lo
- * valida `TenantConfigModel.update` (services/tenant-config.js), que sí lo
+ * valida `TenantConfigModel.update` (modules/tenants/tenant-config.service.js), que sí lo
  * tiene a mano.
  */
 function deliveryOriginTogether(data, ctx) {
@@ -640,11 +640,11 @@ export const UPDATABLE_TENANT_CONFIG_FIELDS = Object.keys(
  * chequeo de rol: `PATCH /tenant-config/:tenantId` corre con
  * `requirePermission(PERMISSIONS.CONFIGURACION)` y ese ADMIN es el del propio tenant, así que el rol no
  * alcanza para distinguirlo de nosotros. Se setean con un perfil
- * (`services/tenant-profiles.js`) al crear el tenant, y después con
+ * (`modules/tenants/tenant-profiles.js`) al crear el tenant, y después con
  * `prisma/set-tenant-profile.js`.
  *
  * Van igual en la proyección pública (ver `TENANT_CONFIG_PUBLIC_SELECT` en
- * services/tenant-config.js, que mergea las dos listas): el storefront necesita
+ * modules/tenants/tenant-config.service.js, que mergea las dos listas): el storefront necesita
  * `paymentMethodsEnabled` para pintar solo los métodos que el tenant acepta, el
  * panel necesita `cashRegisterEnabled` para saber si mostrar el módulo de caja, y
  * `storeMode` decide si la tienda tiene carrito.

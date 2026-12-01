@@ -1,5 +1,5 @@
 import { ProductModel } from "../services/productos.js";
-import { can, PERMISSIONS } from "../shared/permissions.js";
+import { can, PERMISSIONS } from "../modules/auth/permissions.js";
 import {
   deleteCloudinaryImage,
   uploadImageToCloudinary,

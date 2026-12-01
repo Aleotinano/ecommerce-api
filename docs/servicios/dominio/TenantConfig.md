@@ -112,7 +112,7 @@ Campos por grupo:
 > necesita `paymentMethodsEnabled` para pintar solo los métodos que el tenant acepta, y el panel
 > necesita `cashRegisterEnabled` para saber si mostrar el módulo de caja.
 >
-> **Cómo se setean**: con un perfil de `services/tenant-profiles.js` al crear el tenant
+> **Cómo se setean**: con un perfil de `modules/tenants/tenant-profiles.js` al crear el tenant
 > (`UserModel.register` acepta un `profile`, default `estandar`), y después a mano con
 > `node prisma/set-tenant-profile.js <slug> <perfil>`. La caja va por su propio script
 > (`prisma/set-cash-register.js`) y **no** por el perfil, para que reaplicar un perfil no apague la
@@ -125,13 +125,13 @@ existen, que el tenant no los escribe, y que el default (`estandar`) coincide ex
 `@default()` de las columnas — hay un test que lo verifica leyendo `schema.prisma`.
 
 > [!note] Whitelist derivada del schema Zod (corregido, commit `85f0013`, 2026-07-17)
-> `controllers/tenant-config.js:update` ya **no** destructura campo por campo: itera
-> `UPDATABLE_TENANT_CONFIG_FIELDS` (exportado desde `schemas/tenant-config.schema.js:203-205` como
+> `modules/tenants/tenant-config.controller.js:update` ya **no** destructura campo por campo: itera
+> `UPDATABLE_TENANT_CONFIG_FIELDS` (exportado desde `modules/tenants/tenant-config.schema.js:203-205` como
 > `Object.keys(updateTenantConfigObject.shape)`) y copia a `data` solo los campos presentes en
 > `req.body`. Lo mismo aplica del lado de lectura: `TENANT_CONFIG_PUBLIC_SELECT`
-> (`services/tenant-config.js`) también se deriva de `UPDATABLE_TENANT_CONFIG_FIELDS` (menos los de
+> (`modules/tenants/tenant-config.service.js`) también se deriva de `UPDATABLE_TENANT_CONFIG_FIELDS` (menos los de
 > `SECRET_TENANT_CONFIG_FIELDS`, excluidos a propósito). Agregar un campo nuevo hoy exige tocar **dos**
-> lugares: el modelo Prisma + migración, y `schemas/tenant-config.schema.js` — ya no existe un
+> lugares: el modelo Prisma + migración, y `modules/tenants/tenant-config.schema.js` — ya no existe un
 > tercer lugar (whitelist del controller o `select` a mano) que se pueda olvidar; el campo aparece
 > automáticamente tanto en la escritura como en la respuesta de lectura. Al momento de esta revisión
 > el schema tiene 28 campos actualizables.
@@ -189,7 +189,7 @@ admin, que ya trae el cálculo y el badge; hasta acá no tenía de dónde sacar 
 - **`warn < late`** es invariante del umbral, con `.strict()` sobre el objeto: una clave desconocida
   se rechaza en vez de guardarse como basura que después nadie lee.
 - **Cuidado con el `null`**: es un campo `Json?`, así que está en `JSON_NULLABLE_FIELDS`
-  (`services/tenant-config.js`) para que limpiar los umbrales escriba `Prisma.DbNull` y no el
+  (`modules/tenants/tenant-config.service.js`) para que limpiar los umbrales escriba `Prisma.DbNull` y no el
   *valor* JSON `null`. Sin eso se viola el CHECK `TenantConfig_order_sla_targets_object_check` y el
   PATCH devuelve 500 — el mismo bug que ya se comió `themeSections`.
 - **No se usa `z.record(z.enum(...))`**: en Zod 4 un record con clave enum exige que estén **todas**
@@ -201,7 +201,7 @@ listado del backoffice devuelve por fila. Ver [[Órdenes]] → "Endpoints".
 
 ## Endpoints
 
-### `routes/tenant-config.js` (montado en `/tenant-config`)
+### `modules/tenants/tenant-config.routes.js` (montado en `/tenant-config`)
 
 | Método | Ruta | Qué hace | Auth / rol |
 | --- | --- | --- | --- |
@@ -210,7 +210,7 @@ listado del backoffice devuelve por fila. Ver [[Órdenes]] → "Endpoints".
 | PATCH | `/:tenantId/logo` | Sube/reemplaza logo (multipart → Cloudinary), borra el anterior | `ADMIN` |
 | DELETE | `/:tenantId/logo` | Borra logo actual (404 `NO_LOGO_TO_DELETE` si no tiene) | `ADMIN` |
 
-### Storefront — `routes/store/config.js` (montado en `/store/config`)
+### Storefront — `modules/tenants/store-config.routes.js` (montado en `/store/config`)
 
 | Método | Ruta | Qué hace | Auth |
 | --- | --- | --- | --- |

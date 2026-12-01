@@ -1,12 +1,12 @@
 import { Router } from "express";
 import { MyDeliveriesController } from "../controllers/my-deliveries.js";
 import { CourierModel } from "../services/couriers.js";
-import { verifyToken } from "../middleware/auth.js";
-import { requirePermission } from "../middleware/permission.js";
-import { PERMISSIONS } from "../shared/permissions.js";
+import { verifyToken } from "../modules/auth/auth.middleware.js";
+import { requirePermission } from "../modules/auth/permission.middleware.js";
+import { PERMISSIONS } from "../modules/auth/permissions.js";
 import { validate } from "../shared/middleware/validate.js";
 import { orderDelivered, orderDeliveryFailed } from "../schemas/order.schema.js";
-import { validateId } from "../schemas/id.schema.js";
+import { validateId } from "../shared/schemas/id.schema.js";
 
 export const meRouter = Router();
 

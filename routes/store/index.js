@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { resolveTenantFromSlug } from "../../middleware/tenant.js";
+import { resolveTenantFromSlug } from "../../modules/tenants/tenant.middleware.js";
 import { storeCors } from "../../shared/middleware/cors.js";
 import {
   ssrReadLimiter,
@@ -7,13 +7,13 @@ import {
 } from "../../shared/middleware/rateLimit.js";
 import { storeCacheHeaders } from "../../middleware/storeCache.js";
 import { requireShopMode } from "../../middleware/storeMode.js";
-import { storeAuthRouter } from "./auth.js";
+import { storeAuthRouter } from "../../modules/auth/store-auth.routes.js";
 import { storeProductsRouter } from "./products.js";
 import { storeCategoriesRouter } from "./categories.js";
 import { storeCartRouter } from "./cart.js";
 import { storeOrdersRouter } from "./orders.js";
 import { storeAddressesRouter } from "./addresses.js";
-import { storeConfigRouter } from "./config.js";
+import { storeConfigRouter } from "../../modules/tenants/store-config.routes.js";
 import { storeMercadopagoRouter } from "./mercadopago.js";
 import { storeChatRouter } from "./chat.js";
 import { storePageRouter } from "./page.js";

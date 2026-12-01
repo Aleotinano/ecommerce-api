@@ -1,20 +1,20 @@
 import { Router } from "express";
-import { TenantConfigController } from "../controllers/tenant-config.js";
-import { verifyToken } from "../middleware/auth.js";
-import { requirePermission, requireActiveAccount } from "../middleware/permission.js";
-import { requireOwnTenantParam } from "../middleware/tenant.js";
-import { PERMISSIONS } from "../shared/permissions.js";
-import { validate } from "../shared/middleware/validate.js";
+import { TenantConfigController } from "./tenant-config.controller.js";
+import { verifyToken } from "../auth/auth.middleware.js";
+import { requirePermission, requireActiveAccount } from "../auth/permission.middleware.js";
+import { requireOwnTenantParam } from "./tenant.middleware.js";
+import { PERMISSIONS } from "../auth/permissions.js";
+import { validate } from "../../shared/middleware/validate.js";
 import {
   uploadImage,
   normalizeMultipartBody,
-} from "../shared/middleware/upload.js";
+} from "../../shared/middleware/upload.js";
 import {
   getTenantConfig,
   updateTenantConfig,
   updateTenantConfigLogo,
   deleteTenantConfigLogo,
-} from "../schemas/tenant-config.schema.js";
+} from "./tenant-config.schema.js";
 
 export const tenantConfigRouter = Router();
 

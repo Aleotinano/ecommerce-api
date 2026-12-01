@@ -3,7 +3,7 @@ import request from "supertest";
 import prisma from "../shared/prisma.js";
 import { app } from "../app.js";
 import { hashPassword } from "../shared/password.js";
-import { StaffModel } from "../services/staff.js";
+import { StaffModel } from "../modules/staff/staff.service.js";
 import { seedTenants, seedTenantConfig, cookieFor } from "./helpers.js";
 
 // «Personal»: el equipo que da de alta el admin, y la cuenta con la que un

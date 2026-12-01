@@ -16,7 +16,7 @@ lado: backend
 > [!todo] Pendiente de documentar
 > Stub generado en Fase 3. Fuentes a leer: `shared/llm/index.js` (`generateCopy`, `refineCopy`),
 > `shared/llm/prompt.js`, `shared/llm/parse.js`, `shared/llm/fallback.js`, `shared/llm/providers/anthropic.js`,
-> `shared/llm/providers/gemini.js`, `schemas/env.schema.js`. Fachada provider-agnóstica (`LLM_PROVIDER`,
+> `shared/llm/providers/gemini.js`, `shared/schemas/env.schema.js`. Fachada provider-agnóstica (`LLM_PROVIDER`,
 > default `gemini`); **best-effort, nunca lanza**: fallback por template con `model: null`. Lo consume
 > [[Sugerencias de contenido]] y [[Agente LLM]]. `estado: TBD` (ver convención en [[App]]).
 >

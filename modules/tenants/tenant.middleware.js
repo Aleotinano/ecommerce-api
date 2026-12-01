@@ -1,6 +1,6 @@
-import { createError } from "../shared/error.js";
-import prisma from "../shared/prisma.js";
-import { DEFAULTS } from "../config.js";
+import { createError } from "../../shared/error.js";
+import prisma from "../../shared/prisma.js";
+import { DEFAULTS } from "../../config.js";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "0.0.0.0"]);
 const IGNORED_SUBDOMAINS = new Set(["www", "api", "app"]);

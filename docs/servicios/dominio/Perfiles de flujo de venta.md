@@ -8,7 +8,7 @@ lado: backend
 # Perfiles de flujo de venta
 
 > [!note] Implementado (backend, 2026-07-29)
-> `services/tenant-profiles.js` (módulo puro), columnas `paymentMethodsEnabled` /
+> `modules/tenants/tenant-profiles.js` (módulo puro), columnas `paymentMethodsEnabled` /
 > `fulfillmentMethodsEnabled` en `TenantConfig` (migración `20260729212531_add_tenant_order_flow`),
 > guard `assertMethodEnabled` en `services/orders/internal/guards.js`, script de operación
 > `prisma/set-tenant-profile.js`. Tests: `tests/tenant-profiles.test.js` (sin base) y
@@ -168,7 +168,7 @@ puede**, no solo que esto no.
 
 ## Cómo agregar un perfil
 
-1. Sumar la clave a `TENANT_PROFILES` en `services/tenant-profiles.js`, con los seis campos.
+1. Sumar la clave a `TENANT_PROFILES` en `modules/tenants/tenant-profiles.js`, con los seis campos.
 2. Nada más. No hay migración, no hay Zod, no hay endpoint: el script y `register` lo toman solo, y
    `tests/tenant-profiles.test.js` ya valida la forma de todos los perfiles en bloque.
 

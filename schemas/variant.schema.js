@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { variantAttributes } from "./tenant-attribute.schema.js";
+import { variantAttributes } from "../modules/tenants/tenant-attributes.schema.js";
 
 export const createVariant = z.object({
   // Pares atributo->valor (ej: {"color":"#fff","talle":"M"}). Acá solo se valida el

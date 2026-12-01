@@ -276,7 +276,7 @@ comportamiento nuevo para ningún tenant existente. El servicio abre cada métod
 
 Se prende con un script manual, `prisma/set-supplies.js <slug> on|off`, siguiendo
 `prisma/set-cash-register.js` **[hoy]**. **No es parte de un perfil de venta**
-(`services/tenant-profiles.js`), por el mismo motivo que la caja: reaplicar un perfil le
+(`modules/tenants/tenant-profiles.js`), por el mismo motivo que la caja: reaplicar un perfil le
 apagaría el módulo a quien lo tenga prendido.
 
 A diferencia de la caja, prender esto **no puede trabar una venta** —el consumo avisa, no

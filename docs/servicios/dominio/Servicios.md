@@ -10,7 +10,7 @@ lado: backend
 > [!note] Implementado (backend), v1
 > Tercer tipo de [[Productos|producto]]: `Product.type = "SERVICIO"`. Migración
 > `20261001140000_product_type_servicio`, reglas del turno en `shared/service-booking.js` (puro) y
-> `schemas/service.schema.js`, y el recorrido completo: alta (`services/productos.js`), variantes
+> `shared/schemas/service.schema.js`, y el recorrido completo: alta (`services/productos.js`), variantes
 > (`services/variants.js`), [[Carrito]] (`services/cart.js`), [[Órdenes]] (`services/orders/`:
 > `priceItems` en `internal/pricing.js`, revisión, y completar/entregar vía `stockLinesOf` en
 > `internal/stock.js`) y el export a Excel. Tests en `tests/services.test.js`.
@@ -88,10 +88,10 @@ la única definición de "¿este turno sirve para este servicio?". La usan el ca
   un dato a ignorar).
 - **Destinatario** según `serviceRecipient` (tabla de arriba).
 - **Fecha pasada** → `400 SERVICE_DATE_IN_PAST`, **solo en el carrito** (`rejectPast: true`). "Hoy" es
-  el día **local** del server, mismo criterio que `dayBoundary` (`schemas/date.schema.js`). El pedido
+  el día **local** del server, mismo criterio que `dayBoundary` (`shared/schemas/date.schema.js`). El pedido
   no la vuelve a mirar: el mostrador puede estar registrando un turno que ya se hizo, y la revisión de
   un pedido no puede trabarse porque el día pasó.
-- **Forma** (`schemas/service.schema.js`): fecha `YYYY-MM-DD` que exista (un `2026-02-30` no pasa),
+- **Forma** (`shared/schemas/service.schema.js`): fecha `YYYY-MM-DD` que exista (un `2026-02-30` no pasa),
   hora `HH:MM` 24 h, destinatario ≤ 100 caracteres.
 - **Sin stock**: el carrito no chequea stock, `priceItems` tampoco (`stock == null`), y
   `updateOrderStatus` saca las líneas de servicio de `stockLines` al completar — si no, el decremento

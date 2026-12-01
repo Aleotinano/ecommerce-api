@@ -1,4 +1,4 @@
-import { StaffModel } from "../services/staff.js";
+import { StaffModel } from "./staff.service.js";
 
 export class StaffController {
   static async list(req, res, next) {

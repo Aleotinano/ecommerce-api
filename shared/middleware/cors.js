@@ -40,7 +40,7 @@ const PREFLIGHT_MAX_AGE = 86400;
 // Y este filtro tampoco es lo que frena CSRF: una request sin `Origin` no la
 // puede originar una página. En producción la defensa de CSRF **es la lista de
 // `ORIGINS` de acá abajo**, desde que la cookie de sesión del panel pasó a
-// `SameSite=None` (controllers/users.js): con el panel en un dominio y la API en
+// `SameSite=None` (modules/auth/auth.controller.js): con el panel en un dominio y la API en
 // otro, `Strict` no dejaba viajar la cookie y el login no funcionaba. Un origen
 // no listado se come 403 en el preflight, y como la API sólo parsea JSON, un POST
 // de formulario —el único que no preflightea— no llega con un body legible.

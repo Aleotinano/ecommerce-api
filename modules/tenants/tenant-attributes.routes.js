@@ -1,14 +1,14 @@
 import { Router } from "express";
-import { TenantAttributeController } from "../controllers/tenant-attributes.js";
-import { verifyToken, attachUser } from "../middleware/auth.js";
-import { requirePermission } from "../middleware/permission.js";
-import { requireOwnTenantParam } from "../middleware/tenant.js";
-import { PERMISSIONS } from "../shared/permissions.js";
-import { validate } from "../shared/middleware/validate.js";
+import { TenantAttributeController } from "./tenant-attributes.controller.js";
+import { verifyToken, attachUser } from "../auth/auth.middleware.js";
+import { requirePermission } from "../auth/permission.middleware.js";
+import { requireOwnTenantParam } from "./tenant.middleware.js";
+import { PERMISSIONS } from "../auth/permissions.js";
+import { validate } from "../../shared/middleware/validate.js";
 import {
   tenantAttributeParams,
   setupTenantAttributes,
-} from "../schemas/tenant-attribute.schema.js";
+} from "./tenant-attributes.schema.js";
 
 export const tenantAttributesRouter = Router();
 

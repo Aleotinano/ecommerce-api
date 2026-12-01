@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { STAFF_ROLES } from "../shared/permissions.js";
-import { emailField, passwordField, usernameField } from "./auth.schema.js";
+import { STAFF_ROLES } from "../auth/permissions.js";
+import { emailField, passwordField, usernameField } from "../auth/auth.schema.js";
 
 const staffRole = z.enum([...STAFF_ROLES], {
   errorMap: () => ({ message: "El rol debe ser ADMIN, STAFF o CASHIER" }),

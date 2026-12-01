@@ -3,7 +3,7 @@ import { z } from "zod";
 /**
  * HEX de color (#RGB o #RRGGBB) — regla de los atributos type COLOR. Antes vivía
  * hardcodeada sobre la columna `ProductVariant.color`; ahora la aplica el service
- * (services/tenant-attributes.js) solo a los atributos que el tenant declaró COLOR.
+ * (modules/tenants/tenant-attributes.service.js) solo a los atributos que el tenant declaró COLOR.
  */
 export const HEX_COLOR_REGEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 

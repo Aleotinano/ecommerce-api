@@ -9,8 +9,8 @@
  * ({ tenantId, user, message, history } -> { reply }) queda preparado para sumar
  * persistencia mas adelante (ver TODO) sin cambiar la firma publica.
  */
-import { TenantConfigModel } from "../tenant-config.js";
-import { TenantAttributeModel } from "../tenant-attributes.js";
+import { TenantConfigModel } from "../../modules/tenants/tenant-config.service.js";
+import { TenantAttributeModel } from "../../modules/tenants/tenant-attributes.service.js";
 import { runAgent } from "../../shared/llm/agent.js";
 import { consumeChatQuota } from "./cost-guard.js";
 import { buildToolContext } from "./tools.js";

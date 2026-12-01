@@ -1,4 +1,4 @@
-import { UserModel } from "../../services/users.js";
+import { UserModel } from "./users.service.js";
 import { CartModel } from "../../services/cart.js";
 import { DEFAULTS } from "../../config.js";
 import { GUEST_CART_COOKIE, guestCartCookieAttrs } from "../../middleware/guestCart.js";

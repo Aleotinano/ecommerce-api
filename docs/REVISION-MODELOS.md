@@ -49,22 +49,22 @@ inicio: 2026-12-01
 
 | Operación | Endpoint / script | Archivo |
 |---|---|---|
-| Crear tenant + config + admin (una transacción) | `POST /auth/register` (público) y `node prisma/create-tenant.js` | `services/users.js:83` |
-| Resolver tenant del storefront | todo `/store/*` | `middleware/tenant.js:81` (`resolveTenantFromSlug`) |
-| Leer config (cacheada 600 s en Redis) | `GET /tenant-config/:tenantId` (público), `GET /store/config` | `services/tenant-config.js:114` |
-| Editar config | `PATCH /tenant-config/:tenantId` (permiso `configuracion`) | `services/tenant-config.js:134` |
-| Logo | `PATCH`/`DELETE /tenant-config/:tenantId/logo` | `services/tenant-config.js:252`, `:304` |
-| Reglas de venta (solo nosotros) | `node prisma/set-tenant-profile.js`, `set-cash-register.js`, `set-delivery-pricing.js` | `services/tenant-profiles.js` |
+| Crear tenant + config + admin (una transacción) | `POST /auth/register` (público) y `node prisma/create-tenant.js` | `modules/auth/users.service.js:83` |
+| Resolver tenant del storefront | todo `/store/*` | `modules/tenants/tenant.middleware.js:81` (`resolveTenantFromSlug`) |
+| Leer config (cacheada 600 s en Redis) | `GET /tenant-config/:tenantId` (público), `GET /store/config` | `modules/tenants/tenant-config.service.js:114` |
+| Editar config | `PATCH /tenant-config/:tenantId` (permiso `configuracion`) | `modules/tenants/tenant-config.service.js:134` |
+| Logo | `PATCH`/`DELETE /tenant-config/:tenantId/logo` | `modules/tenants/tenant-config.service.js:252`, `:304` |
+| Reglas de venta (solo nosotros) | `node prisma/set-tenant-profile.js`, `set-cash-register.js`, `set-delivery-pricing.js` | `modules/tenants/tenant-profiles.js` |
 | Guards que leen la config **sin cache** | carrito/órdenes en modo carta, caja | `middleware/storeMode.js:21`, `services/cash-register/order-payments.js:24` |
 
 ### Cómo está pensada (y está bien)
 
 - **Tres listas derivadas del schema Zod** gobiernan qué se puede tocar
-  (`schemas/tenant-config.schema.js`): `UPDATABLE` (lo que edita el admin del tenant,
+  (`modules/tenants/tenant-config.schema.js`): `UPDATABLE` (lo que edita el admin del tenant,
   47 campos), `READONLY` (`:669`, las 7 reglas de venta que solo cambiamos nosotros) y
   `SECRET` (`:96`, 4 credenciales que nunca salen). Agregar un campo = Prisma + Zod, sin
   tocar whitelists. [L]
-- **Perfiles de venta** (`services/tenant-profiles.js:43`): `estandar`, `contraentrega`,
+- **Perfiles de venta** (`modules/tenants/tenant-profiles.js:43`): `estandar`, `contraentrega`,
   `produccion-por-sena`, `carta`. Se **materializan** en columnas al crear el tenant;
   editar un perfil después no le cambia las reglas a tiendas que ya venden. [L]
 - **Secretos cifrados** con AES-256-GCM y validados contra el proveedor antes de guardar
@@ -72,7 +72,7 @@ inicio: 2026-12-01
 - **Guards contra la base, no contra el cache**: `storeMode` y caja leen la fila directa,
   porque un cache de 10 min serían 10 min vendiendo con la tienda apagada. [L]
 - `/tenant-config/:tenantId` con el tenant de la URL ya quedó blindado (`requireOwnTenantParam`,
-  `middleware/tenant.js:72`; ver AUDIT d1). [V]
+  `modules/tenants/tenant.middleware.js:72`; ver AUDIT d1). [V]
 
 ### Campos: uso real
 
@@ -103,15 +103,15 @@ nada.
 
 | # | Severidad | Problema | Dónde | Evidencia |
 |---|---|---|---|---|
-| T1 | **Alta** | **Cualquiera puede crear una tienda.** `POST /auth/register` es público, y como el SMTP está apagado, auto-verifica: la cuenta queda lista para entrar al panel al instante. Solo lo frena un rate limit de 10 por hora por IP (`shared/middleware/rateLimit.js:280`). Contradice la decisión de producto: las cuentas de admin se entregan a mano | `routes/users.js:23`, `services/users.js:113` (`autoVerify`) | [L] |
-| T2 | Media | **La respuesta pública de la config es la misma que la del panel.** `GET /store/config` y `GET /tenant-config/:id` (sin login) devuelven ~50 campos, incluidos `mercadoPagoUserId`, `whatsappPhoneNumberId`, `cashShiftStarts`, `orderSlaTargets` y flags internos. No son secretos, pero son datos operativos del comercio | `services/tenant-config.js:35` | [V] |
+| T1 | **Alta** | **Cualquiera puede crear una tienda.** `POST /auth/register` es público, y como el SMTP está apagado, auto-verifica: la cuenta queda lista para entrar al panel al instante. Solo lo frena un rate limit de 10 por hora por IP (`shared/middleware/rateLimit.js:280`). Contradice la decisión de producto: las cuentas de admin se entregan a mano | `modules/auth/auth.routes.js:23`, `modules/auth/users.service.js:113` (`autoVerify`) | [L] |
+| T2 | Media | **La respuesta pública de la config es la misma que la del panel.** `GET /store/config` y `GET /tenant-config/:id` (sin login) devuelven ~50 campos, incluidos `mercadoPagoUserId`, `whatsappPhoneNumberId`, `cashShiftStarts`, `orderSlaTargets` y flags internos. No son secretos, pero son datos operativos del comercio | `modules/tenants/tenant-config.service.js:35` | [V] |
 | T3 | Media | ~20 campos editables sin efecto (tabla de arriba) | — | [V] |
-| T4 | Media | **El perfil por defecto prende la caja** (`cashRegisterEnabled: true` en `estandar`). Con caja congelada, todo tenant nuevo nace exigiendo turno abierto para cobrar en el mostrador | `services/tenant-profiles.js:64` | [L] |
+| T4 | Media | **El perfil por defecto prende la caja** (`cashRegisterEnabled: true` en `estandar`). Con caja congelada, todo tenant nuevo nace exigiendo turno abierto para cobrar en el mostrador | `modules/tenants/tenant-profiles.js:64` | [L] |
 | T5 | Baja | **Dos nombres para la tienda**: `Tenant.name` (mails de estado de orden y verificación) y `TenantConfig.storeName` (lo que muestra la tienda). Arrancan iguales, pero si el admin cambia el nombre en el panel, los mails siguen con el viejo | `services/orders/use-cases/update-status.js:136`, `services/orders/internal/notify.js:54` | [L] |
-| T6 | Baja | `Tenant.isActive` se lee (storefront 403, login) pero **no hay forma de cambiarlo** salvo tocar la base | `middleware/tenant.js`, `services/users.js:252` | [V] grep sin escrituras |
-| T7 | Baja | `update`, `uploadLogo` y `deleteLogo` arrancan verificando que el tenant exista. Con el tenant salido del token ya no puede no existir: son 3 queries de más | `services/tenant-config.js:135`, `:253`, `:305` | [L] |
-| T8 | Baja | `update` y `uploadLogo` hacen `upsert` "por si el tenant no tiene config". Desde que el alta crea la config en la misma transacción, la rama `create` es código para tenants viejos | `services/tenant-config.js:231`, `:282` | [L] |
-| T9 | Baja | `uploadLogo` usa `console.warn` en vez del logger | `services/tenant-config.js:276` | [L] |
+| T6 | Baja | `Tenant.isActive` se lee (storefront 403, login) pero **no hay forma de cambiarlo** salvo tocar la base | `modules/tenants/tenant.middleware.js`, `modules/auth/users.service.js:252` | [V] grep sin escrituras |
+| T7 | Baja | `update`, `uploadLogo` y `deleteLogo` arrancan verificando que el tenant exista. Con el tenant salido del token ya no puede no existir: son 3 queries de más | `modules/tenants/tenant-config.service.js:135`, `:253`, `:305` | [L] |
+| T8 | Baja | `update` y `uploadLogo` hacen `upsert` "por si el tenant no tiene config". Desde que el alta crea la config en la misma transacción, la rama `create` es código para tenants viejos | `modules/tenants/tenant-config.service.js:231`, `:282` | [L] |
+| T9 | Baja | `uploadLogo` usa `console.warn` en vez del logger | `modules/tenants/tenant-config.service.js:276` | [L] |
 
 ### Propuestas
 
@@ -128,8 +128,8 @@ nada.
 
 | # | Estado | Cómo quedó |
 |---|---|---|
-| T1 | ✅ | `middleware/signup.js`: en producción `POST /auth/register` responde 404 `SIGNUP_CLOSED` hasta que haya SMTP; ahí se abre solo. Fuera de producción sigue abierto. Test: `tests/signup-gate.test.js` |
-| T2 | ✅ | `/store/config` devuelve solo `STOREFRONT_FIELDS` (`services/tenant-config.js`); `GET /tenant-config/:id` pide login y que sea la tienda propia. Tests en `tests/tenant-config.test.js` («quién lee qué de la config») |
+| T1 | ✅ | `modules/auth/signup.middleware.js`: en producción `POST /auth/register` responde 404 `SIGNUP_CLOSED` hasta que haya SMTP; ahí se abre solo. Fuera de producción sigue abierto. Test: `tests/signup-gate.test.js` |
+| T2 | ✅ | `/store/config` devuelve solo `STOREFRONT_FIELDS` (`modules/tenants/tenant-config.service.js`); `GET /tenant-config/:id` pide login y que sea la tienda propia. Tests en `tests/tenant-config.test.js` («quién lee qué de la config») |
 | T3 | ✅ backend | Borrados `productVariantsEnabled` (el selector se decide por cantidad de variantes), `allowCartGuest` y `seoKeywords` (migración `20261201120000_tenant_config_drop_unused`). Las 7 columnas `theme*` **se quedan**: la tienda las lee y pisan al tema de la page-spec (`apps/storefront/lib/tenant-theme.ts`); estaban mal marcadas como sin efecto. Para la tarea 12 (front): sacar los toggles y el campo de keywords del panel, implementar `showOutOfStock`, SEO y páginas de políticas en la tienda, y ocultar Twitter/Pinterest del formulario |
 | T4 | ✅ tarea 8 | El perfil sigue naciendo con caja, pero con `CASH_DELIVERY_MODULES` apagado la caja no cuenta (`isCashRegisterOn`): no exige turno para cobrar. Al descongelar vuelve sola |
 | T5 | ✅ | `shared/tenant-name.js` (`storeName` y si no, `name`) en notify, update-status, settlement y los mails de users. Test: `tests/tenant-name.test.js` |
@@ -146,16 +146,16 @@ nada.
 
 ### Qué son
 
-- **`User`**: una sola tabla para las cuentas del panel (`ADMIN`, `STAFF`, `CASHIER`, `COURIER`) y los clientes de la tienda (`CUSTOMER`). El email y el username son únicos **por tienda**. El login del panel busca el email en todas las tiendas, así que `services/staff.js` exige además que el email de una cuenta del panel no se repita entre tiendas.
+- **`User`**: una sola tabla para las cuentas del panel (`ADMIN`, `STAFF`, `CASHIER`, `COURIER`) y los clientes de la tienda (`CUSTOMER`). El email y el username son únicos **por tienda**. El login del panel busca el email en todas las tiendas, así que `modules/staff/staff.service.js` exige además que el email de una cuenta del panel no se repita entre tiendas.
 - **`UserAddress`**: libreta de direcciones del cliente logueado, para prellenar el checkout. A lo sumo una por defecto por usuario (índice único parcial en la migración).
 
 ### Quién los lee y quién los escribe
 
 | Superficie | Rutas | Archivo |
 |---|---|---|
-| Panel: sesión | `POST /auth/register` (cerrado en prod sin SMTP), `/auth/login`, `/auth/logout`, `GET /auth/me`, `/auth/verify-email`, `/auth/resend-verification` | `routes/users.js` → `services/users.js` |
-| Panel: equipo | `GET/POST /staff`, `PATCH /staff/:id`, `POST /staff/:id/password` (permiso `equipo`) | `routes/staff.js` → `services/staff.js` |
-| Tienda: sesión | `POST /store/auth/register`, `/login`, `/logout`, `GET /me`, `/verify-email`, `/resend-verification` | `routes/store/auth.js` |
+| Panel: sesión | `POST /auth/register` (cerrado en prod sin SMTP), `/auth/login`, `/auth/logout`, `GET /auth/me`, `/auth/verify-email`, `/auth/resend-verification` | `modules/auth/auth.routes.js` → `modules/auth/users.service.js` |
+| Panel: equipo | `GET/POST /staff`, `PATCH /staff/:id`, `POST /staff/:id/password` (permiso `equipo`) | `modules/staff/staff.routes.js` → `modules/staff/staff.service.js` |
+| Tienda: sesión | `POST /store/auth/register`, `/login`, `/logout`, `GET /me`, `/verify-email`, `/resend-verification` | `modules/auth/store-auth.routes.js` |
 | Tienda: direcciones | CRUD `/store/addresses` (con login) | `routes/store/addresses.js` → `services/addresses.js` |
 | Alta de tienda | `node prisma/create-tenant.js` → `UserModel.register({ trusted: true })` | `prisma/create-tenant.js` |
 
@@ -175,12 +175,12 @@ nada.
 
 | # | Severidad | Problema | Dónde | Evidencia |
 |---|---|---|---|---|
-| U1 | **Alta** | **El token de un cliente de la tienda abría rutas del panel.** Tienda y panel firman con la misma clave y el mismo formato, y `verifyToken` no miraba el rol. Un cliente (el registro de la tienda está abierto y se auto-verifica) mandaba su token como cookie `access_token` y leía la config completa, el catálogo del panel, `/orders` y `/auth/me` | `middleware/auth.js` | [V] test que fallaba |
-| U2 | Media | **El registro de clientes está abierto en producción** y se auto-verifica sin SMTP, aunque producción no usa cuentas de cliente. Con U1 arreglado, una cuenta así solo ve lo suyo en la tienda: el riesgo es basura en la tabla, no acceso | `routes/store/auth.js:15` | [L] |
-| U3 | Media | **`/resend-verification` (panel y tienda) no tiene rate limit.** Hoy no manda nada porque todos están verificados; el día que se prenda el SMTP, cualquiera puede mandarle mails sin límite a una cuenta sin verificar | `routes/users.js:44`, `routes/store/auth.js:39` | [L] |
-| U4 | Baja | **El alta de tienda no chequea que el email del admin esté libre en otras tiendas**, como sí hace `staff.js`. Si se repite, el login del panel (`findFirst` sin orden) deja a una de las dos cuentas sin poder entrar | `services/users.js:84` | [L] |
+| U1 | **Alta** | **El token de un cliente de la tienda abría rutas del panel.** Tienda y panel firman con la misma clave y el mismo formato, y `verifyToken` no miraba el rol. Un cliente (el registro de la tienda está abierto y se auto-verifica) mandaba su token como cookie `access_token` y leía la config completa, el catálogo del panel, `/orders` y `/auth/me` | `modules/auth/auth.middleware.js` | [V] test que fallaba |
+| U2 | Media | **El registro de clientes está abierto en producción** y se auto-verifica sin SMTP, aunque producción no usa cuentas de cliente. Con U1 arreglado, una cuenta así solo ve lo suyo en la tienda: el riesgo es basura en la tabla, no acceso | `modules/auth/store-auth.routes.js:15` | [L] |
+| U3 | Media | **`/resend-verification` (panel y tienda) no tiene rate limit.** Hoy no manda nada porque todos están verificados; el día que se prenda el SMTP, cualquiera puede mandarle mails sin límite a una cuenta sin verificar | `modules/auth/auth.routes.js:44`, `modules/auth/store-auth.routes.js:39` | [L] |
+| U4 | Baja | **El alta de tienda no chequea que el email del admin esté libre en otras tiendas**, como sí hace `staff.js`. Si se repite, el login del panel (`findFirst` sin orden) deja a una de las dos cuentas sin poder entrar | `modules/auth/users.service.js:84` | [L] |
 | U5 | Baja | Una cuenta desactivada sigue leyendo hasta 8 h en las rutas que solo piden `verifyToken` (GET de productos, categorías, promos, órdenes, config) | rutas sin `requirePermission` | [L]; es la tarea 14 del AUDIT |
-| U6 | Baja | `GET /auth/me` vuelve a verificar el JWT a mano (ya pasó por `verifyToken`) y devuelve `username`/`email` del token, que pueden estar viejos | `services/users.js:407` | [L] |
+| U6 | Baja | `GET /auth/me` vuelve a verificar el JWT a mano (ya pasó por `verifyToken`) y devuelve `username`/`email` del token, que pueden estar viejos | `modules/auth/users.service.js:407` | [L] |
 
 ### Estado (2026-12-01, rama `fix/revision-user`)
 

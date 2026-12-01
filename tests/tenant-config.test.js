@@ -322,7 +322,7 @@ describe("PATCH /tenant-config/:tenantId - orderSlaTargets", () => {
   it("null limpia los umbrales y devuelve 200, no 500", async () => {
     // El caso que rompió a `themeSections`: en un campo Json? de Prisma, `null` es
     // el VALOR JSON null ('null'::jsonb), que no es un objeto y viola el CHECK de
-    // la migración. `JSON_NULLABLE_FIELDS` en services/tenant-config.js lo traduce
+    // la migración. `JSON_NULLABLE_FIELDS` en modules/tenants/tenant-config.service.js lo traduce
     // a `Prisma.DbNull`, que vacía la columna de verdad.
     await request(app)
       .patch(`/tenant-config/${acme.id}`)

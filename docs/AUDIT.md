@@ -80,19 +80,19 @@ Sin uso en ningún lado, ni en tests:
 | `getTenantAccount` | `services/movements/import.js:32` |
 | `toPublicReceipt` | `services/orders/receipts.js:229` |
 | `toPublicStatus` | `services/orders/statuses.js:148` |
-| `assertPanelEmailAvailable` | `services/staff.js:27` |
+| `assertPanelEmailAvailable` | `modules/staff/staff.service.js:27` |
 | `generateSkuSequential` | `shared/sku.js:39` |
 | `buildCourierWhatsappMessage`, `buildCourierRouteMessage` | `shared/whatsapp-link.js:263`, `:361` |
 | `buildOrdersWorkbook` | `services/orders/export.js:89` |
 | `buildSessionWorkbook`, `buildPeriodWorkbook` | `services/cash-register/export.js:63`, `:240` |
 | `isMercadopagoConfigured` | `config/mercadopago.js:20` |
-| `tenantSlugSchema` | `schemas/auth.schema.js:3` |
+| `tenantSlugSchema` | `modules/auth/auth.schema.js:3` |
 | `comboOption`, `comboCategoryOption`, `SERVICE_RECIPIENTS`, `productId` | `schemas/product.schema.js:25`, `:49`, `:105`, `:460` |
 | `categoryId` / `variantId` | `schemas/category.schema.js:93`, `schemas/variant.schema.js:93` |
 | `DELIVERY_RUN_SELECT` | `services/orders/internal/query.js:75` |
 
 Usados **solo** por tests (30 más, ver salida de `--production`). Los relevantes:
-`resolveTenantSlug` (`middleware/tenant.js:51`, middleware que ya no se monta),
+`resolveTenantSlug` (`modules/tenants/tenant.middleware.js:51`, middleware que ya no se monta),
 `archiveOrder` (`services/orders/archive.js:184`), `generateSku` (`shared/sku.js:33`),
 `pickDeliveryTier` (`services/delivery/pricing.js:18`).
 
@@ -106,7 +106,7 @@ el `export` es seguro y no cambia comportamiento.
 | `shared/cloudinary.js:139` | `requirePlatformAccount(tenantId)` no usa `tenantId` | Baja |
 | `shared/whatsapp-link.js:263` | parámetro `courier` | Baja (función sin uso entera) |
 | `services/movements/candidates.js:99` | `score` calculado y descartado | Revisar: puede ser lógica a medio terminar |
-| `middleware/auth.js:34`, `services/users.js:407` | `catch (error)` sin usar | Cosmético |
+| `modules/auth/auth.middleware.js:34`, `modules/auth/users.service.js:407` | `catch (error)` sin usar | Cosmético |
 | `shared/middleware/errorHandler.js:4` | `next` | Necesario: Express detecta el error handler por la aridad 4. **No borrar** |
 
 ### Dependencias [V knip, revisado a mano]
@@ -132,7 +132,7 @@ el `export` es seguro y no cambia comportamiento.
 | Campo | Situación |
 |---|---|
 | `Product.isCombo` | Se escribe (`services/productos.js:761`, `:986`), nunca se lee. Redundante con `type` |
-| `TenantConfig.allowCartGuest` | Solo existe en el schema Zod (`schemas/tenant-config.schema.js:374`). El carrito de invitado se permite siempre [R#7] |
+| `TenantConfig.allowCartGuest` | Solo existe en el schema Zod (`modules/tenants/tenant-config.schema.js:374`). El carrito de invitado se permite siempre [R#7] |
 | `TenantConfig.productVariantsEnabled` | Solo en el schema Zod (`:383`). Sin efecto en el backend; si el front lo usa, *no verificado* |
 | `TenantConfig.seo*`, `theme*`, `social*`, políticas | Solo los consume el front. Correcto |
 
@@ -166,10 +166,10 @@ del panel, MercadoPago).
 | **Tienda pública** (config, categorías, catálogo, combos, modo carta) | **Completo** | `routes/store/{config,page,categories,products}.js`, `services/productos.js`, `services/categories.js`, cache por tenant | Nada bloqueante. `showOutOfStock` lo aplica el front | [L] + tests `storefront.test.js`, `store-mode-menu.test.js` (no corridos) |
 | **Carrito** (invitado y logueado, combos, servicios, promos) | **Completo con riesgo** | `routes/store/cart.js:19-27`, `services/cart.js`, `middleware/guestCart.js` | Total no viene del server y la promo se calcula en el controller (b1, b2). Fecha de turno se valida solo al agregar [R#44]. Cambio de tipo de producto rompe carritos vivos [R#45] | [L] |
 | **Checkout** (invitado, retiro/envío, efectivo/transferencia, seña, link de WhatsApp, tracking) | **Completo** | `routes/store/orders.js:65-74`, `services/orders/use-cases/create.js:57`, `pricing.js:52` | Sin reserva de stock: dos clientes pueden comprar la última unidad [R#26]. El pago online (MP) está apagado: el MVP cobra por transferencia/efectivo y se confirma a mano | [L] + `orders-guest-checkout.test.js`, `orders-guest-tracking.test.js`, `orders-checkout-whatsapp.test.js` |
-| **Panel admin: login y equipo** | **Completo** | `routes/users.js`, `routes/staff.js`, `shared/permissions.js` | Auth mezclada con la tienda (§d2) | [L] |
+| **Panel admin: login y equipo** | **Completo** | `modules/auth/auth.routes.js`, `modules/staff/staff.routes.js`, `modules/auth/permissions.js` | Auth mezclada con la tienda (§d2) | [L] |
 | **Panel admin: catálogo** | **Completo** | `routes/{productos,variants,categories,promos,tenant-attributes}.js` | `tenant-attributes` con tenant de la URL (§d1). Catálogo de atributos "one-time": no se puede sumar un eje [R#46] | [L] + `isolation-mutations.test.js` |
 | **Panel admin: órdenes** | **Completo, con dependencia de caja** | `routes/orders.js`, `services/orders/*` | Archivado depende de caja (b4). La pantalla tiene acciones de despacho que con delivery congelado hay que ocultar en el front | [L] |
-| **Panel admin: configuración** | **Roto en seguridad** | `routes/tenant-config.js` | IDOR entre tenants (§d1) | [L] |
+| **Panel admin: configuración** | **Roto en seguridad** | `modules/tenants/tenant-config.routes.js` | IDOR entre tenants (§d1) | [L] |
 | **Front (tienda y panel)** | *No verificado* | Otro repo | Revisar que no use `/cart` del panel, que oculte caja/delivery, y cómo calcula el total | — |
 
 ---
@@ -179,26 +179,26 @@ del panel, MercadoPago).
 ### d1. CRÍTICO — Configuración de otro tenant por URL [V] — ✅ resuelto 2026-11-30
 
 > **Resuelto.** Confirmado con tests antes del fix (otro tenant obtenía 200/200/201).
-> Guard `requireOwnTenantParam` (`middleware/tenant.js`) en las 4 rutas de escritura;
+> Guard `requireOwnTenantParam` (`modules/tenants/tenant.middleware.js`) en las 4 rutas de escritura;
 > 5 casos nuevos en `tests/isolation-mutations.test.js`. Suite completa: 1396/1396.
 
-- `routes/tenant-config.js:36-41`: `PATCH /tenant-config/:tenantId` pasa por
+- `modules/tenants/tenant-config.routes.js:36-41`: `PATCH /tenant-config/:tenantId` pasa por
   `verifyToken` + `requirePermission(CONFIGURACION)`. Eso verifica que el usuario es
-  admin **de su tenant** (`middleware/permission.js:21-24`, con `req.tenantId` del JWT).
-- `controllers/tenant-config.js:25-40` usa `req.params.tenantId`, no `req.tenantId`.
-  `services/tenant-config.js:134` solo verifica que el tenant exista.
+  admin **de su tenant** (`modules/auth/permission.middleware.js:21-24`, con `req.tenantId` del JWT).
+- `modules/tenants/tenant-config.controller.js:25-40` usa `req.params.tenantId`, no `req.tenantId`.
+  `modules/tenants/tenant-config.service.js:134` solo verifica que el tenant exista.
 - **Consecuencia:** el admin de `pastaia` puede hacer
   `PATCH /tenant-config/<id de otro tenant>` y cambiar su nombre, su WhatsApp, su modo de
   tienda, **sus credenciales de Cloudinary y de WhatsApp** (los campos se cifran, pero se
   pisan). Lo mismo vale para `/logo` (`:44-60`).
-- Igual en `routes/tenant-attributes.js:30-36` + `controllers/tenant-attributes.js:20-24`:
+- Igual en `modules/tenants/tenant-attributes.routes.js:30-36` + `modules/tenants/tenant-attributes.controller.js:20-24`:
   se puede cargar el catálogo de atributos (one-time) de otro tenant y bloquearle el
   onboarding.
 - `tests/isolation-mutations.test.js` no cubre estos dos recursos;
   `tests/tenant-config.test.js:151` siempre usa la cookie del mismo tenant.
 - **Fix (½ día):** en las 6 rutas, ignorar el parámetro y usar `req.tenantId`; o devolver
   403 si `Number(req.params.tenantId) !== req.tenantId`. Agregar los dos casos a
-  `isolation-mutations.test.js`. El `GET` público (`routes/tenant-config.js:29-34`)
+  `isolation-mutations.test.js`. El `GET` público (`modules/tenants/tenant-config.routes.js:29-34`)
   devuelve solo `TENANT_CONFIG_PUBLIC_SELECT` y está bien.
 
 ### d2. ALTO — Auth del storefront y del panel mezcladas [V] — ✅ resuelto 2026-11-30
@@ -210,11 +210,11 @@ del panel, MercadoPago).
 
 | Problema | Dónde | Efecto |
 |---|---|---|
-| El storefront acepta la cookie del panel si no hay Bearer [R#1] | `middleware/auth.js:4-10` | Un admin con sesión abierta navegando su propia tienda queda "logueado" como cliente con rol ADMIN |
-| `POST /store/auth/login` no filtra por rol [R#2] | `services/users.js:248-287` | Un ADMIN/STAFF obtiene un token de tienda con su rol |
+| El storefront acepta la cookie del panel si no hay Bearer [R#1] | `modules/auth/auth.middleware.js:4-10` | Un admin con sesión abierta navegando su propia tienda queda "logueado" como cliente con rol ADMIN |
+| `POST /store/auth/login` no filtra por rol [R#2] | `modules/auth/users.service.js:248-287` | Un ADMIN/STAFF obtiene un token de tienda con su rol |
 | `GET /store/orders/:id` decide la vista por el rol **del JWT** | `controllers/orders.js:554-566` | Combinado con lo anterior, un token de tienda de staff lee cualquier orden del tenant con datos de contacto. Mismo tenant, no cruza tenants |
-| El logout de la tienda borra la cookie del panel | `controllers/store/auth.js:115` | Cerrar sesión en la tienda desloguea el panel (si comparten dominio) |
-| `resendVerification` del panel busca el email **sin tenant** | `controllers/users.js:188` → `services/users.js:377-384` (`findFirst({ where: { email } })`) | Con SMTP apagado no tiene efecto. Si se prende, reenvía al primer usuario con ese email de cualquier tenant |
+| El logout de la tienda borra la cookie del panel | `modules/auth/store-auth.controller.js:115` | Cerrar sesión en la tienda desloguea el panel (si comparten dominio) |
+| `resendVerification` del panel busca el email **sin tenant** | `modules/auth/auth.controller.js:188` → `modules/auth/users.service.js:377-384` (`findFirst({ where: { email } })`) | Con SMTP apagado no tiene efecto. Si se prende, reenvía al primer usuario con ese email de cualquier tenant |
 
 **Fix:** `extractToken` solo Bearer; `loginForTenant` acepta solo `CUSTOMER`; la vista
 staff de `getById` solo por la ruta del panel. Total ≈ 1 día con tests.
@@ -259,7 +259,7 @@ si el proyecto sigue (despacho → tabla `OrderDelivery`).
 | Registrar cobros de órdenes en el arqueo | `services/cash-register/order-payments.js:15`, llamado desde `services/orders/internal/complete.js:72` y `services/orders/internal/payment-ledger.js` | **No hace nada**: corta en `:24-29` si el flag está apagado |
 | Diferencias de rendición del cadete | `services/orders/use-cases/settlement.js:13` | Solo se usa en delivery (también congelado) |
 | Stats de "Caja" y cobros | `services/stats/money.js:2` (`summarizeMovements`) | Devuelve vacío; el panel de stats muestra la sección en cero |
-| Alta de tenant siembra etiquetas de caja si el perfil la prende | `services/users.js:16`, `:155-157` | No corre si el perfil no la prende |
+| Alta de tenant siembra etiquetas de caja si el perfil la prende | `modules/auth/users.service.js:16`, `:155-157` | No corre si el perfil no la prende |
 | **Archivado de órdenes** | `services/cash-register/use-cases/session.js:173` → `services/orders/archive.js:62` | **Nunca corre** (b4) |
 | Rutas | `app.js:95` (`/cash-register`) | Siguen montadas |
 
@@ -272,7 +272,7 @@ si el proyecto sigue (despacho → tabla `OrderDelivery`).
 | Bloqueo de `CANCELLED` si ya se entregó | `update-status.js:76` | Inofensivo |
 | Estado de entrega derivado | `services/orders/delivery-state.js`, usado por `archive.js:4` y `settlement.js` | Solo lectura |
 | Rutas | `app.js:96-99` (`/delivery`, `/couriers`, `/delivery-runs`, `/me`), `routes/orders.js:149-214` (`/:id/dispatch`, `/:id/delivery/*`, `/:id/location`), `routes/store/index.js:40` (`/store/delivery`) | Siguen montadas |
-| Rol `COURIER` y permisos `despacho`, `repartidores`, `mis-envios` | `shared/permissions.js:17-18`, `:28`, `:49` | Visibles en el panel |
+| Rol `COURIER` y permisos `despacho`, `repartidores`, `mis-envios` | `modules/auth/permissions.js:17-18`, `:28`, `:49` | Visibles en el panel |
 
 ### Cómo aislarlos sin romper nada
 
@@ -312,7 +312,7 @@ si el proyecto sigue (despacho → tabla `OrderDelivery`).
 | A favor de terminar | Dato |
 |---|---|
 | Hay red de seguridad | 97 archivos de tests de integración contra DB real, incluidos aislamiento entre tenants y el checkout de invitado |
-| El núcleo tiene una sola fuente de verdad | Precio: `pricing.js:52`. Transiciones: `state.js:28`. Permisos: `shared/permissions.js`. Estados: `statuses.js:45` |
+| El núcleo tiene una sola fuente de verdad | Precio: `pricing.js:52`. Transiciones: `state.js:28`. Permisos: `modules/auth/permissions.js`. Estados: `statuses.js:45` |
 | El código muerto es marginal | 11 archivos en ~550, ninguno del núcleo |
 | Los problemas son puntuales | d1 son 6 rutas; d2 son 3 funciones; b1 es un endpoint |
 | Ya tiene tenants reales cargados | Seeds de `mesa-dulce`, `maikai`, `punto-healthy` y `pastaia` (este último en producción) |

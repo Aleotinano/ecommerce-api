@@ -1,15 +1,15 @@
 import { Router } from "express";
-import { usersController } from "../controllers/users.js";
-import { validate } from "../shared/middleware/validate.js";
+import { usersController } from "./auth.controller.js";
+import { validate } from "../../shared/middleware/validate.js";
 import {
   registerSchema,
   loginSchema,
   verifyEmailQuerySchema,
   resendVerificationSchema,
-} from "../schemas/auth.schema.js";
-import { verifyToken } from "../middleware/auth.js";
-import { loginLimiter, registerLimiter, resendVerificationLimiter } from "../shared/middleware/rateLimit.js";
-import { requireOpenSignup } from "../middleware/signup.js";
+} from "./auth.schema.js";
+import { verifyToken } from "./auth.middleware.js";
+import { loginLimiter, registerLimiter, resendVerificationLimiter } from "../../shared/middleware/rateLimit.js";
+import { requireOpenSignup } from "./signup.middleware.js";
 
 export const usersRouter = Router();
 

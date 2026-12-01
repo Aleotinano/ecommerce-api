@@ -1,5 +1,5 @@
 import { OrderModel } from "../services/orders/index.js";
-import { can, PERMISSIONS } from "../shared/permissions.js";
+import { can, PERMISSIONS } from "../modules/auth/permissions.js";
 import { OrderReceiptModel } from "../services/orders/receipts.js";
 import { staffActor } from "../services/orders/use-cases/delivery.js";
 import { evaluateOrder } from "../services/orders/state.js";

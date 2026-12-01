@@ -11,7 +11,7 @@
  *    agregar una segunda capa que el write no puede invalidar.
  *
  * 2. **Aislamiento por tenant.** El tenant viaja en el header `X-Tenant-Slug`
- *    (ver `middleware/tenant.js`), no en la URL. Un cache compartido que indexe solo
+ *    (ver `modules/tenants/tenant.middleware.js`), no en la URL. Un cache compartido que indexe solo
  *    por URL le serviría el catálogo del tenant A al tenant B. `Vary` lo declara
  *    explícitamente, y queda como red de seguridad aunque `no-store` ya lo cubra.
  *    `Authorization` va por lo mismo: `optionalStoreAuth` cambia la respuesta según

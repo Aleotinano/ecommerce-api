@@ -13,7 +13,7 @@ import { normalizeCustomerPhone } from "../../../shared/phone.js";
  *
  * Los enums de `schemas/order.schema.js` son los valores posibles del sistema;
  * estas listas son los que este tenant acepta (`TenantConfig`, seteado desde un
- * perfil — ver `services/tenant-profiles.js`). La validación no puede vivir en Zod
+ * perfil — ver `modules/tenants/tenant-profiles.js`). La validación no puede vivir en Zod
  * porque Zod no conoce el tenant, así que vive acá, al lado del otro invariante de
  * pago (`PAYMENT_AMOUNTS_MISMATCH`).
  *

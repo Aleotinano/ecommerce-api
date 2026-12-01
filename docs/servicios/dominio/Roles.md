@@ -39,11 +39,11 @@ sección propia con sus envíos. El Encargado conserva exactamente lo que tenía
 
 ## El mapa de permisos es UNO
 
-**`shared/permissions.js`** es la única copia: `PERMISSIONS`, `ROLE_PERMISSIONS`, `PANEL_ROLES`,
+**`modules/auth/permissions.js`** es la única copia: `PERMISSIONS`, `ROLE_PERMISSIONS`, `PANEL_ROLES`,
 `STAFF_ROLES`, `permissionsOf`, `can`. Un permiso es una **capacidad**, no una página: `despacho` cubre
 la pantalla de Despacho y los endpoints que usa, estén en `/orders` o en `/couriers`.
 
-- **`requirePermission(...permisos)`** (`middleware/permission.js`) reemplaza a `requireRole`: deja
+- **`requirePermission(...permisos)`** (`modules/auth/permission.middleware.js`) reemplaza a `requireRole`: deja
   pasar si el usuario tiene ALGUNO. **Lee rol e `isActive` de la base en cada request**, no del JWT (que
   dura 8 h): desactivar a alguien o cambiarle el rol vale en el momento. 401 `ACCOUNT_DISABLED`, 403
   `FORBIDDEN` con `details { required, role }`.
@@ -77,7 +77,7 @@ siempre, con el link de WhatsApp.
 | PATCH | `/staff/:id` `{role?, isActive?}` | Rol y activa/desactivada |
 | POST | `/staff/:id/password` `{password}` | Contraseña nueva, que el admin entrega a mano |
 
-Servicio: `services/staff.js`. Guardas:
+Servicio: `modules/staff/staff.service.js`. Guardas:
 - **Email único ENTRE TODOS los tenants** (409 `EMAIL_TAKEN`): el login del panel busca por email en
   todas las tiendas —el panel no sabe de qué tienda sos hasta que entrás—, y dos cuentas con el mismo
   email harían que una no pueda entrar nunca. `assertPanelEmailAvailable`.

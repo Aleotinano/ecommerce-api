@@ -1,4 +1,4 @@
-import { TenantConfigModel } from "../../services/tenant-config.js";
+import { TenantConfigModel } from "./tenant-config.service.js";
 
 export class StoreConfigController {
   static async get(req, res, next) {

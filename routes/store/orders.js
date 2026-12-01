@@ -1,13 +1,13 @@
 import { Router } from "express";
 import { OrderController } from "../../controllers/orders.js";
 import { validate } from "../../shared/middleware/validate.js";
-import { validateId } from "../../schemas/id.schema.js";
+import { validateId } from "../../shared/schemas/id.schema.js";
 import {
   orderQuery,
   orderCreate,
   orderTrackParams,
 } from "../../schemas/order.schema.js";
-import { optionalStoreAuth, verifyStoreToken } from "../../middleware/auth.js";
+import { optionalStoreAuth, verifyStoreToken } from "../../modules/auth/auth.middleware.js";
 import { resolveCartOwner } from "../../middleware/guestCart.js";
 import {
   orderTrackLimiter,

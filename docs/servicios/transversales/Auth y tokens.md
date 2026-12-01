@@ -8,13 +8,13 @@ lado: backend
 # Auth y tokens
 
 > [!todo] Pendiente de documentar
-> Stub generado en Fase 3. Fuentes a leer: `middleware/auth.js` (`verifyToken`, `verifyStoreToken`),
+> Stub generado en Fase 3. Fuentes a leer: `modules/auth/auth.middleware.js` (`verifyToken`, `verifyStoreToken`),
 > `shared/tokens.js`. Relación con [[Usuarios y Auth]], [[Roles]], [[Multi-tenancy]]. `estado: TBD` (ver
 > convención en [[App]]).
 >
 > **Corrección (2026-07-22) al enunciado anterior de este callout**: decía "capturar los dos flujos de
 > autenticación Bearer (backoffice vs storefront)", pero solo uno es Bearer. `verifyToken`
-> (backoffice, `middleware/auth.js:12-13`) es **cookie-only** — lee `req.cookies.access_token` e
+> (backoffice, `modules/auth/auth.middleware.js:12-13`) es **cookie-only** — lee `req.cookies.access_token` e
 > **ignora** el header `Authorization` por completo. `verifyStoreToken`/`optionalStoreAuth`
 > (storefront, vía `extractToken`) sí soportan `Authorization: Bearer` con fallback a cookie. Al
 > redactar el doc, precisar esta asimetría en vez de llamar "Bearer" a ambos flujos.

@@ -3,9 +3,9 @@ import "dotenv/config";
 import { randomBytes } from "node:crypto";
 
 import prisma from "../shared/prisma.js";
-import { UserModel } from "../services/users.js";
-import { registerSchema } from "../schemas/auth.schema.js";
-import { TENANT_PROFILES, DEFAULT_TENANT_PROFILE } from "../services/tenant-profiles.js";
+import { UserModel } from "../modules/auth/users.service.js";
+import { registerSchema } from "../modules/auth/auth.schema.js";
+import { TENANT_PROFILES, DEFAULT_TENANT_PROFILE } from "../modules/tenants/tenant-profiles.js";
 
 /**
  * Alta de tenant + su primer ADMIN, desde la consola del servidor.

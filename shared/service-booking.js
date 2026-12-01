@@ -33,7 +33,7 @@ const toIsoDate = (value) =>
 
 /**
  * "Hoy" como `YYYY-MM-DD` en el día LOCAL del server — mismo criterio que
- * `dayBoundary` (schemas/date.schema.js): un día calendario se ancla al día local, no
+ * `dayBoundary` (shared/schemas/date.schema.js): un día calendario se ancla al día local, no
  * a UTC. Comparar contra el día UTC le rechazaría a un local en UTC−3 un turno para
  * hoy pedido después de las 21 hs.
  */

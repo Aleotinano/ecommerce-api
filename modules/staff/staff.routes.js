@@ -1,11 +1,11 @@
 import { Router } from "express";
-import { StaffController } from "../controllers/staff.js";
-import { verifyToken } from "../middleware/auth.js";
-import { requirePermission } from "../middleware/permission.js";
-import { validate } from "../shared/middleware/validate.js";
-import { PERMISSIONS } from "../shared/permissions.js";
-import { createStaff, resetPassword, updateStaff } from "../schemas/staff.schema.js";
-import { validateId } from "../schemas/id.schema.js";
+import { StaffController } from "./staff.controller.js";
+import { verifyToken } from "../auth/auth.middleware.js";
+import { requirePermission } from "../auth/permission.middleware.js";
+import { validate } from "../../shared/middleware/validate.js";
+import { PERMISSIONS } from "../auth/permissions.js";
+import { createStaff, resetPassword, updateStaff } from "./staff.schema.js";
+import { validateId } from "../../shared/schemas/id.schema.js";
 
 export const staffRouter = Router();
 

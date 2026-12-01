@@ -58,7 +58,7 @@ export const isDevCrossSiteOrigin = (origin) => {
 // List —una dependencia entera para una lista de dos entradas—, pero sí la
 // guarda que tapa el error que importa: un sufijo de dos labels cuyo primero es
 // un SLD genérico (`*.com.ar`, `*.co.uk`) abriría medio internet a operar el
-// panel. Eso se rechaza al arrancar, en schemas/env.schema.js, y no en silencio:
+// panel. Eso se rechaza al arrancar, en shared/schemas/env.schema.js, y no en silencio:
 // un wildcard mal puesto que se descarta sin avisar deja el mismo síntoma que no
 // haberlo escrito, y el que lo escribió cree que está cubierto.
 //
@@ -75,7 +75,7 @@ const GENERIC_SLD = new Set(["com", "net", "org", "edu", "gov", "gob", "co"]);
 //
 // Vive en este helper y no en config.js porque lo leen dos lugares: el que
 // arma `DEFAULTS.ORIGINS` y el que valida la variable al arrancar
-// (schemas/env.schema.js). Partirla de dos maneras distintas haría que el
+// (shared/schemas/env.schema.js). Partirla de dos maneras distintas haría que el
 // validador aprobara entradas que el middleware no usa.
 export const parseOriginList = (raw) =>
   raw
@@ -129,7 +129,7 @@ export const compileOrigins = (acceptedOrigins = []) => {
       exact.push(entry);
       continue;
     }
-    // Un patrón inválido ya frenó el arranque (schemas/env.schema.js valida la
+    // Un patrón inválido ya frenó el arranque (shared/schemas/env.schema.js valida la
     // variable en todo entorno); el descarte de acá es para las listas que se
     // arman a mano y no pasan por el schema, como las de los tests.
     const { pattern } = parseOriginPattern(entry);

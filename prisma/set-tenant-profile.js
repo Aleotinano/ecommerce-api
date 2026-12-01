@@ -5,7 +5,7 @@
 //   node prisma/set-tenant-profile.js                     # lista perfiles y tenants
 //
 // Es la herramienta de operación: estos campos NO se editan desde el panel
-// (ver READONLY_TENANT_CONFIG_FIELDS en schemas/tenant-config.schema.js), porque el
+// (ver READONLY_TENANT_CONFIG_FIELDS en modules/tenants/tenant-config.schema.js), porque el
 // admin del tenant podría trabar pedidos que ya están en curso. Los configuramos
 // nosotros, cliente por cliente.
 //
@@ -32,7 +32,7 @@ import {
   TENANT_PROFILES,
   TENANT_PROFILE_NAMES,
   resolveProfile,
-} from "../services/tenant-profiles.js";
+} from "../modules/tenants/tenant-profiles.js";
 
 const PROFILE_FIELDS = [
   "storeMode",

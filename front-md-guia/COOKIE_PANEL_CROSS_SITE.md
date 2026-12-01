@@ -4,7 +4,7 @@ El panel corre en `http://localhost:4001` y la API en el hostname del Funnel. So
 distintos**, así que la cookie de sesión es cross-site y puede morir en tres lugares
 diferentes. Esta guía separa cuál.
 
-El backend ya está del lado correcto: `controllers/users.js` emite la cookie con
+El backend ya está del lado correcto: `modules/auth/auth.controller.js` emite la cookie con
 `httpOnly`, `Secure` y `SameSite=None`, sin `domain`, y el preflight vuelve con
 `Access-Control-Allow-Credentials: true`. Si algo falla, falla del browser para acá.
 

@@ -498,7 +498,7 @@ tiendas se distinguen por el header:
 X-Tenant-Slug: <slug>
 ```
 
-El código ya lo soporta sin cambios: `middleware/tenant.js` resuelve por host y,
+El código ya lo soporta sin cambios: `modules/tenants/tenant.middleware.js` resuelve por host y,
 si el host es el de la API, cae al header. Lo que **no** es opcional es que el
 frontend lo mande siempre — el storefront lo trata como invariante y falla antes
 de hacer la request si no puede resolver el slug.
@@ -529,7 +529,7 @@ probar. Se evita corriendo el front en `localhost:3000` pelado y mandando el hea
 > cualquier cosa que corra en la máquina de quien tenga sesión de admin.
 
 La cookie de sesión del panel es `Secure; SameSite=None` en producción
-(`controllers/users.js`). Desde una página `http://localhost:3000` contra
+(`modules/auth/auth.controller.js`). Desde una página `http://localhost:3000` contra
 `https://<tu-host>.<tailnet>.ts.net` debería viajar — `http://localhost` cuenta como
 contexto seguro — pero confirmalo en devtools, Application → Cookies: si el login
 devuelve 200 y la request siguiente sale 401, la cookie no se está guardando y no hay

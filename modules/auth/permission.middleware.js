@@ -1,9 +1,9 @@
-import prisma from "../shared/prisma.js";
-import { createError } from "../shared/error.js";
-import { can, PERMISSIONS } from "../shared/permissions.js";
+import prisma from "../../shared/prisma.js";
+import { createError } from "../../shared/error.js";
+import { can, PERMISSIONS } from "./permissions.js";
 
 /**
- * Deja pasar si el usuario tiene ALGUNO de los permisos pedidos (shared/permissions.js).
+ * Deja pasar si el usuario tiene ALGUNO de los permisos pedidos (modules/auth/permissions.js).
  * Va después de `verifyToken`.
  *
  * El rol y si la cuenta está activa se leen de la BASE, no del token: el token dura

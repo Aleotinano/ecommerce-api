@@ -1,11 +1,11 @@
 import { Router } from "express";
 import { DiscountController } from "../controllers/discounts.js";
-import { verifyToken } from "../middleware/auth.js";
-import { requirePermission } from "../middleware/permission.js";
-import { PERMISSIONS } from "../shared/permissions.js";
+import { verifyToken } from "../modules/auth/auth.middleware.js";
+import { requirePermission } from "../modules/auth/permission.middleware.js";
+import { PERMISSIONS } from "../modules/auth/permissions.js";
 import { validate } from "../shared/middleware/validate.js";
 import { createDiscount, updateDiscount, discountQuery } from "../schemas/discount.schema.js";
-import { validateId } from "../schemas/id.schema.js";
+import { validateId } from "../shared/schemas/id.schema.js";
 
 export const discountsRouter = Router();
 

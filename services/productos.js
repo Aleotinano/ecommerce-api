@@ -2,7 +2,7 @@ import prisma from "../shared/prisma.js";
 import { createError } from "../shared/error.js";
 import { deleteCloudinaryImage } from "../shared/imageManager.js";
 import { generateUniqueVariantSku } from "../shared/sku.js";
-import { TenantAttributeModel } from "./tenant-attributes.js";
+import { TenantAttributeModel } from "../modules/tenants/tenant-attributes.service.js";
 import { DEFAULT_SALE_UNIT } from "../shared/sale-unit.js";
 import { usesVariants, VARIANT_PRODUCT_TYPES } from "../shared/service-booking.js";
 import { wrap, delPattern, hashParams, tenantNs } from "../shared/cache.js";

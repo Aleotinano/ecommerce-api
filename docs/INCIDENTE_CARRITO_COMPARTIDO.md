@@ -74,11 +74,11 @@ Y cuando el testeo termine: rotar la contraseña de `admin`, que hoy la tienen c
 Dos cosas que no causaron el incidente pero que lo habrían causado igual, con clientes reales:
 
 1. **El storefront acepta la cookie de sesión del panel como identidad de cliente.** `extractToken`
-   cae a `req.cookies.access_token` si no hay Bearer (`middleware/auth.js:9`), y esa cookie es
+   cae a `req.cookies.access_token` si no hay Bearer (`modules/auth/auth.middleware.js:9`), y esa cookie es
    `SameSite=None; Path=/` sobre el mismo host de la API. Con el panel abierto en el mismo browser,
    navegar la tienda te loguea como admin sin querer — y te deja el carrito del mostrador delante.
    El storefront debería ser **sólo Bearer**.
-2. **`POST /store/auth/login` no filtra por rol** (`controllers/store/auth.js:37`): un ADMIN o STAFF
+2. **`POST /store/auth/login` no filtra por rol** (`modules/auth/store-auth.controller.js:37`): un ADMIN o STAFF
    obtiene un Bearer de storefront válido. La superficie de tienda no debería aceptar cuentas de
    staff.
 

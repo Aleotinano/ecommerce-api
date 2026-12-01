@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { dayBoundary } from "./date.schema.js";
+import { dayBoundary } from "../shared/schemas/date.schema.js";
 // Módulo PURO (sin DB ni red): importarlo desde un schema no arrastra nada.
 import { CASH_SHIFTS } from "../services/cash-register/shifts.js";
 

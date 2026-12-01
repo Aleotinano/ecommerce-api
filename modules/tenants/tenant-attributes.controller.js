@@ -1,4 +1,4 @@
-import { TenantAttributeModel } from "../services/tenant-attributes.js";
+import { TenantAttributeModel } from "./tenant-attributes.service.js";
 
 export class TenantAttributeController {
   static async get(req, res, next) {

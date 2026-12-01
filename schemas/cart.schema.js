@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { serviceBooking } from "./service.schema.js";
+import { serviceBooking } from "../shared/schemas/service.schema.js";
 
 // Body de POST/PATCH /cart/:productId — `variantId` es obligatorio solo si el
 // producto es VARIANTE (lo valida el service, no acá: el schema no conoce el tipo

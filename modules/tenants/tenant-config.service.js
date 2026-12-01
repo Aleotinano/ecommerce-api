@@ -1,25 +1,25 @@
-import prisma from "../shared/prisma.js";
+import prisma from "../../shared/prisma.js";
 // `Prisma` (el namespace, no el client) trae `DbNull`. Ver JSON_NULLABLE_FIELDS.
-import { Prisma } from "../generated/prisma/index.js";
-import { createError } from "../shared/error.js";
+import { Prisma } from "../../generated/prisma/index.js";
+import { createError } from "../../shared/error.js";
 import {
   uploadImageToCloudinary,
   deleteCloudinaryImage,
-} from "../shared/imageManager.js";
-import { wrap, del, tenantNs } from "../shared/cache.js";
-import { logger } from "../shared/logger.js";
-import { assertEncryptionKey, encryptSecret } from "../shared/crypto.js";
+} from "../../shared/imageManager.js";
+import { wrap, del, tenantNs } from "../../shared/cache.js";
+import { logger } from "../../shared/logger.js";
+import { assertEncryptionKey, encryptSecret } from "../../shared/crypto.js";
 import {
   invalidateCredentials,
   verifyCredentials,
-} from "../shared/cloudinary.js";
-import { verifyAccessToken } from "../shared/mercadopago-account.js";
+} from "../../shared/cloudinary.js";
+import { verifyAccessToken } from "../../shared/mercadopago-account.js";
 import {
   CLOUDINARY_CREDENTIAL_FIELDS,
   READONLY_TENANT_CONFIG_FIELDS,
   SECRET_TENANT_CONFIG_FIELDS,
   UPDATABLE_TENANT_CONFIG_FIELDS,
-} from "../schemas/tenant-config.schema.js";
+} from "./tenant-config.schema.js";
 
 const TENANT_CONFIG_TTL = 600;
 

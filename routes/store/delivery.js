@@ -2,7 +2,7 @@ import { Router } from "express";
 import { StoreDeliveryController } from "../../controllers/store/delivery.js";
 import { validate } from "../../shared/middleware/validate.js";
 import { storeDeliveryQuote } from "../../schemas/delivery.schema.js";
-import { optionalStoreAuth } from "../../middleware/auth.js";
+import { optionalStoreAuth } from "../../modules/auth/auth.middleware.js";
 import { resolveCartOwner } from "../../middleware/guestCart.js";
 
 export const storeDeliveryRouter = Router();

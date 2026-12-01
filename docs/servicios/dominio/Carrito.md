@@ -58,7 +58,7 @@ Implementado end-to-end (commit `4fba8fd`) para permitir agregar al carrito sin 
   { guestId }`; si hay sesión, `req.cartOwner = { userId }`. El endpoint delega en `CartModel` con lo
   que venga, sin distinguir lógica de negocio entre ambos casos salvo el merge (abajo).
 - **Merge al loguearse**: `CartModel.mergeGuestCartIntoUser({ tenantId, userId, guestId })`
-  (`services/cart.js:252-311`), invocado desde `controllers/store/auth.js` en el login del storefront
+  (`services/cart.js:252-311`), invocado desde `modules/auth/store-auth.controller.js` en el login del storefront
   — fusiona las líneas del carrito de invitado al carrito del usuario (suma cantidades clampeadas a
   stock disponible; si hay conflicto en la selección de un mismo combo, se queda con la del usuario
   logueado) y borra el carrito de invitado.
@@ -66,7 +66,7 @@ Implementado end-to-end (commit `4fba8fd`) para permitir agregar al carrito sin 
   acepta `guestId`. Un invitado tiene que loguearse (disparando el merge de arriba) antes de poder
   pasar su carrito a una orden; no existe un checkout 100% anónimo.
 - **`TenantConfig.allowCartGuest` no tiene ningún efecto real**: el flag existe en el schema y en
-  `schemas/tenant-config.schema.js`, pero `middleware/guestCart.js` nunca lo lee — el carrito de
+  `modules/tenants/tenant-config.schema.js`, pero `middleware/guestCart.js` nunca lo lee — el carrito de
   invitado está siempre activo para cualquier tenant, sin importar el valor del flag (ver Deuda
   técnica).
 

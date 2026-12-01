@@ -16,8 +16,8 @@ import { ordersRouter } from "./routes/orders.js";
 import { orderStatusesRouter } from "./routes/order-statuses.js";
 import { productosRouter } from "./routes/productos.js";
 import { variantRouter } from "./routes/variants.js";
-import { staffRouter } from "./routes/staff.js";
-import { usersRouter } from "./routes/users.js";
+import { staffRouter } from "./modules/staff/staff.routes.js";
+import { usersRouter } from "./modules/auth/auth.routes.js";
 import { categoriesRouter } from "./routes/categories.js";
 import { discountsRouter } from "./routes/discounts.js";
 import { mercadopagoRouter } from "./routes/mercadopago.js";
@@ -46,8 +46,8 @@ import {
   ssrReadLimiter,
   browserReadLimiter,
 } from "./shared/middleware/rateLimit.js";
-import { tenantConfigRouter } from "./routes/tenant-config.js";
-import { tenantAttributesRouter } from "./routes/tenant-attributes.js";
+import { tenantConfigRouter } from "./modules/tenants/tenant-config.routes.js";
+import { tenantAttributesRouter } from "./modules/tenants/tenant-attributes.routes.js";
 
 const PORT = DEFAULTS.PORT || 3001;
 const app = express();
@@ -55,7 +55,7 @@ const app = express();
 // Cuántos proxies hay adelante (0 en local, 1 detrás del Funnel del deploy). Sin
 // esto `req.ip` es la IP del proxy y no la del visitante: los rate limiters
 // dejan de discriminar y un solo balde compartido tira 429 a toda la tienda.
-// Ver schemas/env.schema.js -> TRUST_PROXY y docs/DEPLOY.md.
+// Ver shared/schemas/env.schema.js -> TRUST_PROXY y docs/DEPLOY.md.
 app.set("trust proxy", DEFAULTS.TRUST_PROXY);
 
 // Una línea por proceso con la cadena de proxies tal como llega, para poder

@@ -1,7 +1,7 @@
 import prisma from "../shared/prisma.js";
 import { createError } from "../shared/error.js";
 import { generateUniqueVariantSku } from "../shared/sku.js";
-import { TenantAttributeModel } from "./tenant-attributes.js";
+import { TenantAttributeModel } from "../modules/tenants/tenant-attributes.service.js";
 import { delPattern, tenantNs } from "../shared/cache.js";
 
 // Una variante respalda precio/stock/atributos del producto en el storefront, así

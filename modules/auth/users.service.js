@@ -1,24 +1,24 @@
-import prisma from "../shared/prisma.js";
-import { PANEL_ROLES, permissionsOf } from "../shared/permissions.js";
-import { hashPassword, verifyPassword } from "../shared/password.js";
-import { createError } from "../shared/error.js";
-import { slugify, suggestSlugAlternatives } from "../shared/slug.js";
+import prisma from "../../shared/prisma.js";
+import { PANEL_ROLES, permissionsOf } from "./permissions.js";
+import { hashPassword, verifyPassword } from "../../shared/password.js";
+import { createError } from "../../shared/error.js";
+import { slugify, suggestSlugAlternatives } from "../../shared/slug.js";
 import {
   generateEmailVerificationToken,
   hashToken,
-} from "../shared/tokens.js";
-import { sendMail, buildVerificationEmail, isSmtpConfigured } from "../shared/mailer.js";
-import { normalizeCustomerPhone } from "../shared/phone.js";
+} from "../../shared/tokens.js";
+import { sendMail, buildVerificationEmail, isSmtpConfigured } from "../../shared/mailer.js";
+import { normalizeCustomerPhone } from "../../shared/phone.js";
 import {
   DEFAULT_TENANT_PROFILE,
   resolveProfile,
-} from "./tenant-profiles.js";
-import { CashRegisterModel } from "./cash-register/index.js";
-import { logger } from "../shared/logger.js";
+} from "../tenants/tenant-profiles.js";
+import { CashRegisterModel } from "../../services/cash-register/index.js";
+import { logger } from "../../shared/logger.js";
 import jwt from "jsonwebtoken";
-import { DEFAULTS } from "../config.js";
-import { TENANT_NAME_SELECT, tenantDisplayName } from "../shared/tenant-name.js";
-import { assertPanelEmailAvailable } from "./staff.js";
+import { DEFAULTS } from "../../config.js";
+import { TENANT_NAME_SELECT, tenantDisplayName } from "../../shared/tenant-name.js";
+import { assertPanelEmailAvailable } from "../staff/staff.service.js";
 
 const log = logger.child({ module: "users" });
 
@@ -68,7 +68,7 @@ export const UserModel = {
    * Alta de tenant + su primer ADMIN.
    *
    * @param {string} [p.profile] perfil de flujo de venta a aplicar a la config del
-   *   tenant (ver `services/tenant-profiles.js`). **No está en `registerSchema` a
+   *   tenant (ver `modules/tenants/tenant-profiles.js`). **No está en `registerSchema` a
    *   propósito**: es un parámetro de service, no un campo que pueda mandar un
    *   cliente HTTP — quién vende con seña y quién solo contra entrega lo decidimos
    *   nosotros, no quien se registra. Por defecto, `estandar`: todo habilitado,

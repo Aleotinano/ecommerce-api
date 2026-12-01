@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
-import { DEFAULTS } from "../config.js";
-import { PANEL_ROLES } from "../shared/permissions.js";
+import { DEFAULTS } from "../../config.js";
+import { PANEL_ROLES } from "./permissions.js";
 
 // Solo Bearer: `access_token` es la cookie del PANEL. Caer a ella dejaba a un admin
 // con el panel abierto navegando su tienda como si fuera un cliente logueado.

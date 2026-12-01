@@ -26,7 +26,7 @@ describe("modo producción", () => {
 
     ({ middleWare, storeCors } = await import("../shared/middleware/cors.js"));
     ({ DEFAULTS } = await import("../config.js"));
-    ({ envSchema } = await import("../schemas/env.schema.js"));
+    ({ envSchema } = await import("../shared/schemas/env.schema.js"));
   });
 
   afterAll(() => {
@@ -336,12 +336,12 @@ describe("modo producción", () => {
   // Funnel), así que TODA request del panel es cross-site. Con el `SameSite=Strict`
   // que había, el browser no manda la cookie nunca: el login no funciona en
   // producción y en desarrollo anda perfecto, porque ahí los dos lados son
-  // localhost. Ver controllers/users.js.
+  // localhost. Ver modules/auth/auth.controller.js.
   describe("cookie de sesión del panel", () => {
     let usersController;
 
     beforeAll(async () => {
-      vi.doMock("../services/users.js", () => ({
+      vi.doMock("../modules/auth/users.service.js", () => ({
         UserModel: {
           login: async () => ({
             user: {
@@ -356,11 +356,11 @@ describe("modo producción", () => {
         },
       }));
       vi.resetModules();
-      ({ usersController } = await import("../controllers/users.js"));
+      ({ usersController } = await import("../modules/auth/auth.controller.js"));
     });
 
     afterAll(() => {
-      vi.doUnmock("../services/users.js");
+      vi.doUnmock("../modules/auth/users.service.js");
       vi.resetModules();
     });
 

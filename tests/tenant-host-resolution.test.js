@@ -15,7 +15,7 @@ const loadTenant = async (baseUrl) => {
     default: { tenant: { findUnique: async () => null } },
   }));
 
-  return import("../middleware/tenant.js");
+  return import("../modules/tenants/tenant.middleware.js");
 };
 
 const appCon = (resolveTenantSlug) => {

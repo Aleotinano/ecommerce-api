@@ -1,8 +1,8 @@
-import { DEFAULTS } from "../config.js";
+import { DEFAULTS } from "../../config.js";
 
 /**
  * Qué puede hacer cada rol. Es la ÚNICA copia: los routers piden un permiso con
- * `requirePermission` (middleware/permission.js), `/auth/me` le manda al panel la
+ * `requirePermission` (modules/auth/permission.middleware.js), `/auth/me` le manda al panel la
  * lista del usuario logueado, y el panel arma su menú y protege sus páginas con esa
  * misma lista. Antes cada router tenía su `["ADMIN", "STAFF"]` a mano, y sumar un
  * rol era tocar quince archivos y olvidarse de uno.

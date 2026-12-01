@@ -16,7 +16,7 @@ import { ProductModel } from "../services/productos.js";
 import { CartModel } from "../services/cart.js";
 import { OrderModel } from "../services/orders/index.js";
 import { createProduct, updateProduct } from "../schemas/product.schema.js";
-import { serviceBooking } from "../schemas/service.schema.js";
+import { serviceBooking } from "../shared/schemas/service.schema.js";
 import { resolveServiceBooking, serviceBookingOf } from "../shared/service-booking.js";
 import { seedTenants, seedTenantConfig, bearerFor, cookieFor } from "./helpers.js";
 

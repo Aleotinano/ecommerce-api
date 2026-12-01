@@ -5,7 +5,7 @@ import prisma from "../shared/prisma.js";
 import {
   DEFAULT_TENANT_PROFILE,
   resolveProfile,
-} from "../services/tenant-profiles.js";
+} from "../modules/tenants/tenant-profiles.js";
 
 export const tenantConfigSeeds = {
   acme: {

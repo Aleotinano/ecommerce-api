@@ -1,9 +1,9 @@
-import { TenantConfigModel } from "../services/tenant-config.js";
+import { TenantConfigModel } from "./tenant-config.service.js";
 import {
   cleanupUploadedImage,
   getUploadedImageFile,
-} from "../shared/middleware/upload.js";
-import { UPDATABLE_TENANT_CONFIG_FIELDS } from "../schemas/tenant-config.schema.js";
+} from "../../shared/middleware/upload.js";
+import { UPDATABLE_TENANT_CONFIG_FIELDS } from "./tenant-config.schema.js";
 
 export class TenantConfigController {
   static async get(req, res, next) {

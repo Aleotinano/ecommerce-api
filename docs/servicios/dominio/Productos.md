@@ -170,7 +170,7 @@ que `ProductModel.edit` valide contra el estado existente.
   (`ComboAllowedProduct`) o por categoría entera (`ComboAllowedCategory`).
 - [[TenantConfig]] — `productVariantsEnabled` es puramente cosmético del panel admin: no se lee en
   ningún controller/service (grep confirma que solo aparece en `schema.prisma`,
-  `schemas/tenant-config.schema.js` y docs) — no impide crear más de una variante por API aunque el
+  `modules/tenants/tenant-config.schema.js` y docs) — no impide crear más de una variante por API aunque el
   tenant lo tenga en `false`.
 - [[Almacenamiento de imágenes]] (Cloudinary) — imagen de producto.
 - [[Redis y cache]] — `wrap()` cachea lista (180s), detalle (300s), combo-options (300s) y opciones de

@@ -9,7 +9,7 @@ const { seedTenants, seedTenantConfig, loginAs } = await import("./helpers.js");
 
 // Qué métodos acepta cada tenant. Los enums de `schemas/order.schema.js` son los
 // valores posibles del sistema; estas listas son los HABILITADOS para el tenant, y
-// se setean desde un perfil (`services/tenant-profiles.js`). La validación no puede
+// se setean desde un perfil (`modules/tenants/tenant-profiles.js`). La validación no puede
 // vivir en Zod porque Zod no conoce el tenant.
 
 let acme;

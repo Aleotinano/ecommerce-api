@@ -171,7 +171,7 @@ aviso con el botón de cerrar al lado.
 > 1. **El proyecto no tiene scheduler** (ni `node-cron` ni `setInterval` — ver [[App]]). Un aviso por
 >    correo necesita algo que corra sin request entrante: sería un script en `scripts/` colgado del
 >    cron del host, como `backup-db.sh`.
-> 2. **Prender SMTP tiene un efecto colateral peligroso**: `services/users.js` calcula
+> 2. **Prender SMTP tiene un efecto colateral peligroso**: `modules/auth/users.service.js` calcula
 >    `autoVerify = !isSmtpConfigured()`, así que configurar el correo apaga la verificación
 >    automática de email. Con credenciales a medias —host y puerto puestos, contraseña mal— nadie
 >    puede registrarse ni loguearse, y el error queda solo en el log. Ver [[Mailer]].
@@ -530,7 +530,7 @@ exigía bajar turno por turno.
 > `z.coerce.date()` parsea `"2026-07-01"` como medianoche **UTC**: con el server en UTC−3 el archivo de
 > julio arrancaba el 30 de junio a las 21:00 y —peor— `to=2026-07-31` dejaba afuera casi todo el 31.
 > `dayBoundary` ancla el `from` al **arranque del día local** y el `to` al **final**; una fecha con
-> hora explícita se respeta tal cual. Vive en `schemas/date.schema.js` desde que la planilla de
+> hora explícita se respeta tal cual. Vive en `shared/schemas/date.schema.js` desde que la planilla de
 > [[Órdenes]] necesitó exactamente lo mismo (2026-08-01): el bug de la medianoche UTC se arregla una
 > vez o se repite en cada export. Lo mismo con el nombre del
 > archivo: `isoDay` usa el día local, porque con `toISOString()` un turno abierto a las 22:00 se

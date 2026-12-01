@@ -47,7 +47,7 @@ vive en `services/`.
 | Carpeta | Responsabilidad |
 |---|---|
 | `app.js` | Arma Express: middlewares globales, monta cada router (`app.js:68-107`), `/health`, error handler |
-| `config.js`, `config/` | Lee y valida el `.env` (`schemas/env.schema.js`) → `DEFAULTS`. `config/mercadopago.js` crea el cliente de MP |
+| `config.js`, `config/` | Lee y valida el `.env` (`shared/schemas/env.schema.js`) → `DEFAULTS`. `config/mercadopago.js` crea el cliente de MP |
 | `routes/` | Un router por recurso del **panel admin** (`/orders`, `/products`, …). Declara middlewares por ruta: `verifyToken`, `requirePermission`, `validate` |
 | `routes/store/` | Todo el **storefront** público bajo `/store/*`. `routes/store/index.js` resuelve el tenant por slug antes de cualquier sub-ruta |
 | `routes/webhooks/` | Webhook de WhatsApp (se monta antes de `express.json` porque valida la firma sobre el raw body, `app.js:68`) |
@@ -171,11 +171,11 @@ mano.
 
 | Familia | Fuente del tenant | Dónde |
 |---|---|---|
-| Panel admin (`/orders`, `/products`, …) | Claim `tenantId` del **JWT** de la cookie `access_token` | `middleware/auth.js:12-39` (`verifyToken` → `req.tenantId`) |
-| Storefront (`/store/*`) | **Slug**: subdominio del host o header `X-Tenant-Slug`; se busca el `Tenant` en DB | `middleware/tenant.js:66-107` (`resolveTenantFromSlug`), montado en `routes/store/index.js:26` |
+| Panel admin (`/orders`, `/products`, …) | Claim `tenantId` del **JWT** de la cookie `access_token` | `modules/auth/auth.middleware.js:12-39` (`verifyToken` → `req.tenantId`) |
+| Storefront (`/store/*`) | **Slug**: subdominio del host o header `X-Tenant-Slug`; se busca el `Tenant` en DB | `modules/tenants/tenant.middleware.js:66-107` (`resolveTenantFromSlug`), montado en `routes/store/index.js:26` |
 | Webhooks | Del payload (WhatsApp: `phone_number_id` → `TenantConfig.whatsappPhoneNumberId`; MP: `external_reference` = id de orden) | `routes/webhooks/whatsapp.js`, `services/mercadopago.js:131` |
 
-Reglas del slug (`middleware/tenant.js:29-49`): el subdominio gana sobre el header; se
+Reglas del slug (`modules/tenants/tenant.middleware.js:29-49`): el subdominio gana sobre el header; se
 ignoran hosts locales, `www`/`api`/`app` y el host propio de la API (derivado de
 `BASE_URL`). Tenant inexistente → 404, inactivo → 403.
 
@@ -187,7 +187,7 @@ ignoran hosts locales, `www`/`api`/`app` y el host propio de la API (derivado de
   `tests/isolation-mutations.test.js` cubre productos, variantes, categorías, promos,
   repartidores, caja y órdenes.
 - **Sí:** el token del storefront tiene que ser del mismo tenant que el slug
-  (`middleware/auth.js:76`).
+  (`modules/auth/auth.middleware.js:76`).
 - **No:** los endpoints que toman el tenant **de la URL** (`/tenant-config/:tenantId`,
   `/tenant-attributes/:tenantId`) no lo comparan con el del token. Ver
   [AUDIT.md §d](AUDIT.md).
@@ -203,12 +203,12 @@ responde con `Vary: X-Tenant-Slug` (`middleware/storeCache.js:23`).
 
 | | Panel admin | Storefront |
 |---|---|---|
-| Login | `POST /auth/login` → cookie httpOnly `access_token` (`controllers/users.js:7`, `SameSite=None` en prod) | `POST /store/auth/login` → token en el body (8 h), el front lo manda como `Bearer` (`controllers/store/auth.js:36-80`) |
-| Middleware | `verifyToken` (solo cookie) | `verifyStoreToken` / `optionalStoreAuth` (Bearer, **y si no hay, cae a la cookie del panel**: `middleware/auth.js:4-10`) |
-| Permisos | `requirePermission(...)` (`middleware/permission.js:14`) lee rol e `isActive` **de la DB** en cada request | El rol sale del JWT |
+| Login | `POST /auth/login` → cookie httpOnly `access_token` (`modules/auth/auth.controller.js:7`, `SameSite=None` en prod) | `POST /store/auth/login` → token en el body (8 h), el front lo manda como `Bearer` (`modules/auth/store-auth.controller.js:36-80`) |
+| Middleware | `verifyToken` (solo cookie) | `verifyStoreToken` / `optionalStoreAuth` (Bearer, **y si no hay, cae a la cookie del panel**: `modules/auth/auth.middleware.js:4-10`) |
+| Permisos | `requirePermission(...)` (`modules/auth/permission.middleware.js:14`) lee rol e `isActive` **de la DB** en cada request | El rol sale del JWT |
 | Invitado | — | Cookie httpOnly `guestId` (`middleware/guestCart.js`), `resolveCartOwner` arma `{ userId }` o `{ guestId }` |
 
-**Roles fijos** y un solo mapa rol → permisos en `shared/permissions.js:37-51`:
+**Roles fijos** y un solo mapa rol → permisos en `modules/auth/permissions.js:37-51`:
 
 | Rol | Permisos |
 |---|---|
@@ -232,7 +232,7 @@ importan para el MVP.
 
 | Método y ruta | Auth | Archivo | Qué hace |
 |---|---|---|---|
-| `GET /store/config` | — | `routes/store/config.js:6` | Branding, métodos de pago/entrega, modo tienda/carta |
+| `GET /store/config` | — | `modules/tenants/store-config.routes.js:6` | Branding, métodos de pago/entrega, modo tienda/carta |
 | `GET /store/page` | — | `routes/store/page.js` | Spec de la home |
 | `GET /store/categories`, `/tree`, `/:id` | — | `routes/store/categories.js` | Categorías activas |
 | `GET /store/products`, `/:id`, `/:id/combo-options`, … | — | `routes/store/products.js` | Catálogo con filtros y paginado |
@@ -275,7 +275,7 @@ Los routers de compra (`/cart`, `/orders`, `/delivery`) llevan `requireShopMode`
 | Revisión de órdenes de la tienda (guard `ORDER_NOT_REVIEWED`) | `services/orders/use-cases/review.js`, `services/orders/state.js:339` |
 | Catálogo de estados y textos (admin, cliente, mail) | `services/orders/statuses.js:45` |
 | Productos, variantes default, cambio de tipo | `services/productos.js` (1301 l.), `services/variants.js` |
-| Perfiles de flujo de venta por tenant | `services/tenant-profiles.js` |
+| Perfiles de flujo de venta por tenant | `modules/tenants/tenant-profiles.js` |
 
 **Stock:** no se reserva al crear la orden; se descuenta al **completar** (o al entregar,
 con delivery). Se valida contra el stock actual al agregar al carrito y al hacer
@@ -336,8 +336,8 @@ flowchart LR
 Orden sugerido, de afuera hacia adentro (≈2 horas):
 
 1. `app.js` — qué está montado y en qué orden.
-2. `middleware/tenant.js`, `middleware/auth.js`, `middleware/permission.js`,
-   `shared/permissions.js` — quién es el tenant y quién es el usuario.
+2. `modules/tenants/tenant.middleware.js`, `modules/auth/auth.middleware.js`, `modules/auth/permission.middleware.js`,
+   `modules/auth/permissions.js` — quién es el tenant y quién es el usuario.
 3. `routes/store/index.js` → `routes/store/cart.js` → `controllers/cart.js` →
    `services/cart.js` — el carrito completo.
 4. `routes/store/orders.js` → `controllers/orders.js:279` (`create`) →

@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { CourierController } from "../controllers/couriers.js";
-import { verifyToken } from "../middleware/auth.js";
-import { requirePermission } from "../middleware/permission.js";
-import { PERMISSIONS } from "../shared/permissions.js";
+import { verifyToken } from "../modules/auth/auth.middleware.js";
+import { requirePermission } from "../modules/auth/permission.middleware.js";
+import { PERMISSIONS } from "../modules/auth/permissions.js";
 import { validate } from "../shared/middleware/validate.js";
 import {
   createCourier,
@@ -11,12 +11,12 @@ import {
   courierRouteQuery,
   createSettlement,
 } from "../schemas/courier.schema.js";
-import { validateId } from "../schemas/id.schema.js";
+import { validateId } from "../shared/schemas/id.schema.js";
 import {
   grantCourierAccess,
   resetPassword,
   updateCourierAccess,
-} from "../schemas/staff.schema.js";
+} from "../modules/staff/staff.schema.js";
 
 export const couriersRouter = Router();
 

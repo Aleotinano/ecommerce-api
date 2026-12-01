@@ -23,7 +23,7 @@ lado: backend
 > hay tres secretos en reposo (`whatsappAccessToken`, `cloudinaryApiKey`, `cloudinaryApiSecret`) y la
 > clave pasó a llamarse **`SECRET_ENC_KEY`**; `WHATSAPP_TOKEN_ENC_KEY` sigue funcionando como
 > fallback para no tener que tocar el deploy. La lista de campos cifrados es
-> `SECRET_TENANT_CONFIG_FIELDS` en `schemas/tenant-config.schema.js`.
+> `SECRET_TENANT_CONFIG_FIELDS` en `modules/tenants/tenant-config.schema.js`.
 
 ## Propósito
 > [!todo] Pendiente de documentar

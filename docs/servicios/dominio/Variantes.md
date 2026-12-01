@@ -48,12 +48,12 @@ el setup más adelante, cuando aparezca la primera necesidad real.
 - **Solo productos `type = PRODUCTO` admiten variantes**: `createVariant`/`editVariant` rechazan con
   `400 PRODUCT_IS_COMBO` si el producto es un combo (`services/variants.js`).
 - **`attributes` se valida contra el catálogo del tenant** en el service
-  (`TenantAttributeModel.validateAttributes`, `services/tenant-attributes.js`): toda key debe existir
+  (`TenantAttributeModel.validateAttributes`, `modules/tenants/tenant-attributes.service.js`): toda key debe existir
   (`400 UNKNOWN_ATTRIBUTE`, con `details.validKeys`), los valores se trimean (1–80 chars) y si el
   atributo es `COLOR` se exige HEX (`400 INVALID_ATTRIBUTE_VALUE`). El objeto se **normaliza**: keys
   en minúsculas y en el orden de `position` del catálogo — así el orden de inserción JSON es estable
   y downstream (título de MercadoPago, vistas del bot) puede usar `Object.values()` sin conocer el
-  catálogo. Zod (`schemas/variant.schema.js` + `schemas/tenant-attribute.schema.js`) solo valida el
+  catálogo. Zod (`schemas/variant.schema.js` + `modules/tenants/tenant-attributes.schema.js`) solo valida el
   shape; la semántica es del service porque depende del tenant.
 - **En `editVariant`, `attributes` reemplaza el objeto completo** (semántica PUT del campo, no merge
   por key).
@@ -76,7 +76,7 @@ el setup más adelante, cuando aparezca la primera necesidad real.
 | PATCH | `/:productId/:id` | Edita campos + imagen; `requireBodyOrImage`; `attributes` reemplaza completo | `ADMIN` / `STAFF` |
 | DELETE | `/:productId/:id` | Borra (con guarda de última variante) + imagen de Cloudinary | `ADMIN` / `STAFF` |
 
-### `routes/tenant-attributes.js` (montado en `/tenant-attributes`)
+### `modules/tenants/tenant-attributes.routes.js` (montado en `/tenant-attributes`)
 
 | Método | Ruta | Qué hace | Auth / rol |
 | --- | --- | --- | --- |

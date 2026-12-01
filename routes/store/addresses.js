@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { StoreAddressesController } from "../../controllers/store/addresses.js";
 import { validate } from "../../shared/middleware/validate.js";
-import { validateId } from "../../schemas/id.schema.js";
+import { validateId } from "../../shared/schemas/id.schema.js";
 import { createAddress, updateAddress } from "../../schemas/address.schema.js";
-import { verifyStoreToken } from "../../middleware/auth.js";
+import { verifyStoreToken } from "../../modules/auth/auth.middleware.js";
 
 export const storeAddressesRouter = Router();
 

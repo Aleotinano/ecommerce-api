@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { DeliveryController } from "../controllers/delivery.js";
-import { verifyToken } from "../middleware/auth.js";
-import { requirePermission } from "../middleware/permission.js";
-import { PERMISSIONS } from "../shared/permissions.js";
+import { verifyToken } from "../modules/auth/auth.middleware.js";
+import { requirePermission } from "../modules/auth/permission.middleware.js";
+import { PERMISSIONS } from "../modules/auth/permissions.js";
 import { validate } from "../shared/middleware/validate.js";
 import { deliveryQuote, replaceDeliveryTiers } from "../schemas/delivery.schema.js";
 

@@ -57,7 +57,7 @@ lado: backend
 ## Checklist de tareas pendientes
 
 ### Bloqueantes — resueltos esta sesión
-- [x] Arreglar el `select` de `services/tenant-config.js` (`get`/`update`) para que devuelva
+- [x] Arreglar el `select` de `modules/tenants/tenant-config.service.js` (`get`/`update`) para que devuelva
       `productVariantsEnabled`, `depositEnabled`, `depositPercentage`. Ver `[bug]` (corregido) en
       [[TenantConfig]].
 - [x] Commitear el diff en curso (variantes opcionales + notas de orden en [[Productos]] y

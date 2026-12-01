@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { OrderController } from "../controllers/orders.js";
-import { verifyToken } from "../middleware/auth.js";
-import { requirePermission } from "../middleware/permission.js";
+import { verifyToken } from "../modules/auth/auth.middleware.js";
+import { requirePermission } from "../modules/auth/permission.middleware.js";
 import { requireCashDeliveryModules } from "../shared/middleware/betaModules.js";
-import { PERMISSIONS } from "../shared/permissions.js";
+import { PERMISSIONS } from "../modules/auth/permissions.js";
 import { validate } from "../shared/middleware/validate.js";
 import {
   orderStatus,
@@ -22,7 +22,7 @@ import {
   orderCreate,
   orderExportQuery,
 } from "../schemas/order.schema.js";
-import { validateId } from "../schemas/id.schema.js";
+import { validateId } from "../shared/schemas/id.schema.js";
 import { uploadReceipt, normalizeMultipartBody } from "../shared/middleware/upload.js";
 import { createError } from "../shared/error.js";
 

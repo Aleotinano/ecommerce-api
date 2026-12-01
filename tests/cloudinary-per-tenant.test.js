@@ -425,7 +425,7 @@ describe("CLOUDINARY_URL como alias de las tres variables", () => {
   it("una URL rota se ignora y deja el deploy sin cuenta de plataforma", () => {
     // Y sobre todo NO tira: es una variable opcional, y dejar el server sin arrancar
     // por una línea mal pegada es peor que operar sin cuenta global (que es un
-    // estado válido). El formato lo valida `schemas/env.schema.js`, con un mensaje.
+    // estado válido). El formato lo valida `shared/schemas/env.schema.js`, con un mensaje.
     process.env.CLOUDINARY_URL = "esto-no-es-una-url";
 
     expect(platformAccountConfigured()).toBe(false);

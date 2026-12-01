@@ -6,7 +6,7 @@ import { hashPassword } from "../shared/password.js";
 import { seedTenants, cookieFor } from "./helpers.js";
 import { ProductModel } from "../services/productos.js";
 import { VariantModel } from "../services/variants.js";
-import { TenantAttributeModel } from "../services/tenant-attributes.js";
+import { TenantAttributeModel } from "../modules/tenants/tenant-attributes.service.js";
 
 // Tenant nuevo SIN catálogo de atributos (el caso "mesa dulce" del onboarding).
 let dulce;

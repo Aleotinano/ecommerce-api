@@ -65,7 +65,7 @@ alcanzaría el día que haya más de una instancia.
 ### Reglas de la config
 
 - **Van las tres o ninguna.** Lo dice el CHECK `TenantConfig_cloudinary_credentials_check` y un
-  `superRefine` en `schemas/tenant-config.schema.js`. Media credencial cargada es un tenant que
+  `superRefine` en `modules/tenants/tenant-config.schema.js`. Media credencial cargada es un tenant que
   sube a ningún lado. No le pide nada raro al panel: el `api_secret` nunca vuelve en el `GET`, así
   que editar una sola nunca fue posible.
 - **Las tres en `null`** = volver a la cuenta global.
@@ -82,7 +82,7 @@ alcanzaría el día que haya más de una instancia.
   hacerlo temprano evita el round-trip y devuelve `500 SECRET_ENC_KEY_MISSING` en vez del 500
   genérico que en producción no dice nada.
 - **El `api_key` y el `api_secret` no salen nunca** por la API: están en
-  `SECRET_TENANT_CONFIG_FIELDS`, que es la lista que `services/tenant-config.js` usa para las dos
+  `SECRET_TENANT_CONFIG_FIELDS`, que es la lista que `modules/tenants/tenant-config.service.js` usa para las dos
   cosas —cifrar al escribir y excluir de la proyección pública—. El `cloud_name` sí vuelve, y le
   alcanza al panel para saber si el tenant tiene cuenta propia.
 
@@ -157,8 +157,8 @@ cargó su cuenta está **partido entre dos cuentas**. Es más barato y más feo.
 | `shared/cloudinary.js` | la resolución de credenciales; sigue exportando el singleton como `default` |
 | `shared/imageManager.js` | imágenes públicas de catálogo; las tres funciones reciben `tenantId` |
 | `shared/storage/cloudinary.js` | comprobantes; `putFile` devuelve `cloudName`, `signedUrl` es **async** |
-| `services/tenant-config.js` | cifra, valida con ping, invalida la cache de credenciales |
-| `schemas/tenant-config.schema.js` | los tres campos, la regla de "van juntas", las dos listas |
+| `modules/tenants/tenant-config.service.js` | cifra, valida con ping, invalida la cache de credenciales |
+| `modules/tenants/tenant-config.schema.js` | los tres campos, la regla de "van juntas", las dos listas |
 
 `signedUrl` pasó a ser async porque firmar necesita el `api_secret` del tenant, que sale de la DB;
 arrastra `toPublic()` en `services/orders/receipts.js`. La carpeta de las imágenes de catálogo **no**

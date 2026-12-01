@@ -5,7 +5,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 async function loadGate(env) {
   for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
   vi.resetModules();
-  const { requireOpenSignup } = await import("../middleware/signup.js");
+  const { requireOpenSignup } = await import("../modules/auth/signup.middleware.js");
   return requireOpenSignup;
 }
 

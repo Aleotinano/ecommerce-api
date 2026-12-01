@@ -28,9 +28,9 @@ lado: backend
 > invitado— está en [[Producción sin cuentas (propuesta)]].
 
 > [!todo] Pendiente de documentar
-> Stub generado en Fase 3. Fuentes a leer: `services/users.js`, `controllers/users.js`,
-> `controllers/store/auth.js`, `routes/users.js`, `routes/store/auth.js`, `schemas/auth.schema.js`,
-> `schemas/store-auth.schema.js`. Capturar: registro/login, verificación de email
+> Stub generado en Fase 3. Fuentes a leer: `modules/auth/users.service.js`, `modules/auth/auth.controller.js`,
+> `modules/auth/store-auth.controller.js`, `modules/auth/auth.routes.js`, `modules/auth/store-auth.routes.js`, `modules/auth/auth.schema.js`,
+> `modules/auth/store-auth.schema.js`. Capturar: registro/login, verificación de email
 > (`emailVerificationTokenHash`), y los **dos** esquemas de token (`verifyToken` vs `verifyStoreToken`).
 > Relación con [[Auth y tokens]] y [[Roles]]. `estado: TBD` (ver convención en [[App]]).
 

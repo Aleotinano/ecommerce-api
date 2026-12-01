@@ -27,7 +27,7 @@
 import { ProductModel } from "../productos.js";
 import { CategoryModel } from "../categories.js";
 import { OrderModel } from "../orders/index.js";
-import { TenantAttributeModel } from "../tenant-attributes.js";
+import { TenantAttributeModel } from "../../modules/tenants/tenant-attributes.service.js";
 import { getProductPrice, resolveVariantForProduct } from "../../shared/price.js";
 import {
   DEFAULT_SALE_UNIT,

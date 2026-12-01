@@ -2,7 +2,7 @@ import prisma from "../shared/prisma.js";
 import { createError } from "../shared/error.js";
 import { normalizeCustomerPhone } from "../shared/phone.js";
 import { sortByDistanceFrom } from "../shared/geo.js";
-import { createPanelAccount } from "./staff.js";
+import { createPanelAccount } from "../modules/staff/staff.service.js";
 import { hashPassword } from "../shared/password.js";
 
 const COURIER_SELECT = {

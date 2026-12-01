@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { StoreConfigController } from "../../controllers/store/config.js";
+import { StoreConfigController } from "./store-config.controller.js";
 
 export const storeConfigRouter = Router();
 

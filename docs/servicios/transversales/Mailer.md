@@ -35,7 +35,7 @@ lado: backend
 >
 > Hoy **los dos consumidores son del segundo eje**: `sendStatusEmail` (`services/orders/internal/notify.js`) le
 > escribe al comprador, y la verificación de cuenta se dispara desde el registro del storefront
-> (`controllers/store/auth.js`), también clientes finales. El primer eje **no tiene ningún consumidor
+> (`modules/auth/store-auth.controller.js`), también clientes finales. El primer eje **no tiene ningún consumidor
 > todavía** — no existe un "tu tienda está lista" ni un aviso de credenciales vencidas.
 >
 > O sea que `SMTP_*` hoy no es un interruptor de "mail de la plataforma": es un interruptor de
@@ -43,17 +43,17 @@ lado: backend
 >
 > ### Prender SMTP cambia DOS cosas, no una
 >
-> `const autoVerify = !isSmtpConfigured()` (`services/users.js:101` y `:180`) acopla el envío con la
+> `const autoVerify = !isSmtpConfigured()` (`modules/auth/users.service.js:101` y `:180`) acopla el envío con la
 > verificación de cuentas:
 >
 > 1. Los compradores empiezan a recibir mails de cambio de estado desde esa dirección.
 > 2. **Los registros nuevos dejan de auto-verificarse** y pasan a exigir el click en el mail. Y el
->    login rechaza con `EMAIL_NOT_VERIFIED` (`services/users.js:240`, `:275`).
+>    login rechaza con `EMAIL_NOT_VERIFIED` (`modules/auth/users.service.js:240`, `:275`).
 >
 > El modo de falla feo es el SMTP **a medias**: `isSmtpConfigured()` mira solo `HOST` y `PORT`, así
 > que con host y puerto puestos pero credenciales mal, `autoVerify` se apaga **y** el mail no llega
 > → nadie puede registrarse ni entrar, y el error del envío solo se loguea
-> (`services/users.js` lo envuelve en `try/catch`).
+> (`modules/auth/users.service.js` lo envuelve en `try/catch`).
 >
 > **Antes de configurar SMTP hay que separar los dos ejes**, con el mismo patrón que
 > [[Cloudinary por tenant]]: env = cuenta de la plataforma, `TenantConfig` = cuenta del tenant, y

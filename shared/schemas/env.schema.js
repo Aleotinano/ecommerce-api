@@ -4,7 +4,7 @@ import {
   isWildcardEntry,
   parseOriginList,
   parseOriginPattern,
-} from "../shared/origin.js";
+} from "../origin.js";
 
 const envShape = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),

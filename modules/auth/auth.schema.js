@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // Las reglas de una cuenta, compartidas por el alta de un tenant y el alta de su
-// equipo (schemas/staff.schema.js): una cuenta es una cuenta, entre por donde entre.
+// equipo (modules/staff/staff.schema.js): una cuenta es una cuenta, entre por donde entre.
 export const usernameField = z
   .string({ required_error: "El nombre de usuario es requerido" })
   .min(3, "El nombre debe tener al menos 3 caracteres")

@@ -9,7 +9,7 @@ export function requireBetaModules(req, res, next) {
   );
 }
 
-/** Caja y despacho congelados para el MVP: ver `CASH_DELIVERY_MODULES` en schemas/env.schema.js. */
+/** Caja y despacho congelados para el MVP: ver `CASH_DELIVERY_MODULES` en shared/schemas/env.schema.js. */
 export function requireCashDeliveryModules(req, res, next) {
   if (DEFAULTS.CASH_DELIVERY_MODULES) return next();
 

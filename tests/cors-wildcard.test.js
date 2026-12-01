@@ -7,7 +7,7 @@ import {
   matchesOrigin,
   parseOriginPattern,
 } from "../shared/origin.js";
-import { envSchema } from "../schemas/env.schema.js";
+import { envSchema } from "../shared/schemas/env.schema.js";
 
 // `ORIGINS` con coincidencia exacta obligaba a editar el `.env` y reiniciar el
 // backend por cada tienda nueva, porque cada una es un subdominio distinto. El

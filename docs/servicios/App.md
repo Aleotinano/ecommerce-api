@@ -71,17 +71,17 @@ Dentro de "Deuda técnica" cada ítem se etiqueta por **tipo de acción**, para 
   `services/discounts.js`. *(sin doc de dominio todavía)*
 - [[MercadoPago]] — integración de pagos (preferencias, webhook, `paymentStatus`). `services/mercadopago.js`.
 - [[Estadísticas]] — métricas y reportes del tenant (ventas, productos, ventanas temporales). `services/stats.js` + `services/stats/*`.
-- [[Usuarios y Auth]] — registro/login, verificación de email, usuarios del tenant. `services/users.js`, `controllers/store/auth.js`.
+- [[Usuarios y Auth]] — registro/login, verificación de email, usuarios del tenant. `modules/auth/users.service.js`, `modules/auth/store-auth.controller.js`.
 - [[Roles]] — roles fijos Admin/Encargado/Cajero/Repartidor, el mapa único de permisos
-  (`shared/permissions.js`, `middleware/permission.js`) y «Personal» (`services/staff.js`, `/staff`).
+  (`modules/auth/permissions.js`, `modules/auth/permission.middleware.js`) y «Personal» (`modules/staff/staff.service.js`, `/staff`).
 - [[Despacho]] — vueltas por cadete, entrega separada de la rendición, la diferencia de rendición en
   caja. `services/orders/delivery-state.js`, `use-cases/delivery.js`, `use-cases/settlement.js`.
 - [[TenantConfig]] — configuración por tenant. Dos clases de campo: lo que edita el tenant (branding,
   contacto, SEO, políticas, tema, WhatsApp) y lo que configuramos nosotros (el flujo de venta).
-  `services/tenant-config.js`.
+  `modules/tenants/tenant-config.service.js`.
 - [[Perfiles de flujo de venta]] — kits de arranque de la configuración de venta de un tenant
   (`estandar` / `contraentrega` / `produccion-por-sena`): qué métodos de pago y entrega acepta y si
-  cobra seña. Módulo puro `services/tenant-profiles.js` + `prisma/set-tenant-profile.js`.
+  cobra seña. Módulo puro `modules/tenants/tenant-profiles.js` + `prisma/set-tenant-profile.js`.
 - [[Sugerencias de contenido]] — sugerencia diaria de contenido para redes generada con LLM (modelo push, una por día). `services/content-suggestions/*`.
 - [[Sugerencias de contenido — Imágenes (propuesta)]] — **librería lista, feature no expuesta**: el
   cliente de imagen, el pipeline de prompt, el modelo `SuggestionImage` y la persistencia en Cloudinary
@@ -131,8 +131,8 @@ Fichas de los clientes que pasaron por acá: qué se cargó, con qué criterio y
 
 - [[Multi-tenancy]] — resolución de `tenantId` por subdominio o header `X-Tenant-Slug` (ambos
   dominados por el cliente), revalidado contra el `tenantId` del JWT en rutas con sesión; sin scoping
-  automático a nivel de Prisma (convención por servicio, no garantía del ORM). `middleware/tenant.js`.
-- [[Auth y tokens]] — autenticación Bearer y emisión/verificación de tokens. `middleware/auth.js`, `shared/tokens.js`.
+  automático a nivel de Prisma (convención por servicio, no garantía del ORM). `modules/tenants/tenant.middleware.js`.
+- [[Auth y tokens]] — autenticación Bearer y emisión/verificación de tokens. `modules/auth/auth.middleware.js`, `shared/tokens.js`.
 - [[Cliente LLM]] — cliente provider-agnóstico (Anthropic / Gemini) con fallback y parseo de salida. `lib/llm/*`.
 - [[Agente LLM]] — loop de agente con tool-calling para el chat. `shared/llm/agent.js`, `lib/llm/tools/`.
 - [[Redis y cache]] — cache y contadores con degradación **mixta**: abierta en cache/contadores, cerrada en el cost-guard del chat ([[Chat de tienda]]). `shared/cache.js`, `shared/redis.js`.

@@ -28,7 +28,7 @@ import { randomBytes } from "node:crypto";
 import prisma from "../shared/prisma.js";
 import { hashPassword } from "../shared/password.js";
 import { normalizeCustomerPhone } from "../shared/phone.js";
-import { registerSchema } from "../schemas/auth.schema.js";
+import { registerSchema } from "../modules/auth/auth.schema.js";
 
 const ROLES = ["ADMIN", "STAFF", "CASHIER", "COURIER", "CUSTOMER"];
 const DEFAULT_ROLE = "CUSTOMER";
