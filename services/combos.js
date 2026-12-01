@@ -25,6 +25,8 @@ const selectionKey = (s) => `${s.productId}::${s.variantId ?? ""}`;
  * @param {object} p.comboProduct  producto combo (con id, comboMinItems, comboMaxItems)
  * @param {Array}  p.selection     `[{ productId, variantId?, quantity }]`
  * @param {boolean} p.checkStock   si valida stock de cada componente elegido
+ * @param {number}  [p.comboQty=1] cuántos combos iguales se piden: el stock de cada
+ *   componente tiene que alcanzar para todos, no para uno solo.
  */
 export async function validateComboSelection({
   tx,
@@ -32,6 +34,7 @@ export async function validateComboSelection({
   comboProduct,
   selection,
   checkStock,
+  comboQty = 1,
 }) {
   if (!Array.isArray(selection) || selection.length === 0) {
     throw createError(
@@ -256,12 +259,13 @@ export async function validateComboSelection({
     }
 
     const stock = resolveProductStock(product, variant);
-    if (checkStock && line.quantity > (stock ?? 0)) {
+    const needed = line.quantity * comboQty;
+    if (checkStock && needed > (stock ?? 0)) {
       const error = createError("Stock insuficiente", "INSUFFICIENT_STOCK", 409);
       error.details = {
         productId: line.productId,
         variant: variant?.id ?? null,
-        solicitado: line.quantity,
+        solicitado: needed,
         disponible: stock ?? 0,
       };
       throw error;

@@ -161,6 +161,7 @@ export async function priceItems(tx, tenantId, items, { checkStock = true } = {}
         comboProduct: product,
         selection: item.comboSelection,
         checkStock,
+        comboQty: item.quantity,
       });
       comboChildren = perCombo.map((child) => ({
         productId: child.productId,

@@ -175,14 +175,6 @@ export const CartModel = {
         throw createError("El producto no es un combo", "PRODUCT_NOT_COMBO", 400);
       }
 
-      const children = await validateComboSelection({
-        tx,
-        tenantId,
-        comboProduct,
-        selection,
-        checkStock: true,
-      });
-
       const cart = await tx.cart.upsert({
         where: cartOwnerWhere({ tenantId, userId, guestId }),
         update: {},
@@ -193,6 +185,17 @@ export const CartModel = {
         where: { cartId: cart.id, productId: comboProductId, variantId: null },
       });
       const currentQuantity = existingItem?.quantity ?? 0;
+
+      // El stock se valida para todos los combos que quedan en el carrito, no para
+      // el que se suma.
+      const children = await validateComboSelection({
+        tx,
+        tenantId,
+        comboProduct,
+        selection,
+        checkStock: true,
+        comboQty: currentQuantity + 1,
+      });
 
       if (existingItem) {
         return tx.cartItem.update({

@@ -27,7 +27,7 @@ inicio: 2026-12-01
 | 2 | `User`, `UserAddress` | pendiente |
 | 3 | `Categories` | pendiente |
 | 4 | `Product`, `ProductVariant`, `TenantAttribute` | pendiente |
-| 5 | `ComboAllowedProduct`, `ComboAllowedCategory`, `Promo`, `PromoTier`, `PromoProduct` | pendiente |
+| 5 | `ComboAllowedProduct`, `ComboAllowedCategory`, `Promo`, `DiscountTier`, `DiscountProduct` | pendiente |
 | 6 | `Cart`, `CartItem` | pendiente |
 | 7 | `Order`, `OrderItem`, `OrderPayment`, `OrderStatusHistory`, `OrderReceipt` | pendiente |
 
@@ -300,3 +300,46 @@ El panel sigue viendo todo. Cambiar una categoría invalida también el cache de
 | P3 | ✅ | Borrado (migración `20261201130000_product_drop_compare_at_price`). Los «AHORRÁ» de punto-healthy siguen en `savings` de sus datos fuente |
 | P4 | Fuera del MVP | — |
 | P5 | → tarea 14 | — |
+
+---
+
+## 5. Combos y descuentos
+
+### Qué son
+
+- **Combo**: un `Product` de tipo `COMBO` con precio propio y una whitelist de lo que se puede elegir. Dos capas: reglas por producto (`ComboAllowedProduct`, con min/max propio y variante fijada opcional) y reglas por categoría (`ComboAllowedCategory`, donde min/max es el total del grupo y los miembros explícitos son opcionales). El cliente elige; `validateComboSelection` (`services/combos.js`) valida la selección al agregar al carrito y otra vez al pasar a orden.
+- **Descuento** (antes «promo»): descuento por cantidad sobre productos `PRODUCTO`, con escalones (`DiscountTier`: desde N unidades, X %). La cantidad suma todas las variantes del producto. Un producto puede estar en un solo descuento activo a la vez. Se aplica en el carrito (lo que se muestra) y en `priceItems` (lo que se cobra), con la misma función.
+
+### Renombre «promo» → «descuento» (2026-12-01)
+
+| Capa | Antes | Ahora |
+|---|---|---|
+| Tablas y modelos | `Promo`, `PromoTier`, `PromoProduct`, columna `promoId` | `Discount`, `DiscountTier`, `DiscountProduct`, `discountId` (migración `20261201140000_rename_promo_to_discount`, con `RENAME`: conserva los datos) |
+| Código | `services/promos.js` (`PromoModel`), `controllers/promos.js`, `routes/promos.js`, `schemas/promo.schema.js` | `services/discounts.js` (`DiscountModel`), `controllers/discounts.js`, `routes/discounts.js`, `schemas/discount.schema.js` |
+| Mensajes | «Promoción creada», «La promoción no existe»… | «Descuento creado», «El descuento no existe»… |
+| **API (sin cambios)** | `/promos`, `activePromo`, `promo` en la línea del carrito y en las respuestas, códigos `PROMO_*`, `conflictingPromoId` | Igual: el front los lee. Se renombran junto con el front (tarea 12) |
+
+Único cambio visible en la API: las filas de `tiers` y `products` que devuelve `/promos` traen `discountId` en vez de `promoId` (el front no lo lee).
+
+### Lo que está bien
+
+- La whitelist de combos cubre los casos reales de los tenants cargados (variante fijada, grupos por categoría con mínimo obligatorio, sin anidamiento) y está muy testeada (`tests/combos.test.js`).
+- Descuentos: escalones validados (cantidad y porcentaje crecientes, 0 < % < 100), solo para `PRODUCTO`, el conflicto de dos descuentos activos se chequea al crear y al editar, y cada escritura invalida el cache de productos (el detalle trae `activePromo`).
+
+### Problemas
+
+| # | Severidad | Problema | Dónde | Evidencia |
+|---|---|---|---|---|
+| K1 | **Media** | **El stock de los componentes se validaba para un solo combo.** Recién después se multiplicaba por la cantidad: 3 combos de 2 cookies pasaban con 4 cookies en stock, en el checkout y al sumar combos en el carrito | `services/combos.js`, `services/orders/internal/pricing.js`, `services/cart.js` | [V] test que fallaba |
+| K2 | Baja | Un componente de un combo que está en una categoría apagada sigue elegible dentro del combo | `services/combos.js` | [L] — decisión: la whitelist la arma el admin |
+| K3 | Baja | Stock en general: el chequeo es por línea, no por el total del pedido (una cookie suelta + un combo con cookies no se suman). Con el stock descontado al entregar, el checkout no es la última palabra | `services/orders/internal/pricing.js` | [L] |
+| K4 | Baja | Lecturas de `/promos` del panel solo piden login | `routes/discounts.js` | Tarea 14 |
+
+### Estado (2026-12-01, rama `refactor/descuentos`)
+
+| # | Estado | Cómo quedó |
+|---|---|---|
+| K1 | ✅ | `validateComboSelection` recibe `comboQty`; el checkout pasa la cantidad de la línea y el carrito la cantidad que queda después de sumar. Test: `tests/combo-stock-multiplier.test.js` |
+| K2 | Se queda | Documentado en la regla «disponible en la tienda» (tabla 4) |
+| K3 | Pendiente | Propuesta: sumar por variante en todo el pedido antes de comparar con el stock (½ día) |
+| K4 | → tarea 14 | — |
