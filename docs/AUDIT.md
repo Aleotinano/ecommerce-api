@@ -145,7 +145,7 @@ el `export` es seguro y no cambia comportamiento.
 | b1 ✅ | **El precio del carrito se calcula dos veces** (resuelto 2026-12-01). `GET /store/cart` reimplementa el descuento por promo en el controller y no devuelve total; el checkout lo calcula en `priceItems`. Si las dos fórmulas se separan, el cliente ve un precio y paga otro | `controllers/cart.js:28-80` vs `services/orders/internal/pricing.js:61-150`. Ya existe `previewCartTotal` (`services/orders/use-cases/preview.js`) que reusa `priceItems` | Medio | [L] |
 | b2 | El front tiene que **sumar el total a mano** (`front-md-guia/FRONTEND_CHECKOUT.md:114`): tercera copia de la fórmula, en otro repo | front | Medio | [L] |
 | b3 ✅ | **Carrito del panel (`/cart`) huérfano** (borrado 2026-12-01). El mostrador pasa `items` explícitos y "el carrito del admin no tiene nada que ver" (`services/orders/use-cases/create.js:46-49`), pero `routes/cart.js` sigue montado (`app.js:91`) | `routes/cart.js`, `controllers/cart.js` (compartido con `/store/cart`) | Bajo | [L]; uso desde el panel *no verificado* |
-| b4 | `services/orders/archive.js` solo se dispara al **cerrar caja** (`services/cash-register/use-cases/session.js:173`). Con caja apagada, las órdenes terminadas no se archivan nunca y el tablero crece sin límite | `services/orders/archive.js:62` | Medio para el MVP | [L] |
+| b4 ✅ | (Resuelto 2026-12-01: sin caja, el tablero corta lo terminado por día, `buildAdminOrdersWhere({ terminalSince })`.) `services/orders/archive.js` solo se dispara al **cerrar caja** (`services/cash-register/use-cases/session.js:173`). Con caja apagada, las órdenes terminadas no se archivan nunca y el tablero crece sin límite | `services/orders/archive.js:62` | Medio para el MVP | [L] |
 | b5 | `controllers/orders.js` (1079 l.) arma 5 vistas distintas de una orden (cliente, staff, lista, mostrador, tracking) con helpers locales (`fulfillmentOf`, `comboOf`, `serviceBookingOf`, …). Es lógica de presentación en el controller, no duplicada, pero difícil de seguir | `controllers/orders.js:1-275` | Bajo | [L] |
 | b6 | El webhook de MercadoPago no es idempotente: un reintento con la orden todavía no `COMPLETED` registra el cobro de nuevo [R#5] | `services/mercadopago.js:110-160` | Bajo (MP apagado) | [L] |
 | b7 | Textos rotos por encoding (`"Pago no aprobado todav�a"`, `"inv�lida"`) y `console.log` en vez del logger | `services/mercadopago.js:117`, `:124`, `:145` | Cosmético | [V] (salida de `sed`) |
@@ -349,7 +349,7 @@ importa: seguridad y herramientas primero, porque todo lo demás se apoya en los
 | # | Tarea | Días | Hecho cuando |
 |---|---|---|---|
 | 8 ✅ | Congelar caja y delivery (§e pasos 1–3) | 1 | Las rutas congeladas devuelven 404 `MODULE_DISABLED`; `/auth/me` no lista esos permisos; tests verdes |
-| 9 | Archivado sin caja (§e paso 4) | 1 | Las órdenes terminadas viejas salen del tablero sin cerrar caja |
+| 9 ✅ | Archivado sin caja (§e paso 4) | 1 | Las órdenes terminadas viejas salen del tablero sin cerrar caja |
 | 10 ✅ | `GET /store/cart` devuelve `total` calculado con `previewCartTotal`/`priceItems`; borrar la fórmula de promo del controller (b1) | 1 | Test: total del carrito == total de la orden creada, con promo activa |
 | 11 ✅ | Validar fecha+hora de turnos también en el checkout [R#44] | 0,5 | Test con turno vencido → 409 |
 | 12 | Front: mostrar el total del server, ocultar despacho/caja (otro repo) | 1 | Flujo completo en la tienda sin sumar en el cliente |

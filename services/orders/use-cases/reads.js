@@ -8,6 +8,21 @@ import { hashToken, orderTrackingCutoff } from "../../../lib/tokens.js";
 import { ORDER_STATUS_CODES } from "../statuses.js";
 import { buildOrdersXlsx, ordersFileName } from "../export.js";
 import { buildAdminOrdersWhere, orderItemsInclude } from "../internal/query.js";
+import { isCashRegisterOn } from "../../../helpers/cash-register.js";
+import { startOfDay } from "../../stats/utils.js";
+
+/**
+ * Desde cuándo el tablero muestra lo terminado. Con caja, lo resuelve el cierre del
+ * turno (archiva) y no hace falta corte. Sin caja —congelada o apagada en el tenant—
+ * nada archivaría nunca, así que el tablero muestra lo terminado de hoy.
+ */
+async function boardTerminalSince(tenantId) {
+  const config = await prisma.tenantConfig.findUnique({
+    where: { tenantId },
+    select: { cashRegisterEnabled: true },
+  });
+  return isCashRegisterOn(config) ? null : startOfDay(new Date());
+}
 
 
 export async function getAll({ tenantId, userId, status, limit = 10, offset = 0 }) {
@@ -131,8 +146,10 @@ export async function getUserOrders({
   limit = 10,
   offset = 0,
 }) {
+  const terminalSince = await boardTerminalSince(tenantId);
+
   return prisma.order.findMany({
-    where: buildAdminOrdersWhere({ tenantId, status, search, fulfillmentMethod }),
+    where: buildAdminOrdersWhere({ tenantId, status, search, fulfillmentMethod, terminalSince }),
     include: {
       user: {
         select: { id: true, username: true },
@@ -223,9 +240,10 @@ export async function exportOrders({ tenantId, status, search, from, to }) {
  * UNA vez por carga y el listado una vez POR COLUMNA.
  */
 export async function getStatusCounts({ tenantId, search }) {
+  const terminalSince = await boardTerminalSince(tenantId);
   const rows = await prisma.order.groupBy({
     by: ["status"],
-    where: buildAdminOrdersWhere({ tenantId, search }),
+    where: buildAdminOrdersWhere({ tenantId, search, terminalSince }),
     _count: { _all: true },
   });
 

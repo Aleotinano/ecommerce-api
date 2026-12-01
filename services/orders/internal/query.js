@@ -5,6 +5,8 @@
  * listado, los contadores, el detalle y la planilla.
  */
 
+import { TERMINAL_STATUSES } from "../state.js";
+
 /**
  * El `where` del listado del backoffice, en un solo lugar: lo usan el listado
  * (`getUserOrders`), el contador por estado (`getStatusCounts`) y la planilla
@@ -18,6 +20,11 @@
  * en curso, y lo archivado es justamente lo que ya no tiene que estorbar ahí. La
  * única que lo pide en `true` es la planilla — un reporte de un día que se saltee
  * las órdenes archivadas de ese día sale vacío.
+ *
+ * `terminalSince`: sin caja, nada archiva (el archivado lo dispara el cierre del
+ * turno). Con esto el tablero corta solo por día: lo entregado o cancelado antes de
+ * `terminalSince` deja de verse. Lo abierto se ve siempre, por viejo que sea: que
+ * se vea viejo es la alarma de un pedido olvidado.
  */
 export function buildAdminOrdersWhere({
   tenantId,
@@ -27,11 +34,23 @@ export function buildAdminOrdersWhere({
   from,
   to,
   includeArchived = false,
+  terminalSince = null,
 }) {
   const where = { tenantId };
 
   if (!includeArchived) {
     where.archivedAt = null;
+  }
+
+  if (!includeArchived && terminalSince) {
+    where.AND = [
+      {
+        OR: [
+          { status: { notIn: TERMINAL_STATUSES } },
+          { updatedAt: { gte: terminalSince } },
+        ],
+      },
+    ];
   }
 
   if (status) {
