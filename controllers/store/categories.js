@@ -8,6 +8,7 @@ export class StoreCategoriesController {
         tenantId: req.tenantId,
         type: req.search?.type,
         includeChildren,
+        onlyActive: true,
       });
       res.json(categories);
     } catch (error) {
@@ -20,6 +21,7 @@ export class StoreCategoriesController {
       const categories = await CategoryModel.getTree({
         tenantId: req.tenantId,
         type: req.search?.type,
+        onlyActive: true,
       });
       res.json(categories);
     } catch (error) {
@@ -33,6 +35,7 @@ export class StoreCategoriesController {
       const category = await CategoryModel.getById({
         tenantId: req.tenantId,
         id,
+        onlyActive: true,
       });
       res.json(category);
     } catch (error) {

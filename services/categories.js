@@ -4,8 +4,41 @@ import { wrap, delPattern, tenantNs } from "../lib/cache.js";
 
 const CATEGORIES_TREE_TTL = 300;
 
-function categoriesTreeKey(tenantId, type) {
-  return `${tenantNs(tenantId)}:cat:tree:${type ?? "all"}`;
+const CATEGORY_ORDER = [{ position: "asc" }, { id: "asc" }];
+
+function categoriesTreeKey(tenantId, type, onlyActive) {
+  return `${tenantNs(tenantId)}:cat:tree:${type ?? "all"}:${onlyActive ? "active" : "any"}`;
+}
+
+/**
+ * La tienda solo ve una categoría si está activa y toda su cadena de padres
+ * también: una subcategoría activa de una desactivada no tiene dónde colgarse.
+ * El catálogo de categorías de un tenant es chico, así que se resuelve en memoria.
+ */
+function storefrontVisibility(categories) {
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const memo = new Map();
+
+  const isVisible = (category) => {
+    if (memo.has(category.id)) return memo.get(category.id);
+    // Marca provisoria: corta un ciclo si la base lo tuviera.
+    memo.set(category.id, false);
+    const parent = category.parentId === null ? null : byId.get(category.parentId);
+    const visible =
+      category.isActive && (category.parentId === null || (!!parent && isVisible(parent)));
+    memo.set(category.id, visible);
+    return visible;
+  };
+
+  return isVisible;
+}
+
+async function visibleCategories(tenantId, type) {
+  const categories = await prisma.categories.findMany({
+    where: { tenantId, ...(type && { type }) },
+    orderBy: CATEGORY_ORDER,
+  });
+  return categories.filter(storefrontVisibility(categories));
 }
 
 async function invalidateCategoriesCache(tenantId) {
@@ -112,27 +145,45 @@ function buildCategoryTree(categories, parentId = null) {
 }
 
 export const CategoryModel = {
-  async getAll({ tenantId, type, includeChildren = false } = {}) {
+  async getAll({ tenantId, type, includeChildren = false, onlyActive = false } = {}) {
+    if (onlyActive) {
+      const visibles = await visibleCategories(tenantId, type);
+      if (!includeChildren) return visibles;
+      return visibles.map((category) => ({
+        ...category,
+        children: visibles.filter((child) => child.parentId === category.id),
+      }));
+    }
+
     return prisma.categories.findMany({
       where: { tenantId, ...(type && { type }) },
-      orderBy: [{ position: "asc" }, { id: "asc" }],
+      orderBy: CATEGORY_ORDER,
       include: includeChildren
-        ? { children: { orderBy: [{ position: "asc" }, { id: "asc" }] } }
+        ? { children: { orderBy: CATEGORY_ORDER } }
         : undefined,
     });
   },
 
-  async getById({ tenantId, id }) {
+  async getById({ tenantId, id, onlyActive = false }) {
     const category = await prisma.categories.findFirst({
       where: { id, tenantId },
       include: {
         parent: true,
-        children: { orderBy: [{ position: "asc" }, { id: "asc" }] },
+        children: { orderBy: CATEGORY_ORDER },
       },
     });
 
     if (!category) {
       throw createError("La categoría no existe", "CATEGORY_NOT_FOUND", 404);
+    }
+
+    if (onlyActive) {
+      const visibles = await visibleCategories(tenantId);
+      const visibleIds = new Set(visibles.map((c) => c.id));
+      if (!visibleIds.has(category.id)) {
+        throw createError("La categoría no existe", "CATEGORY_NOT_FOUND", 404);
+      }
+      category.children = category.children.filter((child) => visibleIds.has(child.id));
     }
 
     return category;
@@ -267,7 +318,7 @@ export const CategoryModel = {
         },
         include: {
           parent: true,
-          children: { orderBy: [{ position: "asc" }, { id: "asc" }] },
+          children: { orderBy: CATEGORY_ORDER },
         },
       });
     });
@@ -313,13 +364,14 @@ export const CategoryModel = {
     return result;
   },
 
-  async getTree({ tenantId, type }) {
-    return wrap(categoriesTreeKey(tenantId, type), CATEGORIES_TREE_TTL, async () => {
-      const categories = await prisma.categories.findMany({
-        where: { tenantId, ...(type && { type }) },
-        orderBy: [{ position: "asc" }, { id: "asc" }],
-        include: { parent: true },
-      });
+  async getTree({ tenantId, type, onlyActive = false }) {
+    return wrap(categoriesTreeKey(tenantId, type, onlyActive), CATEGORIES_TREE_TTL, async () => {
+      const categories = onlyActive
+        ? await visibleCategories(tenantId, type)
+        : await prisma.categories.findMany({
+            where: { tenantId, ...(type && { type }) },
+            orderBy: CATEGORY_ORDER,
+          });
 
       return buildCategoryTree(categories);
     });

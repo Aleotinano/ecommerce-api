@@ -192,3 +192,54 @@ nada.
 | U4 | ✅ | `UserModel.register` llama a `assertPanelEmailAvailable`; el test que fijaba el email repetido ahora espera 409 `EMAIL_TAKEN` |
 | U5 | → tarea 14 | Va con las lecturas del panel con permiso |
 | U6 | ✅ | `/auth/me` lee `username` y `email` de la base. Test en `tests/auth.test.js` |
+
+---
+
+## 3. `Categories`
+
+### Qué es
+
+Árbol de categorías por tienda (`parentId`), con orden (`position`) y tipo (`type`, el mismo enum que `Product.type`): una subcategoría es del tipo de su padre, un producto solo entra en una categoría de su tipo, y la whitelist de un combo solo admite categorías `PRODUCTO`. Nombre único por tienda.
+
+### Quién la lee y quién la escribe
+
+| Superficie | Rutas | Archivo |
+|---|---|---|
+| Panel | `GET /categories`, `/tree`, `/:id` (solo login); `POST`, `PATCH /:id`, `DELETE /:id` (permiso `catalogo`, con imagen a Cloudinary) | `routes/categories.js` → `controllers/categories.js` → `services/categories.js` |
+| Tienda | `GET /store/categories` (`?includeChildren`), `/tree`, `/:id` | `routes/store/categories.js` → `controllers/store/categories.js` |
+
+### Campos: uso real
+
+| Campo | Backend | Panel | Tienda | Estado |
+|---|---|---|---|---|
+| `name`, `parentId`, `position`, `type` | validación de árbol y tipo | edita | lee | ✅ |
+| `isActive` | — | edita | **no filtraba** (solo cafe-sublime filtraba en el front) | ✅ arreglado (C1) |
+| `icon` | — | edita | `Categories.tsx` | ✅ |
+| `description` | — | edita | maikai | ✅ |
+| `imageUrl`, `imgPublicId` | sube, reemplaza y borra en Cloudinary (con rollback si falla la base) | edita | lee | ✅ |
+
+### Lo que está bien
+
+- Cada consulta filtra por `tenantId`. El árbol valida ciclos, padre del mismo tipo y cambio de tipo con la categoría en uso (409 `CATEGORY_TYPE_IN_USE`).
+- Borrar exige que no tenga productos ni subcategorías. La cascada sobre `ComboAllowedCategory` solo puede llevarse reglas de una categoría vacía, que no ofrecían nada.
+- El árbol tiene cache (300 s) que se invalida en cada escritura.
+
+### Problemas
+
+| # | Severidad | Problema | Dónde | Evidencia |
+|---|---|---|---|---|
+| C1 | **Media** | **La tienda mostraba las categorías desactivadas**, y también las subcategorías activas de una desactivada. `/store/categories/:id` las devolvía | `controllers/store/categories.js` | [V] test que fallaba |
+| C2 | Baja | El árbol mandaba el objeto `parent` completo en cada nodo; nadie lo lee | `services/categories.js` (`getTree`) | [V] grep en el front |
+| C3 | Media | **Los productos de una categoría desactivada siguen en `/store/products`** (también filtrando por esa categoría) | `services/productos.js:385` | [L] — decisión de producto, ver abajo |
+| C4 | Baja | Dos altas simultáneas con el mismo nombre: el chequeo previo no alcanza y el `P2002` sale como 500 (no hay manejo global de `P2002`) | `services/categories.js` (`create`/`edit`) | [L] |
+| C5 | Baja | Las lecturas del panel solo piden login | `routes/categories.js` | Tarea 14 del AUDIT |
+
+### Estado (2026-12-01, rama `fix/revision-categories`)
+
+| # | Estado | Cómo quedó |
+|---|---|---|
+| C1 | ✅ | `onlyActive` en `getAll`, `getTree` y `getById`, que la tienda siempre pasa: visible = activa y con toda la cadena de padres activa. El panel sigue viendo todo. Test: `tests/store-categories-active.test.js` |
+| C2 | ✅ | Fuera el `include: { parent }` del árbol |
+| C3 | Pendiente | Decisión de producto |
+| C4 | Pendiente | Propuesta: traducir `P2002` a 409 en el `errorHandler` (vale para todas las tablas) |
+| C5 | → tarea 14 | — |
