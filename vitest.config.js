@@ -15,6 +15,9 @@ export default defineConfig({
     env: {
       ...process.env,
       NODE_ENV: "test",
+      // El mismo huso que fija el Dockerfile. Sin esto los tests de fechas pasan
+      // solo en una máquina que ya esté en hora argentina.
+      TZ: "America/Argentina/Buenos_Aires",
     },
   },
 });

@@ -332,7 +332,7 @@ importa: seguridad y herramientas primero, porque todo lo demás se apoya en los
 | 3 ✅ | Arreglar d2: `extractToken` solo Bearer, login de tienda solo `CUSTOMER`, logout de tienda sin tocar `access_token`, `resendVerification` con tenant | 1 | Tests nuevos para cada caso |
 | 4 ✅ | Lint que corra: `eslint.config.js` flat con reglas de código muerto (no estilo) + script `pnpm lint`. Quitar `standard` | 0,5 | `pnpm lint` en 0 errores |
 | 5 ✅ | Limpieza de §a: borrar los 11 archivos, quitar `export` sin uso, quitar `morgan`, `@types/pg`, `tsx`; BOMs y encoding de `services/mercadopago.js` | 1 | knip `--production` sin archivos sin uso; tests verdes |
-| 6 | Fijar `TZ` en el contenedor [R#34] | 0,5 | `date` dentro del contenedor da hora de Argentina |
+| 6 ✅ | Fijar `TZ` en el contenedor [R#34] | 0,5 | `date` dentro del contenedor da hora de Argentina |
 | 7 | Buffer | 0,5 | — |
 
 ### Semana 2 — Congelar y cerrar el flujo de compra (4,5 días)

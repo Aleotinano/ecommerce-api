@@ -40,6 +40,10 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
     /opt/yarn-v* /usr/local/bin/yarn /usr/local/bin/yarnpkg
 ENV NODE_ENV=production
 ENV PORT=3001
+# El "hoy" de Estadísticas, los turnos de caja y los rangos de los Excel se cortan
+# con la hora local del proceso, y un contenedor arranca en UTC: sin esto todo se
+# corre 3 h. Node resuelve el huso con su ICU, no hace falta el paquete tzdata.
+ENV TZ=America/Argentina/Buenos_Aires
 EXPOSE 3001
 USER app
 HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=3 \

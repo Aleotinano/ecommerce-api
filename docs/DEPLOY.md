@@ -669,6 +669,14 @@ docker compose -f docker-compose.prod.yml run --rm migrate
 docker compose -f docker-compose.prod.yml up -d
 ```
 
+Que el backend corra en hora argentina (`TZ` lo fija el `Dockerfile`). Tiene que decir
+`GMT-0300`; si dice `GMT+0000`, el "hoy" de Estadísticas, los turnos de caja y los Excel
+quedan corridos 3 h:
+
+```bash
+docker compose -f docker-compose.prod.yml exec backend node -e "console.log(new Date().toString())"
+```
+
 Parchear las imágenes base (los tags son flotantes):
 
 ```bash
