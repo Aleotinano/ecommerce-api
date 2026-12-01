@@ -201,7 +201,12 @@ del panel, MercadoPago).
   `isolation-mutations.test.js`. El `GET` público (`routes/tenant-config.js:29-34`)
   devuelve solo `TENANT_CONFIG_PUBLIC_SELECT` y está bien.
 
-### d2. ALTO — Auth del storefront y del panel mezcladas [L]
+### d2. ALTO — Auth del storefront y del panel mezcladas [V] — ✅ resuelto 2026-11-30
+
+> **Resuelto.** Los 5 casos reproducidos con tests antes del fix. Storefront solo
+> Bearer, login de tienda solo `CUSTOMER`, logout de tienda sin tocar `access_token`,
+> `GET /store/orders/:id` siempre vista de cliente, reenvío del panel solo a cuentas del
+> panel. Tests en `tests/store-panel-auth-separation.test.js`. Suite: 1403/1403.
 
 | Problema | Dónde | Efecto |
 |---|---|---|

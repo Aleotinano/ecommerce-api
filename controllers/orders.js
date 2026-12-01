@@ -554,7 +554,7 @@ export class OrderController {
       const { id: userId, role } = req.user;
       const { id: orderId } = req.params;
 
-      const isStaff = can(role, PERMISSIONS.ORDENES);
+      const isStaff = !req.customerViewOnly && can(role, PERMISSIONS.ORDENES);
 
       // Quien ve Órdenes puede ver cualquier orden del tenant (incluidas las BOT,
       // que nacen con userId null); el resto solo su propia orden.

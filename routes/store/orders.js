@@ -103,9 +103,17 @@ storeOrdersRouter.get(
   validate({ query: orderQuery }),
   OrderController.getAll
 );
+// La vista de staff es del panel: acá decide el rol del token, y un token viejo de
+// staff (emitido antes de que el login de tienda filtrara por rol) vería cualquier orden.
+function forceCustomerView(req, _res, next) {
+  req.customerViewOnly = true;
+  next();
+}
+
 storeOrdersRouter.get(
   "/:id",
   verifyStoreToken,
+  forceCustomerView,
   validate({ params: validateId }),
   OrderController.getById
 );

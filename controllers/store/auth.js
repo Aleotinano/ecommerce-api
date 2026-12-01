@@ -111,8 +111,10 @@ export class StoreAuthController {
     }
   }
 
+  // El token de la tienda vive en el front: no hay nada que borrar acá. Limpiar
+  // `access_token` cerraba la sesión del PANEL.
   static async logout(_req, res) {
-    return res.clearCookie("access_token").json({ message: "Sesión cerrada" });
+    return res.json({ message: "Sesión cerrada" });
   }
 
   static async verifyEmail(req, res, next) {

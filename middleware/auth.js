@@ -1,12 +1,14 @@
 import jwt from "jsonwebtoken";
 import { DEFAULTS } from "../config.js";
 
+// Solo Bearer: `access_token` es la cookie del PANEL. Caer a ella dejaba a un admin
+// con el panel abierto navegando su tienda como si fuera un cliente logueado.
 function extractToken(req) {
   const authHeader = req.get("authorization");
   if (authHeader?.startsWith("Bearer ")) {
     return authHeader.slice(7);
   }
-  return req.cookies?.access_token || null;
+  return null;
 }
 
 export const verifyToken = (req, res, next) => {

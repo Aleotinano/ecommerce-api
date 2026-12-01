@@ -259,7 +259,9 @@ export const UserModel = {
       401
     );
 
-    if (!user || !user.tenant || !user.tenant.isActive) {
+    // Las cuentas del panel entran por /auth/login. Un token de tienda con rol de
+    // staff le abría vistas de staff en rutas del storefront.
+    if (!user || user.role !== "CUSTOMER" || !user.tenant || !user.tenant.isActive) {
       throw invalidCredentials;
     }
 
@@ -381,7 +383,12 @@ export const UserModel = {
 
     const user = tenantId
       ? await prisma.user.findUnique({ where, include: { tenant: { select: { name: true } } } })
-      : await prisma.user.findFirst({ where: { email }, include: { tenant: { select: { name: true } } } });
+      : // Sin tenant es el reenvío del panel, que busca en todos los tenants: sin el
+        // filtro de rol, el primer cliente de cualquier tienda con ese email recibía el link.
+        await prisma.user.findFirst({
+          where: { email, role: { in: PANEL_ROLES } },
+          include: { tenant: { select: { name: true } } },
+        });
 
     if (!user || user.emailVerified) {
       return { sent: false };
