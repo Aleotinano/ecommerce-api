@@ -9,6 +9,7 @@ import {
 } from "../schemas/auth.schema.js";
 import { verifyToken } from "../middleware/auth.js";
 import { loginLimiter, registerLimiter } from "../middleware/rateLimit.js";
+import { requireOpenSignup } from "../middleware/signup.js";
 
 export const usersRouter = Router();
 
@@ -21,6 +22,7 @@ const validation = {
 
 usersRouter.post(
   "/register",
+  requireOpenSignup,
   registerLimiter,
   validation.register,
   usersController.register,

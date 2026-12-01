@@ -17,6 +17,7 @@ import { orderItemsInclude } from "../internal/query.js";
 import { completeOrderInTx } from "../internal/complete.js";
 import { lockOrders } from "../internal/delivery-runs.js";
 import { sendStatusEmail } from "../internal/notify.js";
+import { TENANT_NAME_SELECT, tenantDisplayName } from "../../../helpers/tenant-name.js";
 
 /**
  * Lo que el cadete tiene entregado y sin rendir. Lo lee también «Mis envíos»: lo
@@ -51,7 +52,7 @@ function loadUnsettled(client, { tenantId, courierId }) {
     include: {
       ...orderItemsInclude.include,
       user: { select: { email: true } },
-      tenant: { select: { name: true } },
+      tenant: { select: TENANT_NAME_SELECT },
     },
     orderBy: [{ deliveredAt: "asc" }, { id: "asc" }],
   });
@@ -231,7 +232,7 @@ export async function settleCourier({
       orderId: order.id,
       status: "COMPLETED",
       email: source.user?.email,
-      tenantName: source.tenant?.name,
+      tenantName: tenantDisplayName(source.tenant),
     });
   }
 

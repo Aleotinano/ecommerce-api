@@ -11,6 +11,7 @@ import { getStatusMeta } from "../statuses.js";
 import { orderItemsInclude } from "../internal/query.js";
 import { completeOrderInTx } from "../internal/complete.js";
 import { sendStatusEmail } from "../internal/notify.js";
+import { TENANT_NAME_SELECT, tenantDisplayName } from "../../../helpers/tenant-name.js";
 
 /**
  * Cambio de estado PEDIDO A MANO (o por el webhook de MercadoPago). Las
@@ -36,7 +37,7 @@ export async function updateOrderStatus({
     include: {
       ...orderItemsInclude.include,
       user: { select: { id: true, username: true, email: true } },
-      tenant: { select: { name: true } },
+      tenant: { select: TENANT_NAME_SELECT },
     },
   });
 
@@ -133,7 +134,7 @@ export async function updateOrderStatus({
     orderId,
     status,
     email: order.user?.email,
-    tenantName: order.tenant?.name,
+    tenantName: tenantDisplayName(order.tenant),
   });
 
   return updated;

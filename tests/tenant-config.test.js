@@ -32,7 +32,7 @@ afterAll(async () => {
 
 describe("GET /tenant-config/:tenantId", () => {
   it("devuelve la configuración existente del tenant", async () => {
-    const res = await request(app).get(`/tenant-config/${acme.id}`);
+    const res = await request(app).get(`/tenant-config/${acme.id}`).set("Cookie", acmeAdminCookie);
 
     expect(res.status).toBe(200);
     expect(res.body.storeName).toBe("Acme Store");
@@ -44,7 +44,7 @@ describe("GET /tenant-config/:tenantId", () => {
   it("incluye el flujo de venta, que el tenant lee pero no escribe", async () => {
     // El storefront necesita `paymentMethodsEnabled` para pintar solo los métodos
     // que el tenant acepta, aunque no pueda cambiarlos desde el panel.
-    const res = await request(app).get(`/tenant-config/${acme.id}`);
+    const res = await request(app).get(`/tenant-config/${acme.id}`).set("Cookie", acmeAdminCookie);
 
     expect(res.body.paymentMethodsEnabled).toEqual(["CASH", "TRANSFER", "MIXED"]);
     expect(res.body.fulfillmentMethodsEnabled).toEqual(["DELIVERY", "PICKUP"]);
@@ -55,15 +55,64 @@ describe("GET /tenant-config/:tenantId", () => {
   });
 
   it("tenant sin configuración → 404 TENANT_CONFIG_NOT_FOUND", async () => {
-    const res = await request(app).get(`/tenant-config/${shopco.id}`);
+    const res = await request(app).get(`/tenant-config/${shopco.id}`).set("Cookie", shopcoAdminCookie);
 
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe("TENANT_CONFIG_NOT_FOUND");
   });
 
   it("tenantId inválido → 400", async () => {
-    const res = await request(app).get(`/tenant-config/abc`);
+    const res = await request(app).get(`/tenant-config/abc`).set("Cookie", acmeAdminCookie);
     expect(res.status).toBe(400);
+  });
+});
+
+// La config completa es del panel: trae datos operativos (caja, SLA, cuentas
+// conectadas) que no tienen por qué salir a la calle. La tienda tiene su propia
+// lectura, `GET /store/config`, con solo lo que pinta.
+describe("quién lee qué de la config", () => {
+  const INTERNOS = [
+    "mercadoPagoUserId",
+    "whatsappPhoneNumberId",
+    "cloudinaryCloudName",
+    "cashShiftStarts",
+    "cashRegisterEnabled",
+    "orderSlaTargets",
+    "deliveryOriginLat",
+    "deliveryOriginLng",
+  ];
+
+  it("la config completa pide login", async () => {
+    const res = await request(app).get(`/tenant-config/${acme.id}`);
+
+    expect(res.status).toBe(401);
+  });
+
+  it("un admin no lee la config completa de otra tienda", async () => {
+    const res = await request(app)
+      .get(`/tenant-config/${acme.id}`)
+      .set("Cookie", shopcoAdminCookie);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe("TENANT_MISMATCH");
+  });
+
+  it("la tienda pública recibe lo que pinta y nada operativo", async () => {
+    const res = await request(app)
+      .get("/store/config")
+      .set("X-Tenant-Slug", acme.slug);
+
+    expect(res.status).toBe(200);
+    expect(res.body.storeName).toBe("Acme Store");
+    expect(res.body.storeMode).toBe("SHOP");
+    expect(res.body.paymentMethodsEnabled).toEqual(["CASH", "TRANSFER", "MIXED"]);
+    // El tema que guarda el admin pisa al de la page-spec en la tienda: si no
+    // viaja acá, el editor de tema del panel deja de tener efecto.
+    expect(res.body).toHaveProperty("themeAccent");
+    expect(res.body).toHaveProperty("themeDensity");
+    for (const campo of INTERNOS) {
+      expect(res.body).not.toHaveProperty(campo);
+    }
   });
 });
 
@@ -214,7 +263,7 @@ describe("PATCH /tenant-config/:tenantId - orderSlaTargets", () => {
     // Y vuelve por el GET, que es de donde lo lee el panel. Sirve además como
     // prueba de que la cache `t<id>:config` se invalidó al escribir: sin eso el
     // valor viejo se serviría por hasta 10 minutos.
-    const get = await request(app).get(`/tenant-config/${acme.id}`);
+    const get = await request(app).get(`/tenant-config/${acme.id}`).set("Cookie", acmeAdminCookie);
     expect(get.body.orderSlaTargets).toEqual(targets);
   });
 
@@ -309,7 +358,7 @@ describe("PATCH /tenant-config/:tenantId - cashShiftStarts", () => {
     expect(res.status).toBe(200);
     expect(res.body.config.cashShiftStarts).toEqual(horario);
 
-    const get = await request(app).get(`/tenant-config/${acme.id}`);
+    const get = await request(app).get(`/tenant-config/${acme.id}`).set("Cookie", acmeAdminCookie);
     expect(get.body.cashShiftStarts).toEqual(horario);
   });
 

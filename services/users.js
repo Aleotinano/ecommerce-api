@@ -17,6 +17,7 @@ import { CashRegisterModel } from "./cash-register/index.js";
 import { logger } from "../lib/logger.js";
 import jwt from "jsonwebtoken";
 import { DEFAULTS } from "../config.js";
+import { TENANT_NAME_SELECT, tenantDisplayName } from "../helpers/tenant-name.js";
 
 const log = logger.child({ module: "users" });
 
@@ -235,11 +236,11 @@ export const UserModel = {
 
     const tenant = await prisma.tenant.findUnique({
       where: { id: tenantId },
-      select: { name: true },
+      select: TENANT_NAME_SELECT,
     });
 
     if (!autoVerify) {
-      await dispatchVerificationEmail({ user, tenantName: tenant.name, audience: "customer" });
+      await dispatchVerificationEmail({ user, tenantName: tenantDisplayName(tenant), audience: "customer" });
     }
 
     return { user };
@@ -382,12 +383,12 @@ export const UserModel = {
       : undefined;
 
     const user = tenantId
-      ? await prisma.user.findUnique({ where, include: { tenant: { select: { name: true } } } })
+      ? await prisma.user.findUnique({ where, include: { tenant: { select: TENANT_NAME_SELECT } } })
       : // Sin tenant es el reenvío del panel, que busca en todos los tenants: sin el
         // filtro de rol, el primer cliente de cualquier tienda con ese email recibía el link.
         await prisma.user.findFirst({
           where: { email, role: { in: PANEL_ROLES } },
-          include: { tenant: { select: { name: true } } },
+          include: { tenant: { select: TENANT_NAME_SELECT } },
         });
 
     if (!user || user.emailVerified) {
@@ -396,7 +397,7 @@ export const UserModel = {
 
     await dispatchVerificationEmail({
       user,
-      tenantName: user.tenant?.name,
+      tenantName: tenantDisplayName(user.tenant),
       audience: user.role === "CUSTOMER" ? "customer" : "admin",
     });
 

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { TenantConfigController } from "../controllers/tenant-config.js";
-import { verifyToken, attachUser } from "../middleware/auth.js";
+import { verifyToken } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/permission.js";
 import { requireOwnTenantParam } from "../middleware/tenant.js";
 import { PERMISSIONS } from "../lib/permissions.js";
@@ -26,10 +26,12 @@ const validation = {
   deleteLogo: validate({ params: deleteTenantConfigLogo }),
 };
 
+// Con login: es la config completa del panel. La tienda lee `GET /store/config`.
 tenantConfigRouter.get(
   "/:tenantId",
-  attachUser,
+  verifyToken,
   validation.getId,
+  requireOwnTenantParam,
   TenantConfigController.get
 );
 

@@ -6,6 +6,7 @@
 import prisma from "../../../lib/prisma.js";
 import { sendMail, buildOrderStatusEmail } from "../../../lib/mailer.js";
 import { logger } from "../../../lib/logger.js";
+import { TENANT_NAME_SELECT, tenantDisplayName } from "../../../helpers/tenant-name.js";
 
 const log = logger.child({ module: "orders" });
 
@@ -43,7 +44,7 @@ export async function notifyAutoAdvance(orderId, status) {
     where: { id: orderId },
     select: {
       user: { select: { email: true } },
-      tenant: { select: { name: true } },
+      tenant: { select: TENANT_NAME_SELECT },
     },
   });
 
@@ -51,6 +52,6 @@ export async function notifyAutoAdvance(orderId, status) {
     orderId,
     status,
     email: info?.user?.email,
-    tenantName: info?.tenant?.name,
+    tenantName: tenantDisplayName(info?.tenant),
   });
 }

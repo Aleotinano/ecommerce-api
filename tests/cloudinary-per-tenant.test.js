@@ -723,7 +723,7 @@ describe("GET /tenant-config/:tenantId — el secreto no sale nunca", () => {
       apiSecret: encryptSecret(CUENTA_PROPIA.apiSecret),
     });
 
-    const res = await request(app).get(`/tenant-config/${acme.id}`);
+    const res = await request(app).get(`/tenant-config/${acme.id}`).set("Cookie", acmeAdminCookie);
 
     expect(res.status).toBe(200);
     // El cloud name sí: le alcanza al panel para mostrar que hay cuenta propia.

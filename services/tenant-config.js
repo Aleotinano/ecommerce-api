@@ -7,6 +7,7 @@ import {
   deleteCloudinaryImage,
 } from "../lib/imageManager.js";
 import { wrap, del, tenantNs } from "../lib/cache.js";
+import { logger } from "../lib/logger.js";
 import { assertEncryptionKey, encryptSecret } from "../lib/crypto.js";
 import {
   invalidateCredentials,
@@ -44,6 +45,55 @@ const TENANT_CONFIG_PUBLIC_SELECT = {
       .map((field) => [field, true])
   ),
 };
+
+// Lo que la tienda pública necesita para pintarse y armar el checkout. Va aparte de
+// la proyección del panel porque `/store/config` no pide login: lo operativo (caja,
+// SLA, cuentas conectadas, origen del envío) no tiene por qué salir a la calle.
+// Una lista explícita y no derivada: un campo nuevo de config es interno hasta que
+// alguien decida que la tienda lo necesita.
+const STOREFRONT_FIELDS = [
+  "logoUrl",
+  "storeName",
+  "storeDescription",
+  "storeTagline",
+  "contactEmail",
+  "contactPhone",
+  "contactAddress",
+  "socialInstagram",
+  "socialTiktok",
+  "socialFacebook",
+  "socialTwitter",
+  "socialYoutube",
+  "socialPinterest",
+  "socialWhatsapp",
+  "seoTitle",
+  "seoDescription",
+  "seoKeywords",
+  "shippingPolicy",
+  "returnsPolicy",
+  "privacyPolicy",
+  "currency",
+  "locale",
+  "themeAccent",
+  "themeRadius",
+  "themeFontDisplay",
+  "themeFontBody",
+  "themeWeightDisplay",
+  "themeWeightBody",
+  "themeDensity",
+  "themeSections",
+  "customerPhoneMode",
+  "customerPhoneCountry",
+  "customerPhoneArea",
+  "showOutOfStock",
+  "storeMode",
+  "paymentMethodsEnabled",
+  "fulfillmentMethodsEnabled",
+  "depositEnabled",
+  "depositPercentage",
+  "deliveryPricingEnabled",
+  "deliveryFreeFrom",
+];
 
 /**
  * `assertEncryptionKey` lanza un `Error` pelado —sin `statusCode`— y eso sale como un 500
@@ -131,16 +181,12 @@ export const TenantConfigModel = {
     });
   },
 
+  async getStorefront({ tenantId }) {
+    const config = await this.get({ tenantId });
+    return Object.fromEntries(STOREFRONT_FIELDS.map((field) => [field, config[field]]));
+  },
+
   async update({ tenantId, data }) {
-    const tenant = await prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { id: true },
-    });
-
-    if (!tenant) {
-      throw createError("El tenant no existe", "TENANT_NOT_FOUND", 404);
-    }
-
     // Credenciales de Cloudinary: se validan contra el proveedor ANTES de
     // guardarlas. Un `api_secret` mal pegado sin esto no se descubre hasta que
     // alguien sube una imagen y falla, con la config ya persistida. El schema
@@ -250,15 +296,6 @@ export const TenantConfigModel = {
   },
 
   async uploadLogo({ tenantId, filePath }) {
-    const tenant = await prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { id: true },
-    });
-
-    if (!tenant) {
-      throw createError("El tenant no existe", "TENANT_NOT_FOUND", 404);
-    }
-
     const uploadedImage = await uploadImageToCloudinary(filePath, {
       tenantId,
       entity: "tenant-logos",
@@ -273,8 +310,9 @@ export const TenantConfigModel = {
       try {
         await deleteCloudinaryImage(currentConfig.logoPublicId, { tenantId });
       } catch (error) {
-        console.warn(
-          `No se pudo borrar logo anterior de Cloudinary: ${error.message}`
+        logger.warn(
+          { err: error, tenantId },
+          "No se pudo borrar el logo anterior de Cloudinary"
         );
       }
     }
@@ -302,15 +340,6 @@ export const TenantConfigModel = {
   },
 
   async deleteLogo({ tenantId }) {
-    const tenant = await prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { id: true },
-    });
-
-    if (!tenant) {
-      throw createError("El tenant no existe", "TENANT_NOT_FOUND", 404);
-    }
-
     const config = await prisma.tenantConfig.findUnique({
       where: { tenantId },
       select: { logoPublicId: true },
