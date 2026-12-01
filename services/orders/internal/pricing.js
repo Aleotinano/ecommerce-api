@@ -15,7 +15,7 @@ import {
 } from "../../../helpers/price.js";
 import { validateComboSelection } from "../../combos.js";
 import { hiddenCategoryIds, isInHiddenCategory } from "../../categories.js";
-import { assertValidQuantity } from "../../../helpers/sale-unit.js";
+import { assertValidQuantity, roundQuantity } from "../../../helpers/sale-unit.js";
 import { resolveServiceBooking } from "../../../helpers/service-booking.js";
 import {
   getDiscountTiersByProduct,
@@ -147,9 +147,10 @@ export async function priceItems(tx, tenantId, items, { checkStock = true } = {}
     }
 
     let finalPrice = Number(price);
+    let tier = null;
     if (product.type === "PRODUCTO") {
       const tiers = discountTiersByProduct.get(item.productId);
-      const tier = tiers ? pickDiscountTier(tiers, qtyByProduct.get(item.productId)) : null;
+      tier = tiers ? pickDiscountTier(tiers, qtyByProduct.get(item.productId)) : null;
       if (tier) finalPrice = applyDiscountTier(finalPrice, tier);
     }
 
@@ -180,10 +181,20 @@ export async function priceItems(tx, tenantId, items, { checkStock = true } = {}
       variantId: variant?.id ?? null,
       quantity: item.quantity,
       price: finalPrice,
+      // Para mostrar el carrito con los mismos números que se cobran; la orden no los
+      // guarda (ver insertOrderItems).
+      originalPrice: Number(price),
+      discountTier: tier
+        ? { minQty: tier.minQty, discountPercentage: tier.discountPercentage }
+        : null,
       note: item.note ?? null,
       comboChildren,
       ...booking,
     });
+  }
+
+  if (checkStock) {
+    await assertStockForWholeOrder(tx, tenantId, pricedItems, productMap);
   }
 
   // Redondeo por paso, igual que el arqueo de caja (services/cash-register/math.js):
@@ -194,6 +205,48 @@ export async function priceItems(tx, tenantId, items, { checkStock = true } = {}
     0
   );
   return { pricedItems, total };
+}
+
+/**
+ * Cada línea ya validó su stock sola. Esto cubre la misma variante pedida en más de
+ * una línea: suelta y dentro de un combo, o en dos combos distintos. Sin esto, 3
+ * cookies sueltas más un combo de 2 pasaban con 4 en stock.
+ */
+async function assertStockForWholeOrder(tx, tenantId, pricedItems, productMap) {
+  const needed = new Map();
+  const lineCount = new Map();
+  const add = (variantId, quantity) => {
+    if (variantId == null) return;
+    needed.set(variantId, roundQuantity((needed.get(variantId) ?? 0) + quantity));
+    lineCount.set(variantId, (lineCount.get(variantId) ?? 0) + 1);
+  };
+
+  for (const item of pricedItems) {
+    if (productMap.get(item.productId)?.type === "PRODUCTO") add(item.variantId, item.quantity);
+    for (const child of item.comboChildren ?? []) add(child.variantId, child.quantity);
+  }
+
+  const shared = [...lineCount].filter(([, count]) => count > 1).map(([id]) => id);
+  if (shared.length === 0) return;
+
+  const variants = await tx.productVariant.findMany({
+    where: { id: { in: shared }, tenantId },
+    select: { id: true, productId: true, stock: true },
+  });
+
+  for (const variant of variants) {
+    const requested = needed.get(variant.id);
+    if (requested > variant.stock) {
+      const error = createError("Stock insuficiente", "INSUFFICIENT_STOCK", 409);
+      error.details = {
+        productId: variant.productId,
+        variant: variant.id,
+        solicitado: requested,
+        disponible: variant.stock,
+      };
+      throw error;
+    }
+  }
 }
 
 /**

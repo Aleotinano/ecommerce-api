@@ -142,7 +142,7 @@ el `export` es seguro y no cambia comportamiento.
 
 | # | Hallazgo | Dónde | Riesgo | Evidencia |
 |---|---|---|---|---|
-| b1 | **El precio del carrito se calcula dos veces.** `GET /store/cart` reimplementa el descuento por promo en el controller y no devuelve total; el checkout lo calcula en `priceItems`. Si las dos fórmulas se separan, el cliente ve un precio y paga otro | `controllers/cart.js:28-80` vs `services/orders/internal/pricing.js:61-150`. Ya existe `previewCartTotal` (`services/orders/use-cases/preview.js`) que reusa `priceItems` | Medio | [L] |
+| b1 ✅ | **El precio del carrito se calcula dos veces** (resuelto 2026-12-01). `GET /store/cart` reimplementa el descuento por promo en el controller y no devuelve total; el checkout lo calcula en `priceItems`. Si las dos fórmulas se separan, el cliente ve un precio y paga otro | `controllers/cart.js:28-80` vs `services/orders/internal/pricing.js:61-150`. Ya existe `previewCartTotal` (`services/orders/use-cases/preview.js`) que reusa `priceItems` | Medio | [L] |
 | b2 | El front tiene que **sumar el total a mano** (`front-md-guia/FRONTEND_CHECKOUT.md:114`): tercera copia de la fórmula, en otro repo | front | Medio | [L] |
 | b3 ✅ | **Carrito del panel (`/cart`) huérfano** (borrado 2026-12-01). El mostrador pasa `items` explícitos y "el carrito del admin no tiene nada que ver" (`services/orders/use-cases/create.js:46-49`), pero `routes/cart.js` sigue montado (`app.js:91`) | `routes/cart.js`, `controllers/cart.js` (compartido con `/store/cart`) | Bajo | [L]; uso desde el panel *no verificado* |
 | b4 | `services/orders/archive.js` solo se dispara al **cerrar caja** (`services/cash-register/use-cases/session.js:173`). Con caja apagada, las órdenes terminadas no se archivan nunca y el tablero crece sin límite | `services/orders/archive.js:62` | Medio para el MVP | [L] |
@@ -341,7 +341,7 @@ importa: seguridad y herramientas primero, porque todo lo demás se apoya en los
 |---|---|---|---|
 | 8 | Congelar caja y delivery (§e pasos 1–3) | 1 | Las rutas congeladas devuelven 404 `MODULE_DISABLED`; `/auth/me` no lista esos permisos; tests verdes |
 | 9 | Archivado sin caja (§e paso 4) | 1 | Las órdenes terminadas viejas salen del tablero sin cerrar caja |
-| 10 | `GET /store/cart` devuelve `total` calculado con `previewCartTotal`/`priceItems`; borrar la fórmula de promo del controller (b1) | 1 | Test: total del carrito == total de la orden creada, con promo activa |
+| 10 ✅ | `GET /store/cart` devuelve `total` calculado con `previewCartTotal`/`priceItems`; borrar la fórmula de promo del controller (b1) | 1 | Test: total del carrito == total de la orden creada, con promo activa |
 | 11 | Validar fecha+hora de turnos también en el checkout [R#44] | 0,5 | Test con turno vencido → 409 |
 | 12 | Front: mostrar el total del server, ocultar despacho/caja (otro repo) | 1 | Flujo completo en la tienda sin sumar en el cliente |
 

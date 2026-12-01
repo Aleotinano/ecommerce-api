@@ -341,5 +341,37 @@ El panel sigue viendo todo. Cambiar una categoría invalida también el cache de
 |---|---|---|
 | K1 | ✅ | `validateComboSelection` recibe `comboQty`; el checkout pasa la cantidad de la línea y el carrito la cantidad que queda después de sumar. Test: `tests/combo-stock-multiplier.test.js` |
 | K2 | Se queda | Documentado en la regla «disponible en la tienda» (tabla 4) |
-| K3 | Pendiente | Propuesta: sumar por variante en todo el pedido antes de comparar con el stock (½ día) |
+| K3 | ✅ | Hecho con la tabla 6 (`assertStockForWholeOrder`) |
 | K4 | → tarea 14 | — |
+
+---
+
+## 6. `Cart` y `CartItem`
+
+### Qué son
+
+Un carrito por dueño: cliente logueado (`userId`, único) o invitado (`guestId` de la cookie `guest_cart_id`, único por tienda). Una línea por producto + variante (`@@unique([cartId, productId, variantId])`); un combo es una línea con `variantId` null y la selección en `comboSelection`; un servicio es una línea de 1 con su turno. Al loguearse, el carrito de invitado se fusiona con el del cliente.
+
+### Quién lo lee y quién lo escribe
+
+Solo la tienda: `GET/DELETE /store/cart`, `POST /store/cart/:productId` (suma 1), `POST /store/cart/combo/:productId`, `PATCH /store/cart/:productId` (resta 1), `PUT /store/cart/:productId` (fija la cantidad). `routes/store/cart.js` → `controllers/cart.js` → `services/cart.js`. El `/cart` del panel se borró con la tabla 2.
+
+### Problemas
+
+| # | Severidad | Problema | Dónde | Evidencia |
+|---|---|---|---|---|
+| R1 | **Media** | **El carrito no tenía total y repetía la fórmula de descuento del checkout** (b1 / tarea 10 del AUDIT). El front sumaba por su cuenta | `controllers/cart.js` | [V] test que fallaba |
+| R2 | Media | **Fijar la cantidad de un combo no validaba el stock de sus componentes**: `PUT` con 100 combos pasaba | `services/cart.js` (`setQuantity`) | [V] test que fallaba |
+| R3 | Media | **Stock por línea, no por pedido** (K3): 3 cookies sueltas + un combo de 2 pasaban con 4 en stock | `services/orders/internal/pricing.js` | [V] test que fallaba |
+| R4 | Baja | Los carritos de invitado abandonados no se borran nunca | — | [L] |
+| R5 | Baja | El chequeo de stock al agregar al carrito es por línea (una cookie suelta no mira las del combo); el checkout ya lo corrige con R3 | `services/cart.js` | [L] |
+
+### Estado (2026-12-01, rama `fix/revision-cart`)
+
+| # | Estado | Cómo quedó |
+|---|---|---|
+| R1 | ✅ | `GET /store/cart` pricea con `priceCartItems` (= `priceItems`, sin chequeo de stock) y devuelve `total` y `checkoutError`. Las líneas toman `price`, `originalPrice` y `promo` de lo priceado; el controller ya no calcula descuentos. Contrato en `front-md-guia/FRONTEND_PRICING.md` §5. Test: `tests/cart-total.test.js` (carrito == orden con descuento activo) |
+| R2 | ✅ | `setQuantity` de un combo corre `validateComboSelection` con `comboQty` |
+| R3 | ✅ | `assertStockForWholeOrder` en `priceItems`: suma por variante todas las líneas y componentes de combos |
+| R4 | Pendiente | Propuesta: borrar carritos de invitado sin cambios hace más de 30 días (un script o un cron). Fuera del MVP |
+| R5 | Se queda | El control es el checkout (R3). `checkoutError` del carrito no cubre stock: se pricea sin chequearlo, para que un faltante de último momento no rompa la vista |

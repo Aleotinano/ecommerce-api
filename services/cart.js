@@ -335,6 +335,19 @@ export const CartModel = {
 
       assertValidQuantity(target, product, createError);
 
+      // Un combo no tiene stock propio: el que tiene que alcanzar es el de sus
+      // componentes, para todos los combos de la línea.
+      if (product.type === "COMBO") {
+        await validateComboSelection({
+          tx,
+          tenantId,
+          comboProduct: product,
+          selection: item.comboSelection,
+          checkStock: true,
+          comboQty: target,
+        });
+      }
+
       const variant = product.variants.find((v) => v.id === resolvedVariantId) ?? null;
       const stock = resolveProductStock(product, variant);
       // COMBO devuelve `null`: no tiene stock propio, se valida sobre sus componentes.

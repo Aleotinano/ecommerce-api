@@ -13,6 +13,25 @@ import prisma from "../../../lib/prisma.js";
 import { priceItems } from "../internal/pricing.js";
 import { serviceBookingOf } from "../../../helpers/service-booking.js";
 
+/**
+ * Pricea las líneas de un carrito con `priceItems`. Lo usan la cotización de envío
+ * y `GET /store/cart`, que muestra exactamente lo que el checkout va a cobrar.
+ */
+export function priceCartItems(tenantId, cartItems) {
+  return priceItems(
+    prisma,
+    tenantId,
+    cartItems.map((item) => ({
+      productId: item.productId,
+      variantId: item.variantId ?? undefined,
+      quantity: item.quantity,
+      comboSelection: item.comboSelection ?? undefined,
+      service: serviceBookingOf(item) ?? undefined,
+    })),
+    { checkStock: false }
+  );
+}
+
 export async function previewCartTotal({ tenantId, cartOwner }) {
   const ownerId = cartOwner?.userId ?? null;
   const guestId = cartOwner?.guestId ?? null;
@@ -32,18 +51,7 @@ export async function previewCartTotal({ tenantId, cartOwner }) {
 
   // Sin chequeo de stock: es una cotización de lectura, no puede fallar por un
   // producto que se agotó hace un minuto — eso lo va a frenar el checkout real.
-  const { total } = await priceItems(
-    prisma,
-    tenantId,
-    cart.items.map((item) => ({
-      productId: item.productId,
-      variantId: item.variantId ?? undefined,
-      quantity: item.quantity,
-      comboSelection: item.comboSelection ?? undefined,
-      service: serviceBookingOf(item) ?? undefined,
-    })),
-    { checkStock: false }
-  );
+  const { total } = await priceCartItems(tenantId, cart.items);
 
   return total;
 }

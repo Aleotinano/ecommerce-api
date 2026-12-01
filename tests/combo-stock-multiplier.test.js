@@ -87,4 +87,39 @@ describe("stock de los componentes de un combo", () => {
     expect(tercero.status).toBe(409);
     expect(tercero.body.error.code).toBe("INSUFFICIENT_STOCK");
   });
+
+  it("cookies sueltas + un combo con cookies se suman contra el stock", async () => {
+    const items = [
+      { productId: cookie.id, quantity: 3 },
+      { productId: combo.id, quantity: 1, comboSelection: seleccion() },
+    ];
+
+    await expect(priceItems(prisma, acme.id, items)).rejects.toMatchObject({
+      code: "INSUFFICIENT_STOCK",
+      details: { solicitado: 5, disponible: 4 },
+    });
+  });
+
+  it("fijar la cantidad de un combo en el carrito valida el stock de sus componentes", async () => {
+    const primero = await request(app)
+      .post(`/store/cart/combo/${combo.id}`)
+      .set("X-Tenant-Slug", acme.slug)
+      .send({ selection: seleccion() });
+    expect(primero.status).toBe(201);
+    const guestCookie = primero.headers["set-cookie"]
+      .find((c) => c.startsWith(`${GUEST_CART_COOKIE}=`))
+      .split(";")[0];
+
+    const fijar = (quantity) =>
+      request(app)
+        .put(`/store/cart/${combo.id}`)
+        .set("X-Tenant-Slug", acme.slug)
+        .set("Cookie", guestCookie)
+        .send({ quantity });
+
+    expect((await fijar(2)).status).toBe(200);
+    const tres = await fijar(3);
+    expect(tres.status).toBe(409);
+    expect(tres.body.error.code).toBe("INSUFFICIENT_STOCK");
+  });
 });

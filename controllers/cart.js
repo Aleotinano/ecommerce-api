@@ -1,15 +1,35 @@
-import prisma from "../lib/prisma.js";
 import { CartModel } from "../services/cart.js";
 import { getProductPrice, resolveProductStock } from "../helpers/price.js";
 import { DEFAULT_SALE_UNIT, saleUnitLabel, saleUnitStep } from "../helpers/sale-unit.js";
-import { getDiscountTiersByProduct, pickDiscountTier, applyDiscountTier } from "../services/discounts.js";
 import { serviceBookingOf } from "../helpers/service-booking.js";
+import { priceCartItems } from "../services/orders/use-cases/preview.js";
 
-// Este controller es compartido por /cart (admin, exige login vía verifyToken, sin
-// req.cartOwner) y /store/cart (storefront, admite guest vía resolveCartOwner). El
-// fallback cubre el caso admin, siempre con userId.
+// Solo lo monta /store/cart: `resolveCartOwner` deja el dueño (cliente o invitado).
 function resolveOwner(req) {
-  return req.cartOwner ?? { userId: req.user.id, guestId: null };
+  return req.cartOwner;
+}
+
+/**
+ * Pricea el carrito con la misma función que el checkout. Si el checkout fallaría
+ * (un producto que se desactivó, una selección de combo que ya no vale), el carrito
+ * igual se muestra: sin total y con el motivo, para que el cliente lo vea antes de
+ * confirmar y no después.
+ */
+async function priceForDisplay(tenantId, items) {
+  if (items.length === 0) return { priced: { pricedItems: [], total: 0 }, checkoutError: null };
+  try {
+    return { priced: await priceCartItems(tenantId, items), checkoutError: null };
+  } catch (error) {
+    if (!error.statusCode || error.statusCode >= 500) throw error;
+    return {
+      priced: null,
+      checkoutError: {
+        code: error.code,
+        message: error.message,
+        ...(error.details !== undefined ? { details: error.details } : {}),
+      },
+    };
+  }
 }
 
 // En qué unidad está expresada la `cantidad` que devuelven las respuestas cortas de
@@ -29,21 +49,7 @@ export class cartController {
     try {
       const { userId, guestId } = resolveOwner(req);
       const cart = await CartModel.getCart({ tenantId: req.tenantId, userId, guestId });
-
-      // Cantidad total por producto (sumando todas sus variantes en el carrito),
-      // para resolver el escalón de descuento que corresponde a cada línea — ver
-      // services/discounts.js.
-      const qtyByProduct = new Map();
-      for (const item of cart.items) {
-        if (item.product?.type !== "PRODUCTO") continue;
-        qtyByProduct.set(
-          item.productId,
-          (qtyByProduct.get(item.productId) ?? 0) + item.quantity
-        );
-      }
-      const discountTiersByProduct = qtyByProduct.size
-        ? await getDiscountTiersByProduct(prisma, req.tenantId, [...qtyByProduct.keys()])
-        : new Map();
+      const { priced, checkoutError } = await priceForDisplay(req.tenantId, cart.items);
 
       return res.json({
         message: "Tu carrito de compras",
@@ -51,11 +57,13 @@ export class cartController {
           created: cart.createdAt,
           updated: cart.updatedAt,
         },
-        products: cart.items.map((item) => {
-          const originalPrice = getProductPrice(item.variant, item.product);
-          const tiers =
-            item.product?.type === "PRODUCTO" ? discountTiersByProduct.get(item.productId) : null;
-          const tier = tiers ? pickDiscountTier(tiers, qtyByProduct.get(item.productId)) : null;
+        // Lo mismo que va a cobrar el checkout. `null` si el checkout no pasaría:
+        // el motivo viene en `checkoutError`.
+        total: priced?.total ?? null,
+        checkoutError,
+        products: cart.items.map((item, index) => {
+          const line = priced?.pricedItems[index];
+          const originalPrice = line?.originalPrice ?? getProductPrice(item.variant, item.product);
 
           return {
             product: item.product
@@ -81,9 +89,9 @@ export class cartController {
                 }
               : null,
             originalPrice,
-            price: tier ? applyDiscountTier(originalPrice, tier) : originalPrice,
+            price: line?.price ?? originalPrice,
             // `promo` es la clave que lee el front.
-            promo: tier ? { minQty: tier.minQty, discountPercentage: tier.discountPercentage } : null,
+            promo: line?.discountTier ?? null,
             stock: resolveProductStock(item.product, item.variant),
             img: item.variant?.img ?? item.product?.img ?? null,
             quantity: item.quantity,

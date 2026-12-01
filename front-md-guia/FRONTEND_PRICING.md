@@ -160,33 +160,35 @@ PATCH /products/:id
 
 ## 5. Carrito (`GET /store/cart`)
 
-Cada ítem del carrito ya viene con el precio **resuelto** más el precio crudo de la
-variante, para que no tengas que recalcular:
+Desde 2026-12-01 el carrito trae el **total que va a cobrar el checkout**, calculado con la misma
+función (`priceItems`): descuentos por cantidad, combos y precios actuales incluidos. **No sumes
+en el front.**
 
 ```jsonc
 {
+  "total": 2700,            // lo que cobra el checkout; null si el checkout no pasaría
+  "checkoutError": null,    // o { code, message, details } con el motivo
   "products": [
     {
-      "variant": {
-        "id": 84,
-        "color": "negro",
-        "size": "M",
-        "price": 3500,        // ← precio EFECTIVO (variante o fallback al producto)
-        "variantPrice": null, // ← precio propio de la variante (null = hereda)
-        "stock": 10,
-        "sku": "REM-XXX",
-        "product": { "id": 12, "name": "Remera lisa", "img": "…" }
-      },
-      "quantity": 2
+      "product": { "id": 12, "name": "Medialuna", "type": "PRODUCTO", "saleUnit": "UNIT", "…": "…" },
+      "variant": { "id": 84, "attributes": {}, "sku": "…" },
+      "originalPrice": 1000, // precio de lista de la variante (o del combo)
+      "price": 900,          // precio unitario que se cobra (con descuento si aplica)
+      "promo": { "minQty": 3, "discountPercentage": 10 }, // escalón aplicado, o null
+      "quantity": 3,
+      "stock": 10,
+      "comboSelection": null,
+      "service": null
     }
   ]
 }
 ```
 
-- Usá **`variant.price`** para mostrar y para calcular el subtotal
-  (`price * quantity`). Ya tiene el fallback aplicado.
-- `variantPrice` es informativo (p. ej. badge "precio especial" cuando no es null).
-
+- Mostrá **`total`** como total del pedido. El subtotal de una línea es `price * quantity`.
+- Si **`checkoutError`** no es null (por ejemplo `PRODUCT_NOT_AVAILABLE` porque un producto se
+  desactivó), el carrito se muestra igual pero el checkout va a fallar con ese mismo error: mostrá el
+  motivo y deshabilitá «Confirmar». En ese caso `total` es `null` y cada línea trae su precio de
+  lista.
 ---
 
 ## 6. Órdenes
