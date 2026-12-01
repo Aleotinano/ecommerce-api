@@ -190,7 +190,7 @@ nada.
 | U2 | ✅ | `POST /store/auth/register` lleva el mismo `requireOpenSignup` que el alta de tiendas |
 | U3 | ✅ | `resendVerificationLimiter` (3 por hora por email) en los dos `/resend-verification` |
 | U4 | ✅ | `UserModel.register` llama a `assertPanelEmailAvailable`; el test que fijaba el email repetido ahora espera 409 `EMAIL_TAKEN` |
-| U5 | → tarea 14 | Va con las lecturas del panel con permiso |
+| U5 | ✅ | Tarea 14: las lecturas del panel pasan por `requirePermission`, que relee la cuenta en cada request |
 | U6 | ✅ | `/auth/me` lee `username` y `email` de la base. Test en `tests/auth.test.js` |
 
 ---
@@ -242,7 +242,7 @@ nada.
 | C2 | ✅ | Fuera el `include: { parent }` del árbol |
 | C3 | ✅ | Hecho con la tabla 4: ver «Disponible en la tienda» |
 | C4 | ✅ | `errorHandler` traduce `P2002` → 409 `ALREADY_EXISTS` y `P2025` → 404 `NOT_FOUND`, para todas las tablas. Test con errores reales de Prisma: `tests/prisma-errors.test.js` |
-| C5 | → tarea 14 | — |
+| C5 | ✅ | Tarea 14: `catalogo` u `ordenes` |
 
 ---
 
@@ -299,7 +299,7 @@ El panel sigue viendo todo. Cambiar una categoría invalida también el cache de
 | P2 | Se queda | Hasta que el front lea `type` |
 | P3 | ✅ | Borrado (migración `20261201130000_product_drop_compare_at_price`). Los «AHORRÁ» de punto-healthy siguen en `savings` de sus datos fuente |
 | P4 | Fuera del MVP | — |
-| P5 | → tarea 14 | — |
+| P5 | ✅ | Tarea 14: `catalogo` u `ordenes` |
 
 ---
 
@@ -342,7 +342,7 @@ El panel sigue viendo todo. Cambiar una categoría invalida también el cache de
 | K1 | ✅ | `validateComboSelection` recibe `comboQty`; el checkout pasa la cantidad de la línea y el carrito la cantidad que queda después de sumar. Test: `tests/combo-stock-multiplier.test.js` |
 | K2 | Se queda | Documentado en la regla «disponible en la tienda» (tabla 4) |
 | K3 | ✅ | Hecho con la tabla 6 (`assertStockForWholeOrder`) |
-| K4 | → tarea 14 | — |
+| K4 | ✅ | Tarea 14: `catalogo` u `ordenes` |
 
 ---
 
@@ -411,3 +411,16 @@ Solo la tienda: `GET/DELETE /store/cart`, `POST /store/cart/:productId` (suma 1)
 | O3 | Pendiente | Decidir si las notas de cambio de estado son para el cliente |
 | O4 | Fuera del MVP | — |
 | O5 | → tarea 8 | — |
+
+---
+
+## Tarea 14 — permisos en las lecturas del panel (2026-12-01)
+
+| Lecturas | Permiso | Por qué |
+|---|---|---|
+| `GET /products`, `/options`, `/:id`, `/:id/combo-options`; `GET /categories`, `/tree`, `/:id`; `GET /promos`, `/:id` | `catalogo` u `ordenes` | Las usa el catálogo y el mostrador (el cajero tiene `ordenes`) |
+| `GET /orders`, `/orders/:id`; `POST /mercadopago/:id` | `ordenes` | Mismo permiso que el resto de `/orders` |
+| `GET /delivery/tiers` | `configuracion`, `despacho` u `ordenes` | Se edita en Configuración; la leen el despacho y el mostrador |
+| `GET /tenant-config/:id` | cualquier cuenta activa (`requireActiveAccount`) | La usa todo el panel |
+
+`requirePermission` relee rol y `isActive` de la base en cada request, así que una cuenta desactivada deja de leer en el momento. Tests: `tests/permissions.test.js` («lecturas del panel»).

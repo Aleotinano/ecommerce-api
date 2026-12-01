@@ -222,3 +222,40 @@ describe("login y /auth/me", () => {
     expect(res.body.usuario.permissions).toEqual(["mis-envios"]);
   });
 });
+
+// Tarea 14 del AUDIT: las lecturas del panel solo pedían login. Un repartidor leía el
+// catálogo y las órdenes, y una cuenta desactivada seguía leyendo hasta que vencía
+// su token.
+describe("lecturas del panel", () => {
+  const leer = (user, path) => request(app).get(path).set("Cookie", cookieFor(user));
+  const LECTURAS = ["/products", "/categories", "/promos", "/orders"];
+
+  it.each(LECTURAS)("el repartidor no lee %s", async (path) => {
+    const res = await leer(users.COURIER, path);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe("FORBIDDEN");
+  });
+
+  it.each(LECTURAS)("el cajero sí lee %s (lo usa el mostrador)", async (path) => {
+    expect((await leer(users.CASHIER, path)).status).toBe(200);
+  });
+
+  it("una cuenta desactivada deja de leer en el momento, sin esperar al token", async () => {
+    const baja = await crearUsuario("STAFF", {
+      username: "lectura_baja",
+      email: "lectura.baja@perm.acme.com",
+      isActive: false,
+    });
+
+    for (const path of [...LECTURAS, `/tenant-config/${acme.id}`]) {
+      const res = await leer(baja, path);
+      expect(res.status, path).toBe(401);
+      expect(res.body.error.code).toBe("ACCOUNT_DISABLED");
+    }
+  });
+
+  it("la config de la tienda la lee cualquier cuenta activa del panel", async () => {
+    expect((await leer(users.COURIER, `/tenant-config/${acme.id}`)).status).toBe(200);
+  });
+});

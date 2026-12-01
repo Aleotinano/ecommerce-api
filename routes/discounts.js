@@ -9,6 +9,10 @@ import { validateId } from "../schemas/id.schema.js";
 
 export const discountsRouter = Router();
 
+// Lecturas del catálogo: las usa la pantalla de catálogo y el mostrador (el cajero
+// tiene `ordenes`, no `catalogo`).
+const readCatalog = requirePermission(PERMISSIONS.CATALOGO, PERMISSIONS.ORDENES);
+
 
 const validation = {
   create: validate({ body: createDiscount }),
@@ -17,9 +21,9 @@ const validation = {
   id: validate({ params: validateId }),
 };
 
-discountsRouter.get("/", verifyToken, validation.query, DiscountController.getAll);
+discountsRouter.get("/", verifyToken, readCatalog, validation.query, DiscountController.getAll);
 
-discountsRouter.get("/:id", verifyToken, validation.id, DiscountController.getById);
+discountsRouter.get("/:id", verifyToken, readCatalog, validation.id, DiscountController.getById);
 
 discountsRouter.post(
   "/",

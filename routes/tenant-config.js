@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { TenantConfigController } from "../controllers/tenant-config.js";
 import { verifyToken } from "../middleware/auth.js";
-import { requirePermission } from "../middleware/permission.js";
+import { requirePermission, requireActiveAccount } from "../middleware/permission.js";
 import { requireOwnTenantParam } from "../middleware/tenant.js";
 import { PERMISSIONS } from "../lib/permissions.js";
 import { validate } from "../middleware/validate.js";
@@ -30,6 +30,7 @@ const validation = {
 tenantConfigRouter.get(
   "/:tenantId",
   verifyToken,
+  requireActiveAccount,
   validation.getId,
   requireOwnTenantParam,
   TenantConfigController.get

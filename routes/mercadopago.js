@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { mercadopagoController } from "../controllers/mercadopago.js";
 import { verifyToken } from "../middleware/auth.js";
+import { requirePermission } from "../middleware/permission.js";
+import { PERMISSIONS } from "../lib/permissions.js";
 import { validate } from "../middleware/validate.js";
 import { webhookLimiter } from "../middleware/rateLimit.js";
 import { validateId } from "../schemas/id.schema.js";
@@ -31,6 +33,7 @@ mercadopagoRouter.post("/webhook", webhookLimiter, mercadopagoController.getWebh
 mercadopagoRouter.post(
   "/:id",
   verifyToken,
+  requirePermission(PERMISSIONS.ORDENES),
   validation.id,
   mercadopagoController.create
 );

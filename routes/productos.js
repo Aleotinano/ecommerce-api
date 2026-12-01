@@ -19,6 +19,10 @@ import { validateId } from "../schemas/id.schema.js";
 
 export const productosRouter = Router();
 
+// Lecturas del catálogo: las usa la pantalla de catálogo y el mostrador (el cajero
+// tiene `ordenes`, no `catalogo`).
+const readCatalog = requirePermission(PERMISSIONS.CATALOGO, PERMISSIONS.ORDENES);
+
 
 const validation = {
   create: validate({ body: createProduct }),
@@ -34,20 +38,22 @@ const validation = {
 productosRouter.get(
   "/",
   verifyToken,
+  readCatalog,
   validation.query,
   productsController.getAll
 );
-productosRouter.get("/options", verifyToken, productsController.getVariantOptions);
+productosRouter.get("/options", verifyToken, readCatalog, productsController.getVariantOptions);
 productosRouter.get(
   "/stats",
   verifyToken,
   requirePermission(PERMISSIONS.CATALOGO),
   productsController.getStats
 );
-productosRouter.get("/:id", verifyToken, validation.id, productsController.getById);
+productosRouter.get("/:id", verifyToken, readCatalog, validation.id, productsController.getById);
 productosRouter.get(
   "/:id/combo-options",
   verifyToken,
+  readCatalog,
   validation.id,
   productsController.getComboOptions
 );

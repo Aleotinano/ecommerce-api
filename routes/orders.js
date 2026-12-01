@@ -89,7 +89,7 @@ ordersRouter.post(
 );
 
 // Obtener todas órdenes de usuario
-ordersRouter.get("/", verifyToken, validation.query, OrderController.getAll);
+ordersRouter.get("/", verifyToken, orders, validation.query, OrderController.getAll);
 
 // Obtener todas las órdenes
 ordersRouter.get(
@@ -121,7 +121,7 @@ ordersRouter.get(
 );
 
 // Obtener una orden específica del usuario
-ordersRouter.get("/:id", verifyToken, validation.id, OrderController.getById);
+ordersRouter.get("/:id", verifyToken, orders, validation.id, OrderController.getById);
 
 // Actualizar el status de una orden
 ordersRouter.patch(

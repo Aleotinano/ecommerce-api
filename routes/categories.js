@@ -14,6 +14,10 @@ import { validateId } from "../schemas/id.schema.js";
 
 export const categoriesRouter = Router();
 
+// Lecturas del catálogo: las usa la pantalla de catálogo y el mostrador (el cajero
+// tiene `ordenes`, no `catalogo`).
+const readCatalog = requirePermission(PERMISSIONS.CATALOGO, PERMISSIONS.ORDENES);
+
 
 const validation = {
   create: validate({ body: createCategory }),
@@ -22,13 +26,14 @@ const validation = {
   query: validate({ query: categoryQuery }),
 };
 
-categoriesRouter.get("/", verifyToken, validation.query, CategoryController.getAll);
+categoriesRouter.get("/", verifyToken, readCatalog, validation.query, CategoryController.getAll);
 
-categoriesRouter.get("/tree", verifyToken, validation.query, CategoryController.getTree);
+categoriesRouter.get("/tree", verifyToken, readCatalog, validation.query, CategoryController.getTree);
 
 categoriesRouter.get(
   "/:id",
   verifyToken,
+  readCatalog,
   validation.id,
   CategoryController.getById
 );

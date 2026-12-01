@@ -14,7 +14,13 @@ const validation = {
   replaceTiers: validate({ body: replaceDeliveryTiers }),
 };
 
-deliveryRouter.get("/tiers", verifyToken, DeliveryController.getTiers);
+// La tabla se edita en Configuración y la leen el despacho y el mostrador para cotizar.
+deliveryRouter.get(
+  "/tiers",
+  verifyToken,
+  requirePermission(PERMISSIONS.CONFIGURACION, PERMISSIONS.DESPACHO, PERMISSIONS.ORDENES),
+  DeliveryController.getTiers
+);
 deliveryRouter.put(
   "/tiers",
   verifyToken,

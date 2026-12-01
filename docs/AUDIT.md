@@ -350,7 +350,7 @@ importa: seguridad y herramientas primero, porque todo lo demás se apoya en los
 | # | Tarea | Días | Hecho cuando |
 |---|---|---|---|
 | 13 ✅ | Desmontar `/cart` del panel si el front no lo usa (b3) | 0,5 | Grep en el front sin llamadas; ruta fuera de `app.js` |
-| 14 | Lecturas del panel con permiso (`catalogo`/`ordenes`) en productos, categorías y promos | 0,5 | Un COURIER recibe 403 |
+| 14 ✅ | Lecturas del panel con permiso (`catalogo`/`ordenes`) en productos, categorías y promos | 0,5 | Un COURIER recibe 403 |
 | 15 | Cambio de tipo de producto con carritos vivos: 409 o limpieza [R#45] | 1 | Test |
 | 16 | Revisar en el panel el ciclo completo de una orden de tienda: revisar → confirmar transferencia → preparar → completar, con seña y sin seña | 1 | Checklist E2E manual escrito en `docs/` |
 | 17 | Buffer | 1 | — |

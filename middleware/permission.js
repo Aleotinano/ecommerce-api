@@ -1,6 +1,6 @@
 import prisma from "../lib/prisma.js";
 import { createError } from "../helpers/error.js";
-import { can } from "../lib/permissions.js";
+import { can, PERMISSIONS } from "../lib/permissions.js";
 
 /**
  * Deja pasar si el usuario tiene ALGUNO de los permisos pedidos (lib/permissions.js).
@@ -40,3 +40,10 @@ export const requirePermission = (...permissions) => {
     }
   };
 };
+
+/**
+ * Para lo que lee cualquier cuenta del panel (la config de la tienda): no pide un
+ * permiso puntual, pero sí que la cuenta siga activa. `verifyToken` solo no alcanza:
+ * una cuenta desactivada seguía leyendo hasta que vencía su token.
+ */
+export const requireActiveAccount = requirePermission(...Object.values(PERMISSIONS));
