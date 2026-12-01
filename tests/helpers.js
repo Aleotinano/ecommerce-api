@@ -213,7 +213,6 @@ export async function seedTenantConfig(tenantId, overrides = {}) {
       currency: "ARS",
       locale: "es-AR",
       showOutOfStock: false,
-      allowCartGuest: true,
       ...overrides,
     },
   });

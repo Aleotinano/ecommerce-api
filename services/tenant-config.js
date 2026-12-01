@@ -68,7 +68,6 @@ const STOREFRONT_FIELDS = [
   "socialWhatsapp",
   "seoTitle",
   "seoDescription",
-  "seoKeywords",
   "shippingPolicy",
   "returnsPolicy",
   "privacyPolicy",

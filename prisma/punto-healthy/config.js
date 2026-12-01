@@ -25,8 +25,6 @@ const CONFIG = {
   seoTitle: "Punto Healthy — Bowls proteicos, smoothies y snacks sin harinas",
   seoDescription:
     "Protein bowls, smoothies, snacks sin harinas ni azúcar añadida, bebidas funcionales y promos para llevar. Comida rápida saludable.",
-  seoKeywords:
-    "punto healthy, comida saludable, protein bowl, smoothie proteico, snacks sin harinas, bebidas funcionales, promos saludables",
 
   currency: "ARS",
   locale: "es-AR",
@@ -35,9 +33,6 @@ const CONFIG = {
   // El catálogo arranca con stock 100 por variante (ver ./productos.js): esto es para
   // que un producto que se agota no desaparezca de la carta mientras se repone.
   showOutOfStock: true,
-  // Hay presentaciones (packs x1/x6/x12) y sabores (10 en el Smoothie): el panel tiene
-  // que mostrar el alta de variantes.
-  productVariantsEnabled: true,
 };
 
 export async function seedPuntoHealthyConfig() {

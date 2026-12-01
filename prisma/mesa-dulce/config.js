@@ -29,8 +29,6 @@ const CONFIG = {
   seoTitle: "Mesa Dulce — Cookies, brownies y combos por encargo",
   seoDescription:
     "Cookies clásicas y rellenas, brownies de autor y combos armados a elección. Pedidos por encargo para eventos y mesas dulces.",
-  seoKeywords:
-    "cookies, cookies rellenas, brownies, mesa dulce, combos de cookies, postres por encargo, red velvet, franui, cookies artesanales",
 
   currency: "ARS",
   locale: "es-AR",
@@ -40,9 +38,6 @@ const CONFIG = {
   // que sostiene esa decisión: producen por encargo, no llevan inventario, así que una
   // variante en 0 tiene que seguir apareciendo en la carta en vez de desaparecer.
   showOutOfStock: true,
-  // Cada producto tiene una sola variante `isDefault` (el sabor es el producto, no un
-  // eje de elección): el panel no necesita mostrar el alta de variantes.
-  productVariantsEnabled: false,
 };
 
 export async function seedMesaDulceConfig() {

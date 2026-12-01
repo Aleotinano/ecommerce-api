@@ -29,11 +29,13 @@ Campos por grupo:
   `mercadoPagoUserId` lo escribe el server y sí vuelve en el GET. Sirve para **leer** las
   transferencias que entran al alias, no para cobrar. Van los dos o ninguno (CHECK). No hay fallback
   a la cuenta global. Ver [[Movimientos]].
-- **SEO**: `seoTitle`, `seoDescription`, `seoKeywords`.
+- **SEO**: `seoTitle`, `seoDescription`.
 - **Políticas**: `shippingPolicy`, `returnsPolicy`, `privacyPolicy` (texto libre largo).
 - **Operación**: `currency` (default `"ARS"`), `locale` (default `"es-AR"`), `showOutOfStock`
-  (default `false`), `allowCartGuest` (default `true`).
-- **Variantes**: `productVariantsEnabled` (default `true`) — ver [[Productos]] y [[Variantes]].
+  (default `false`).
+- `allowCartGuest`, `productVariantsEnabled` y `seoKeywords` se borraron el 2026-12-01 (migración
+  `20261201120000_tenant_config_drop_unused`): no tenían efecto. Si un producto tiene más de una
+  variante, se muestra el selector; si solo tiene la default, no.
 - **Flujo de venta** (los que NO edita el tenant, ver más abajo):
   `storeMode` (`"SHOP"` | `"MENU"`, default `"SHOP"`), `paymentMethodsEnabled` (array de
   `OrderPaymentMethod`, default `[CASH, TRANSFER, MIXED]`),
@@ -91,7 +93,7 @@ Campos por grupo:
 > orden puede producirse y cuánta plata se exige antes: si el tenant los cambiara, un pedido tomado
 > la semana pasada podría dejar de poder producirse porque alguien apagó un método de pago, o un
 > cobro dejaría de impactar en el arqueo sin que nadie se enterara. Todo lo demás (branding, tema,
-> SEO, políticas, contacto, y las perillas de UX `showOutOfStock`/`allowCartGuest`/
+> SEO, políticas, contacto, y las perillas de UX `showOutOfStock`/
 > `customerPhoneMode`) sigue siendo del tenant — igual que las **etiquetas de caja**
 > (`CashCategory`), que son su taxonomía y no una regla de plata.
 >
@@ -220,7 +222,7 @@ listado del backoffice devuelve por fila. Ver [[Órdenes]] → "Endpoints".
 - [[Almacenamiento de imágenes]] (Cloudinary) — logo.
 - [[Redis y cache]] — cache de 600s con invalidación en cada escritura.
 - [[Multi-tenancy]] — `tenantId` de ruta (admin) vs. resuelto por slug (storefront).
-- Consumido por: [[Productos]] (`productVariantsEnabled`), [[Órdenes]] (los cuatro campos de flujo:
+- Consumido por: [[Órdenes]] (los cuatro campos de flujo:
   métodos habilitados + `depositEnabled`/`depositPercentage`), [[Caja]] (`cashRegisterEnabled`, leído
   con un `findUnique` directo y **no** por el cache: de ese flag depende un guard),
   [[Sugerencias de contenido]] (branding para el prompt del LLM), [[WhatsApp]]

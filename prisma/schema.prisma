@@ -72,7 +72,6 @@ model TenantConfig {
   // SEO
   seoTitle       String?
   seoDescription String?
-  seoKeywords    String?
 
   // Políticas
   shippingPolicy String?
@@ -117,12 +116,6 @@ model TenantConfig {
   currency       String? @default("ARS")
   locale         String? @default("es-AR")
   showOutOfStock Boolean @default(false)
-  allowCartGuest Boolean @default(true)
-
-  // Todo PRODUCTO tiene siempre >=1 variante (la default); este flag no cambia eso.
-  // Solo gatilla si el admin puede agregar MÁS de una variante (mostrar/ocultar
-  // "Agregar variante" en el panel) — no se lee todavía del lado del backend.
-  productVariantsEnabled Boolean @default(true)
 
   // ---- Flujo de venta: LO CONFIGURAMOS NOSOTROS, no el tenant ----
   // Estos campos deciden SI el tenant vende, cuándo una orden puede producirse y

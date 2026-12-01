@@ -29,8 +29,6 @@ const CONFIG = {
   seoTitle: "Pastaia — Pastas caseras congeladas con envío",
   seoDescription:
     "Sorrentinos, ravioles y raviolones caseros congelados. Masas clásica, de remolacha y de albahaca, cuatro rellenos y salsas. Cajas de 12, 24 y 48. Envíos de martes a domingo.",
-  seoKeywords:
-    "pastas congeladas, sorrentinos, ravioles, raviolones, pastas caseras, pastas frescas, delivery de pastas, masa de remolacha, masa de albahaca, salsa casera",
 
   // Solo con lo que sabemos: la zona de cobertura y el costo del envío todavía no los
   // tenemos, y no hay campos propios para eso en el modelo (ver la ficha del tenant).
@@ -44,9 +42,6 @@ const CONFIG = {
   // El catálogo arranca con stock 999 por variante (ver ./productos.js): esto es para
   // que una variante que se agote no desaparezca de la carta mientras se repone.
   showOutOfStock: true,
-  // Cada pasta tiene 9 variantes (3 masas x 3 cajas): el panel tiene que mostrar el
-  // alta de variantes sí o sí.
-  productVariantsEnabled: true,
 };
 
 export async function seedPastaiaConfig() {

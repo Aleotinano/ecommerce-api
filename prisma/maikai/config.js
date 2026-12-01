@@ -33,8 +33,6 @@ const CONFIG = {
   seoTitle: "Maikai — Café, Bar, Restó & Grow en San Juan",
   seoDescription:
     "Pastas al paso, ciabattas, brunch, café de especialidad y coctelería. Av. Ignacio de la Rosa 545 (O), San Juan. Abierto de 9:00 a 3:00, de corrido.",
-  seoKeywords:
-    "maikai, café san juan, pastas al paso, brunch san juan, ciabattas, coctelería, restó",
 
   currency: "ARS",
   locale: "es-AR",
@@ -44,9 +42,6 @@ const CONFIG = {
   // El catálogo entero va con stock 0 (ver ./productos.js): sin esto, la carta se
   // vería vacía.
   showOutOfStock: true,
-  // Nada del menú tiene ejes de elección (talle, color, sabor): oculta "Agregar
-  // variante" en el panel.
-  productVariantsEnabled: false,
 };
 
 export async function seedMaikaiConfig() {

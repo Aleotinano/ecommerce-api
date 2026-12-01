@@ -38,7 +38,6 @@ describe("GET /tenant-config/:tenantId", () => {
     expect(res.body.storeName).toBe("Acme Store");
     expect(res.body.currency).toBe("ARS");
     expect(res.body.locale).toBe("es-AR");
-    expect(res.body.allowCartGuest).toBe(true);
   });
 
   it("incluye el flujo de venta, que el tenant lee pero no escribe", async () => {

@@ -267,13 +267,6 @@ const updateTenantConfigObject = z
       .nullable()
       .optional(),
 
-    seoKeywords: z
-      .string({ invalid_type_error: "Keywords deben ser texto" })
-      .max(200, "Keywords son demasiadas")
-      .trim()
-      .nullable()
-      .optional(),
-
     shippingPolicy: z
       .string({ invalid_type_error: "Shipping policy debe ser texto" })
       .max(2000, "Shipping policy es demasiada")
@@ -371,19 +364,9 @@ const updateTenantConfigObject = z
       .nullable()
       .optional(),
 
-    allowCartGuest: z
-      .boolean({ invalid_type_error: "allowCartGuest debe ser booleano" })
-      .nullable()
-      .optional(),
-
     // NO va `depositEnabled`/`depositPercentage` ni los métodos habilitados: son
     // campos de flujo de venta y los configuramos nosotros, no el tenant. Ver
     // READONLY_TENANT_CONFIG_FIELDS al final del archivo.
-
-    productVariantsEnabled: z
-      .boolean({ invalid_type_error: "productVariantsEnabled debe ser booleano" })
-      .nullable()
-      .optional(),
 
     // ── Tema de la tienda ────────────────────────────────────────────────────
     // null en cualquiera de estos = "volver al default" (el storefront resuelve).

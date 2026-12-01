@@ -22,8 +22,6 @@ pregunta directa: *leo la config, ¿qué escondo?*
 | `cashRegisterEnabled` | **backend** | módulo de caja del panel | `404 CASH_REGISTER_DISABLED` |
 | `customerPhoneMode` (+ `Country` / `Area`) | **backend** | obligatoriedad del teléfono | `400` de validación |
 | `showOutOfStock` | **front** (y el bot) | productos sin stock en el catálogo | nada: se ven igual |
-| `productVariantsEnabled` | **front** | selector de variantes | nada |
-| `allowCartGuest` | **nadie** | — | nada — ver la advertencia del final |
 | `currency` / `locale` | **front** | formato de precios | nada |
 
 "**backend**" significa que el servidor rechaza la operación si el front no respetó el flag. En esos
@@ -108,15 +106,13 @@ confirmar no sirve.
 - **`showOutOfStock`** — en `false`, no mostrar productos sin stock. **El backend no filtra el
   catálogo por este flag**: `GET /store/products` devuelve todo igual. Lo respeta el bot de WhatsApp
   al recomendar, y nadie más. Si el front no filtra, se ven.
-- **`productVariantsEnabled`** — mostrar u ocultar el selector de variantes. Puramente de
-  presentación.
+- **Selector de variantes** — se decide por los datos: si el producto tiene más de una variante,
+  se muestra; si solo tiene la default, no. (`productVariantsEnabled` se borró el 2026-12-01.)
 - **`currency` / `locale`** — formato de precios (`"ARS"`, `"es-AR"`). Los montos viajan como
   números; el símbolo y los separadores los pone el front.
 
-> ⚠️ **`allowCartGuest` no hace nada.** Está en la respuesta y parece la llave del carrito de
-> invitado, pero **ningún service, middleware ni ruta lo lee**. El carrito de invitado está
-> disponible siempre, independientemente de su valor. No lo uses como condición: hoy engaña, y el
-> día que se implemente cambiaría de comportamiento sin aviso.
+> `allowCartGuest` y `seoKeywords` se borraron el 2026-12-01: el carrito de invitado está
+> disponible siempre. Si el panel todavía los manda en un PATCH, el backend los ignora.
 
 ---
 

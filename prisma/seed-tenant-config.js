@@ -26,7 +26,6 @@ export const tenantConfigSeeds = {
     seoTitle: "Acme Store — Remeras y pantalones",
     seoDescription:
       "Indumentaria casual: remeras de algodón, jeans clásicos y más. Envíos a todo el país.",
-    seoKeywords: "remeras, jeans, indumentaria, ropa casual, Argentina",
     shippingPolicy:
       "Envíos por correo a todo el país. 3-7 días hábiles. Gratis a partir de $30.000.",
     returnsPolicy:
@@ -36,7 +35,6 @@ export const tenantConfigSeeds = {
     currency: "ARS",
     locale: "es-AR",
     showOutOfStock: false,
-    allowCartGuest: true,
   },
   shopco: {
     storeName: "ShopCo",
@@ -53,7 +51,6 @@ export const tenantConfigSeeds = {
     seoTitle: "ShopCo — Electrónica y gadgets",
     seoDescription:
       "Auriculares bluetooth, parlantes y accesorios al mejor precio. Envíos en 48hs.",
-    seoKeywords: "auriculares, bluetooth, electrónica, gadgets, tecnología",
     shippingPolicy:
       "Envíos OCA a todo el país. 2-5 días hábiles. Retiro en sucursal disponible.",
     returnsPolicy:
@@ -63,7 +60,6 @@ export const tenantConfigSeeds = {
     currency: "ARS",
     locale: "es-AR",
     showOutOfStock: true,
-    allowCartGuest: false,
   },
   // Sin branding todavía (el catálogo real se carga aparte, ver seed.js).
   // Mesa Dulce cobra el total de una: no trabaja con seña, y el reembolso de una
