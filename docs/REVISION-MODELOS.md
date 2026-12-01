@@ -375,3 +375,39 @@ Solo la tienda: `GET/DELETE /store/cart`, `POST /store/cart/:productId` (suma 1)
 | R3 | ✅ | `assertStockForWholeOrder` en `priceItems`: suma por variante todas las líneas y componentes de combos |
 | R4 | Pendiente | Propuesta: borrar carritos de invitado sin cambios hace más de 30 días (un script o un cron). Fuera del MVP |
 | R5 | Se queda | El control es el checkout (R3). `checkoutError` del carrito no cubre stock: se pricea sin chequearlo, para que un faltante de último momento no rompa la vista |
+
+---
+
+## 7. `Order` (flujo del MVP)
+
+### Alcance
+
+`Order` tiene más de 60 columnas; buena parte es de caja (`cashSessionId`, archivado) y de delivery (`courierId`, `deliveryRunId`, `deliveredAt`, liquidaciones), congelados (tarea 8 del AUDIT). Esta revisión cubre el flujo del MVP: checkout de la tienda (`use-cases/create.js`), precio (`internal/pricing.js`), lecturas del cliente y seguimiento por token (`use-cases/reads.js`), y cambio de estado del panel.
+
+### Lo que está bien
+
+- **El precio lo decide el server**: el checkout de la tienda lee el carrito del server, nunca líneas del cliente; el mostrador manda qué y cuánto, nunca a cuánto. Todo pasa por `priceItems`.
+- Guardas antes de la transacción: modo carta, métodos de pago y entrega habilitados, coordenadas, zona de envío, teléfono y nombre del invitado. El pago mixto y el «abona con» se validan contra el total calculado.
+- Seña del tenant respetada también en la tienda; snapshot de dirección, contacto y seña en la orden.
+- Seguimiento por token: se guarda el hash, se busca con `tenantId` adentro y con vencimiento, un solo 404 para los tres casos, y la vista de cliente (`customerOrderView`) no expone el teléfono.
+- Las escrituras por `id` sin `tenantId` vienen siempre después de cargar la orden con `tenantId`.
+
+### Problemas
+
+| # | Severidad | Problema | Dónde | Evidencia |
+|---|---|---|---|---|
+| O1 | **Alta** | **Dos «Confirmar» seguidos creaban dos pedidos.** El carrito se leía fuera de la transacción y se vaciaba al final: los dos requests convertían el mismo carrito | `use-cases/create.js` | [V] test que fallaba |
+| O2 | Media | **Turnos vencidos en el checkout** (tarea 11): el checkout no validaba la fecha, y la validación del carrito comparaba solo el día (un turno de hoy a las 10 se reservaba a las 18) | `helpers/service-booking.js`, `internal/pricing.js` | [V] test que fallaba |
+| O3 | Baja | El historial que ve el cliente (`timeline`) incluye las notas que escribe el equipo al cambiar de estado | `controllers/orders.js` (`customerOrderView`) | [L] — ¿son para el cliente? |
+| O4 | Baja | Plata en `Float` (`total`, `deliveryFee`, montos): se redondea en cada paso (`roundMoney`), pero sigue siendo `Float` | `prisma/schema.prisma` | Fuera del MVP |
+| O5 | — | Columnas de caja y delivery en `Order` | — | Tarea 8 (congelar) |
+
+### Estado (2026-12-01, rama `fix/revision-orders`)
+
+| # | Estado | Cómo quedó |
+|---|---|---|
+| O1 | ✅ | Lo primero de la transacción es borrar las líneas leídas del carrito y verificar que se borraron todas: el segundo request espera el lock del primero, no encuentra nada y sale con 409 `CART_CHANGED` (o 400 `EMPTY_CART` si llegó después). Test: `tests/checkout-guards.test.js` |
+| O2 | ✅ | `rejectPast` compara fecha y hora; `priceItems` acepta `rejectPastServices`, que pasan el checkout de la tienda y `GET /store/cart` (así el carrito avisa en `checkoutError`). El mostrador y la revisión no lo pasan |
+| O3 | Pendiente | Decidir si las notas de cambio de estado son para el cliente |
+| O4 | Fuera del MVP | — |
+| O5 | → tarea 8 | — |

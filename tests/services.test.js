@@ -175,14 +175,18 @@ describe("resolveServiceBooking", () => {
       expect.objectContaining({ code: "SERVICE_DATE_IN_PAST" })
     );
     expect(resolveServiceBooking(tercero, past, { now }).serviceTime).toBe("10:00");
-    // Hoy (día local) todavía se puede.
+    // Hoy (día local) se puede si la hora todavía no pasó: a las 12, el turno de
+    // las 14 vale y el de las 10 ya venció.
     expect(
       resolveServiceBooking(
         tercero,
-        { ...past, date: "2026-10-01" },
+        { ...past, date: "2026-10-01", time: "14:00" },
         { rejectPast: true, now }
       ).serviceTime
-    ).toBe("10:00");
+    ).toBe("14:00");
+    expect(() =>
+      resolveServiceBooking(tercero, { ...past, date: "2026-10-01" }, { rejectPast: true, now })
+    ).toThrow(expect.objectContaining({ code: "SERVICE_DATE_IN_PAST" }));
   });
 
   it("un producto que no es servicio no lleva turno", () => {

@@ -342,7 +342,7 @@ importa: seguridad y herramientas primero, porque todo lo demás se apoya en los
 | 8 | Congelar caja y delivery (§e pasos 1–3) | 1 | Las rutas congeladas devuelven 404 `MODULE_DISABLED`; `/auth/me` no lista esos permisos; tests verdes |
 | 9 | Archivado sin caja (§e paso 4) | 1 | Las órdenes terminadas viejas salen del tablero sin cerrar caja |
 | 10 ✅ | `GET /store/cart` devuelve `total` calculado con `previewCartTotal`/`priceItems`; borrar la fórmula de promo del controller (b1) | 1 | Test: total del carrito == total de la orden creada, con promo activa |
-| 11 | Validar fecha+hora de turnos también en el checkout [R#44] | 0,5 | Test con turno vencido → 409 |
+| 11 ✅ | Validar fecha+hora de turnos también en el checkout [R#44] | 0,5 | Test con turno vencido → 409 |
 | 12 | Front: mostrar el total del server, ocultar despacho/caja (otro repo) | 1 | Flujo completo en la tienda sin sumar en el cliente |
 
 ### Semana 3 — Admin básico y bordes (4 días)

@@ -216,6 +216,22 @@ export async function create({
   const depositPercentage = config?.depositPercentage ?? 50;
 
   return prisma.$transaction(async (tx) => {
+    // Primero, para tomar el lock de las líneas: con dos «Confirmar» seguidos los dos
+    // requests leyeron el mismo carrito, y el segundo espera acá a que el primero
+    // termine y encuentra las líneas ya borradas. Sin esto salían dos pedidos.
+    if (cart) {
+      const { count } = await tx.cartItem.deleteMany({
+        where: { cartId: cart.id, id: { in: cart.items.map((item) => item.id) } },
+      });
+      if (count !== cart.items.length) {
+        throw createError(
+          "Tu carrito cambió o el pedido ya se confirmó: revisalo antes de volver a confirmar",
+          "CART_CHANGED",
+          409
+        );
+      }
+    }
+
     const { pricedItems, total: itemsTotal } = await priceItems(
       tx,
       tenantId,
@@ -234,7 +250,8 @@ export async function create({
             quantity: item.quantity,
             comboSelection: item.comboSelection ?? undefined,
             service: serviceBookingOf(item) ?? undefined,
-          }))
+          })),
+      { rejectPastServices: origin === "STORE" }
     );
 
     // Ahora sí con el subtotal real: es lo único que le faltaba al pre-chequeo
@@ -354,13 +371,6 @@ export async function create({
         changedById: actorId ?? ownerId,
       },
     });
-
-    // Solo si la orden SALIÓ del carrito. Una venta de mostrador no puede vaciarle
-    // el carrito a la persona que la cargó: es el suyo, de la tienda, y no tiene
-    // nada que ver con lo que acaba de vender en el local.
-    if (cart) {
-      await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
-    }
 
     // El config del tenant viene en el mismo round-trip: el controller lo
     // necesita para armar el deep-link de WhatsApp (lib/whatsapp-link.js).

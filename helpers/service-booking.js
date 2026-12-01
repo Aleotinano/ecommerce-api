@@ -37,9 +37,19 @@ const toIsoDate = (value) =>
  * a UTC. Comparar contra el día UTC le rechazaría a un local en UTC−3 un turno para
  * hoy pedido después de las 21 hs.
  */
-const localToday = (now) => {
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+const pad = (n) => String(n).padStart(2, "0");
+
+const localToday = (now) =>
+  `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+const localTime = (now) => `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+// Un turno de hoy a una hora que ya pasó también está vencido: comparar solo la
+// fecha dejaba reservar hoy a las 10 a las 6 de la tarde.
+const isPastBooking = (service, now) => {
+  const today = localToday(now);
+  if (service.date !== today) return service.date < today;
+  return String(service.time).slice(0, 5) < localTime(now);
 };
 
 /**
@@ -50,9 +60,10 @@ const localToday = (now) => {
  * @param {object} product  el `Product` (con `type` y `serviceRecipient`)
  * @param {{ date?: string, time?: string, recipientName?: string|null }|null|undefined} service
  * @param {object}  [opts]
- * @param {boolean} [opts.rejectPast=false] rechaza fechas pasadas. Solo lo pide el
- *   carrito: el mostrador puede estar registrando un turno que ya se hizo, y la
- *   revisión de un pedido viejo no puede trabarse porque el día ya pasó.
+ * @param {boolean} [opts.rejectPast=false] rechaza turnos pasados (fecha y hora). Lo
+ *   piden el carrito y el checkout de la tienda: el mostrador puede estar registrando
+ *   un turno que ya se hizo, y la revisión de un pedido viejo no puede trabarse
+ *   porque el día ya pasó.
  * @param {Date} [opts.now]
  */
 export function resolveServiceBooking(product, service, { rejectPast = false, now = new Date() } = {}) {
@@ -82,13 +93,13 @@ export function resolveServiceBooking(product, service, { rejectPast = false, no
   }
 
   // Comparación de strings: `YYYY-MM-DD` ordena igual que las fechas que representa.
-  if (rejectPast && service.date < localToday(now)) {
+  if (rejectPast && isPastBooking(service, now)) {
     const error = createError(
-      "La fecha del servicio ya pasó",
+      "El turno del servicio ya pasó",
       "SERVICE_DATE_IN_PAST",
       400
     );
-    error.details = { productId: product.id, date: service.date };
+    error.details = { productId: product.id, date: service.date, time: service.time };
     throw error;
   }
 

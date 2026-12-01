@@ -17,7 +17,7 @@ import { serviceBookingOf } from "../../../helpers/service-booking.js";
  * Pricea las líneas de un carrito con `priceItems`. Lo usan la cotización de envío
  * y `GET /store/cart`, que muestra exactamente lo que el checkout va a cobrar.
  */
-export function priceCartItems(tenantId, cartItems) {
+export function priceCartItems(tenantId, cartItems, { rejectPastServices = false } = {}) {
   return priceItems(
     prisma,
     tenantId,
@@ -28,7 +28,7 @@ export function priceCartItems(tenantId, cartItems) {
       comboSelection: item.comboSelection ?? undefined,
       service: serviceBookingOf(item) ?? undefined,
     })),
-    { checkStock: false }
+    { checkStock: false, rejectPastServices }
   );
 }
 

@@ -18,7 +18,11 @@ function resolveOwner(req) {
 async function priceForDisplay(tenantId, items) {
   if (items.length === 0) return { priced: { pricedItems: [], total: 0 }, checkoutError: null };
   try {
-    return { priced: await priceCartItems(tenantId, items), checkoutError: null };
+    return {
+      // Con los turnos vencidos, igual que el checkout de la tienda.
+      priced: await priceCartItems(tenantId, items, { rejectPastServices: true }),
+      checkoutError: null,
+    };
   } catch (error) {
     if (!error.statusCode || error.statusCode >= 500) throw error;
     return {

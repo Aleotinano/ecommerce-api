@@ -48,9 +48,16 @@ import {
  * @param {Array}   items              `[{ productId, variantId?, quantity, note?, comboSelection?, service? }]`
  * @param {object}  [opts]
  * @param {boolean} [opts.checkStock]  si valida stock (carrito sí; bot a-pedido no)
+ * @param {boolean} [opts.rejectPastServices] rechaza turnos vencidos: el checkout de
+ *   la tienda sí (un carrito puede quedar abierto días), el mostrador y la revisión no
  * @returns {Promise<{ pricedItems: Array, total: number }>}
  */
-export async function priceItems(tx, tenantId, items, { checkStock = true } = {}) {
+export async function priceItems(
+  tx,
+  tenantId,
+  items,
+  { checkStock = true, rejectPastServices = false } = {}
+) {
   const productIds = items.map((i) => i.productId);
   const products = await tx.product.findMany({
     where: { id: { in: productIds }, tenantId },
@@ -171,10 +178,9 @@ export async function priceItems(tx, tenantId, items, { checkStock = true } = {}
       }));
     }
 
-    // Sin `rejectPast`: el carrito ya lo validó al agregar, el mostrador puede estar
-    // registrando un turno que ya se hizo y la revisión no puede trabarse porque el
-    // día pasó.
-    const booking = resolveServiceBooking(product, item.service);
+    const booking = resolveServiceBooking(product, item.service, {
+      rejectPast: rejectPastServices,
+    });
 
     pricedItems.push({
       productId: item.productId,
