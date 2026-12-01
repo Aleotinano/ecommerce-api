@@ -8,7 +8,7 @@ import { CartModel } from "../services/cart.js";
 import { validateComboSelection } from "../services/combos.js";
 import { OrderModel } from "../services/orders/index.js";
 import { buildToolContext } from "../services/chat/tools.js";
-import { seedTenants, cookieFor } from "./helpers.js";
+import { seedTenants, cookieFor, bearerFor } from "./helpers.js";
 
 let acme;
 let acmeAdminCookie;
@@ -153,11 +153,11 @@ describe("GET /products/:id/combo-options", () => {
   });
 });
 
-describe("POST /cart/combo/:productId", () => {
+describe("POST /store/cart/combo/:productId", () => {
   it("selección válida dentro del whitelist y del min/max → 201", async () => {
     const res = await request(app)
-      .post(`/cart/combo/${combo.id}`)
-      .set("Cookie", cookieFor(acmeCustomer))
+      .post(`/store/cart/combo/${combo.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
       .send({
         selection: [
           { productId: galletaA.id, quantity: 2 },
@@ -172,8 +172,8 @@ describe("POST /cart/combo/:productId", () => {
 
   it("selección por debajo del mínimo → 400 COMBO_SELECTION_OUT_OF_RANGE", async () => {
     const res = await request(app)
-      .post(`/cart/combo/${combo.id}`)
-      .set("Cookie", cookieFor(acmeCustomer))
+      .post(`/store/cart/combo/${combo.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
       .send({ selection: [{ productId: galletaA.id, quantity: 1 }] });
 
     expect(res.status).toBe(400);
@@ -182,8 +182,8 @@ describe("POST /cart/combo/:productId", () => {
 
   it("producto fuera de la whitelist → 400 COMBO_PRODUCT_NOT_ALLOWED", async () => {
     const res = await request(app)
-      .post(`/cart/combo/${combo.id}`)
-      .set("Cookie", cookieFor(acmeCustomer))
+      .post(`/store/cart/combo/${combo.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
       .send({
         selection: [
           { productId: galletaA.id, quantity: 1 },
@@ -197,8 +197,8 @@ describe("POST /cart/combo/:productId", () => {
 
   it("excede maxQty permitido para ese producto → 400 COMBO_ITEM_QTY_OUT_OF_RANGE", async () => {
     const res = await request(app)
-      .post(`/cart/combo/${combo.id}`)
-      .set("Cookie", cookieFor(acmeCustomer))
+      .post(`/store/cart/combo/${combo.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
       .send({ selection: [{ productId: galletaA.id, quantity: 4 }] });
 
     expect(res.status).toBe(400);
@@ -209,8 +209,8 @@ describe("POST /cart/combo/:productId", () => {
     // galletaD tiene stock=1 y sin maxQty propio; pedir 2 respeta comboMinItems/
     // comboMaxItems (2-4) pero excede el stock real del componente.
     const res = await request(app)
-      .post(`/cart/combo/${combo.id}`)
-      .set("Cookie", cookieFor(acmeCustomer))
+      .post(`/store/cart/combo/${combo.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
       .send({ selection: [{ productId: galletaD.id, quantity: 2 }] });
 
     expect(res.status).toBe(409);
@@ -377,8 +377,8 @@ describe("Combos: whitelist por categoría", () => {
 
   it("selecciona un producto vía categoría (no explícito) → 201", async () => {
     const res = await request(app)
-      .post(`/cart/combo/${comboCategoria.id}`)
-      .set("Cookie", cookieFor(acmeCustomer))
+      .post(`/store/cart/combo/${comboCategoria.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
       .send({ selection: [{ productId: galletaE.id, quantity: 1 }] });
 
     expect(res.status).toBe(201);
@@ -388,8 +388,8 @@ describe("Combos: whitelist por categoría", () => {
     // maxQty 2 de la única categoría => comboMaxItems derivado 2; pedir 3 cae en el
     // chequeo de total (que corre antes que el de suma por grupo).
     const res = await request(app)
-      .post(`/cart/combo/${comboCategoria.id}`)
-      .set("Cookie", cookieFor(acmeCustomer))
+      .post(`/store/cart/combo/${comboCategoria.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
       .send({ selection: [{ productId: galletaF.id, quantity: 3 }] });
 
     expect(res.status).toBe(400);
@@ -398,8 +398,8 @@ describe("Combos: whitelist por categoría", () => {
 
   it("producto fuera de la whitelist explícita y de la categoría permitida → COMBO_PRODUCT_NOT_ALLOWED", async () => {
     const res = await request(app)
-      .post(`/cart/combo/${comboCategoria.id}`)
-      .set("Cookie", cookieFor(acmeCustomer))
+      .post(`/store/cart/combo/${comboCategoria.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
       .send({ selection: [{ productId: galletaC.id, quantity: 1 }] });
 
     expect(res.status).toBe(400);
@@ -519,8 +519,8 @@ describe("Combos: miembros explícitos y cantidad por grupo", () => {
 
   it("selección válida mezclando miembros del grupo → 201", async () => {
     const res = await request(app)
-      .post(`/cart/combo/${comboArmado.id}`)
-      .set("Cookie", cookieFor(acmeCustomer))
+      .post(`/store/cart/combo/${comboArmado.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
       .send({
         selection: [
           { productId: brownieA.id, quantity: 1 },
@@ -534,8 +534,8 @@ describe("Combos: miembros explícitos y cantidad por grupo", () => {
 
   it("producto de la categoría que NO es miembro explícito → COMBO_PRODUCT_NOT_ALLOWED", async () => {
     const res = await request(app)
-      .post(`/cart/combo/${comboArmado.id}`)
-      .set("Cookie", cookieFor(acmeCustomer))
+      .post(`/store/cart/combo/${comboArmado.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
       .send({
         selection: [
           { productId: brownieA.id, quantity: 1 },
@@ -552,8 +552,8 @@ describe("Combos: miembros explícitos y cantidad por grupo", () => {
   it("suma del grupo por encima del máximo de su categoría → COMBO_ITEM_QTY_OUT_OF_RANGE", async () => {
     // 3 brownies entre A y B (grupo max 2) con total válido (cookies sin tope).
     const res = await request(app)
-      .post(`/cart/combo/${comboArmado.id}`)
-      .set("Cookie", cookieFor(acmeCustomer))
+      .post(`/store/cart/combo/${comboArmado.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
       .send({
         selection: [
           { productId: brownieA.id, quantity: 2 },
@@ -575,8 +575,8 @@ describe("Combos: miembros explícitos y cantidad por grupo", () => {
   it("el mínimo de una categoría se exige aunque no se elija nada de ella", async () => {
     // Total 3 cumple el mínimo derivado, pero brownies (min 2) quedó en 0.
     const res = await request(app)
-      .post(`/cart/combo/${comboArmado.id}`)
-      .set("Cookie", cookieFor(acmeCustomer))
+      .post(`/store/cart/combo/${comboArmado.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
       .send({ selection: [{ productId: cookieA.id, quantity: 3 }] });
 
     expect(res.status).toBe(400);
@@ -733,8 +733,8 @@ describe("Combos: whitelist a nivel de variante (allowedVariantId)", () => {
 
   it("sin variante fijada, cualquier variante activa del producto sigue entrando", async () => {
     const res = await request(app)
-      .post(`/cart/combo/${comboLibre.id}`)
-      .set("Cookie", cookieFor(acmeCustomer))
+      .post(`/store/cart/combo/${comboLibre.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
       .send({ selection: [{ productId: chipa.id, variantId: packGrande.id, quantity: 1 }] });
 
     expect(res.status).toBe(201);
@@ -742,8 +742,8 @@ describe("Combos: whitelist a nivel de variante (allowedVariantId)", () => {
 
   it("con variante fijada, elegir otra → 400 COMBO_VARIANT_NOT_ALLOWED", async () => {
     const res = await request(app)
-      .post(`/cart/combo/${comboFijado.id}`)
-      .set("Cookie", cookieFor(acmeCustomer))
+      .post(`/store/cart/combo/${comboFijado.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
       .send({ selection: [{ productId: chipa.id, variantId: packChico.id, quantity: 1 }] });
 
     expect(res.status).toBe(400);
@@ -756,8 +756,8 @@ describe("Combos: whitelist a nivel de variante (allowedVariantId)", () => {
 
   it("con variante fijada, elegir la fijada entra", async () => {
     const res = await request(app)
-      .post(`/cart/combo/${comboFijado.id}`)
-      .set("Cookie", cookieFor(acmeCustomer))
+      .post(`/store/cart/combo/${comboFijado.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
       .send({ selection: [{ productId: chipa.id, variantId: packGrande.id, quantity: 1 }] });
 
     expect(res.status).toBe(201);
@@ -814,8 +814,8 @@ describe("Combos: whitelist a nivel de variante (allowedVariantId)", () => {
     expect(packs.products[0].variants).toHaveLength(1);
 
     const res = await request(app)
-      .post(`/cart/combo/${comboPorCategoria.id}`)
-      .set("Cookie", cookieFor(acmeCustomer))
+      .post(`/store/cart/combo/${comboPorCategoria.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
       .send({ selection: [{ productId: chipa.id, variantId: packChico.id, quantity: 1 }] });
 
     expect(res.status).toBe(400);

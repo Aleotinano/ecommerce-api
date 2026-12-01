@@ -111,12 +111,17 @@ describe("cada rol entra solo a lo suyo", () => {
       for (const [permission, probe] of Object.entries(PROBES)) {
         const passes = allowed.includes(permission);
 
-        it(`${permission} → ${passes ? "pasa" : "403"}`, async () => {
+        const denied = role === "CUSTOMER" ? "401" : "403";
+
+        it(`${permission} → ${passes ? "pasa" : denied}`, async () => {
           const res = await call(users[role], probe());
 
           if (passes) {
             expect(res.status).not.toBe(403);
             expect(res.status).not.toBe(401);
+          } else if (role === "CUSTOMER") {
+            // Un cliente no tiene sesión del panel: lo corta verifyToken, antes del permiso.
+            expect(res.status).toBe(401);
           } else {
             expect(res.status).toBe(403);
             expect(res.body.error.code).toBe("FORBIDDEN");

@@ -32,12 +32,12 @@ describe("PUT /delivery/tiers — la tabla de precios de envío del tenant", () 
     expect(res.status).toBe(401);
   });
 
-  it("CUSTOMER no puede escribir escalones → 403", async () => {
+  it("CUSTOMER no puede escribir escalones → 401", async () => {
     const res = await request(app)
       .put("/delivery/tiers")
       .set("Cookie", cookieFor(acmeCustomer))
       .send({ tiers: [{ maxKm: 5, price: 1500 }] });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401);
   });
 
   it("ADMIN reemplaza el set completo → 200, ordenado ascendente", async () => {

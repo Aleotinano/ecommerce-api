@@ -8,7 +8,7 @@ import {
   resendVerificationSchema,
 } from "../schemas/auth.schema.js";
 import { verifyToken } from "../middleware/auth.js";
-import { loginLimiter, registerLimiter } from "../middleware/rateLimit.js";
+import { loginLimiter, registerLimiter, resendVerificationLimiter } from "../middleware/rateLimit.js";
 import { requireOpenSignup } from "../middleware/signup.js";
 
 export const usersRouter = Router();
@@ -43,6 +43,7 @@ usersRouter.get(
 );
 usersRouter.post(
   "/resend-verification",
+  resendVerificationLimiter,
   validation.resendVerification,
   usersController.resendVerification,
 );

@@ -89,11 +89,11 @@ describe("Autorizacion", () => {
     expect(res.status).toBe(401);
   });
 
-  it("rol CUSTOMER → 403", async () => {
+  it("rol CUSTOMER → 401", async () => {
     const res = await request(app)
       .get("/content-suggestions/today")
       .set("Cookie", customerCookie);
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401);
   });
 });
 

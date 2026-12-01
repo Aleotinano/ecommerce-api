@@ -24,7 +24,7 @@ const ACCOUNT_SELECT = {
  * mismo email harían que una de las dos no pueda entrar nunca, así que el email se
  * valida contra todas, no solo contra las del tenant.
  */
-async function assertPanelEmailAvailable(client, email) {
+export async function assertPanelEmailAvailable(client, email) {
   const taken = await client.user.findFirst({
     where: { email, role: { in: PANEL_ROLES } },
     select: { id: true },

@@ -67,8 +67,8 @@ describe("isolation cross-tenant", () => {
     const shopcoVariantId = shopco.categories[0].products[0].variants[0].id;
 
     const res = await request(app)
-      .post(`/cart/${shopcoProductId}`)
-      .set("Cookie", acmeCookie)
+      .post(`/store/cart/${shopcoProductId}`)
+      .set("X-Tenant-Slug", acme.slug)
       .send({ variantId: shopcoVariantId });
 
     expect(res.status).toBe(404);
@@ -222,12 +222,27 @@ describe("register multi-tenant", () => {
     expect(b.status).toBe(201);
   });
 
-  it("mismo email en distinto tenant → 201 (email único por tenant)", async () => {
+  // El login del panel busca el email en todas las tiendas: con dos admins con el
+  // mismo email, uno de los dos no podía entrar nunca.
+  it("email de un admin de otra tienda → 409 EMAIL_TAKEN", async () => {
     const res = await request(app).post("/auth/register").send({
       username: "otro_user",
       password: "secret123",
       email: "c1@x.com",
       tenantName: "Tienda C",
+    });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("EMAIL_TAKEN");
+    expect(await prisma.tenant.findUnique({ where: { slug: "tienda-c" } })).toBeNull();
+  });
+
+  it("email de un cliente de otra tienda → 201: las cuentas de cliente no entran al panel", async () => {
+    const res = await request(app).post("/auth/register").send({
+      username: "duena",
+      password: "secret123",
+      email: "customer@acme.com",
+      tenantName: "Tienda D",
     });
 
     expect(res.status).toBe(201);

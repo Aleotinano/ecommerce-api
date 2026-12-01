@@ -62,6 +62,19 @@ describe("auth multi-tenant (login por email)", () => {
     expect(login.res.body.usuario).toEqual(me.body.usuario);
   });
 
+  it("/auth/me trae el nombre de la base, no el del token", async () => {
+    const login = await loginAs(app, { email: "admin@acme.com" });
+    const admin = await prisma.user.findFirst({ where: { email: "admin@acme.com" } });
+    await prisma.user.update({ where: { id: admin.id }, data: { username: "renombrado" } });
+
+    try {
+      const me = await request(app).get("/auth/me").set("Cookie", login.cookie);
+      expect(me.body.usuario.username).toBe("renombrado");
+    } finally {
+      await prisma.user.update({ where: { id: admin.id }, data: { username: admin.username } });
+    }
+  });
+
   it("emails distintos resuelven a tenants distintos", async () => {
     const acme = await loginAs(app, { email: "admin@acme.com" });
     const shopco = await loginAs(app, { email: "admin@shopco.com" });

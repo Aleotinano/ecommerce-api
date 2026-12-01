@@ -8,12 +8,16 @@ import {
   resendVerificationSchema,
 } from "../../schemas/auth.schema.js";
 import { verifyStoreToken } from "../../middleware/auth.js";
-import { loginLimiter, registerLimiter } from "../../middleware/rateLimit.js";
+import { loginLimiter, registerLimiter, resendVerificationLimiter } from "../../middleware/rateLimit.js";
+import { requireOpenSignup } from "../../middleware/signup.js";
 
 export const storeAuthRouter = Router();
 
 storeAuthRouter.post(
   "/register",
+  // Producción no usa cuentas de cliente (se compra como invitado): mismo cierre
+  // que el alta de tiendas hasta que haya SMTP.
+  requireOpenSignup,
   registerLimiter,
   validate({ body: customerRegisterSchema }),
   StoreAuthController.register
@@ -38,6 +42,7 @@ storeAuthRouter.get(
 
 storeAuthRouter.post(
   "/resend-verification",
+  resendVerificationLimiter,
   validate({ body: resendVerificationSchema }),
   StoreAuthController.resendVerification
 );

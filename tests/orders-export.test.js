@@ -200,7 +200,7 @@ describe("GET /orders/export", () => {
       .get("/orders/export")
       .set("Cookie", customerCookie);
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401);
   });
 });
 

@@ -5,18 +5,18 @@ import { app } from "../app.js";
 import { ProductModel } from "../services/productos.js";
 import { validateComboSelection } from "../services/combos.js";
 import { SALE_UNITS } from "../helpers/sale-unit.js";
-import { seedTenants, cookieFor } from "./helpers.js";
+import { seedTenants, cookieFor, bearerFor } from "./helpers.js";
 
 let acme;
 let adminCookie;
-let customerCookie;
+let customerHeaders;
 let jamon;
 let remera;
 
 beforeAll(async () => {
   ({ acme } = await seedTenants());
   adminCookie = cookieFor(acme.users.find((u) => u.role === "ADMIN"));
-  customerCookie = cookieFor(acme.users.find((u) => u.role === "CUSTOMER"));
+  customerHeaders = { "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acme.users.find((u) => u.role === "CUSTOMER")) };
 
   jamon = await ProductModel.create({
     tenantId: acme.id,
@@ -164,13 +164,13 @@ describe("saleUnitStep — de a cuánto suma el front", () => {
   });
 });
 
-describe("PUT /cart/:productId — fijar la cantidad", () => {
+describe("PUT /store/cart/:productId — fijar la cantidad", () => {
   it("fija una cantidad fraccionada de un producto por kilo", async () => {
-    await request(app).post("/cart/" + jamon.id).set("Cookie", customerCookie).send({});
+    await request(app).post("/store/cart/" + jamon.id).set(customerHeaders).send({});
 
     const res = await request(app)
-      .put("/cart/" + jamon.id)
-      .set("Cookie", customerCookie)
+      .put("/store/cart/" + jamon.id)
+      .set(customerHeaders)
       .send({ quantity: 1.75 });
 
     expect(res.status).toBe(200);
@@ -179,11 +179,11 @@ describe("PUT /cart/:productId — fijar la cantidad", () => {
   });
 
   it("rechaza una cantidad fraccionada en un producto por unidad", async () => {
-    await request(app).post("/cart/" + remera.id).set("Cookie", customerCookie).send({});
+    await request(app).post("/store/cart/" + remera.id).set(customerHeaders).send({});
 
     const res = await request(app)
-      .put("/cart/" + remera.id)
-      .set("Cookie", customerCookie)
+      .put("/store/cart/" + remera.id)
+      .set(customerHeaders)
       .send({ quantity: 2.5 });
 
     expect(res.status).toBe(400);
@@ -192,8 +192,8 @@ describe("PUT /cart/:productId — fijar la cantidad", () => {
 
   it("no deja fijar más que el stock", async () => {
     const res = await request(app)
-      .put("/cart/" + jamon.id)
-      .set("Cookie", customerCookie)
+      .put("/store/cart/" + jamon.id)
+      .set(customerHeaders)
       .send({ quantity: 999 });
 
     expect(res.status).toBe(409);
@@ -202,13 +202,13 @@ describe("PUT /cart/:productId — fijar la cantidad", () => {
 
   it("cantidad 0 borra la línea — es lo que manda un input que se vacía", async () => {
     const res = await request(app)
-      .put("/cart/" + jamon.id)
-      .set("Cookie", customerCookie)
+      .put("/store/cart/" + jamon.id)
+      .set(customerHeaders)
       .send({ quantity: 0 });
 
     expect(res.status).toBe(200);
 
-    const carrito = await request(app).get("/cart").set("Cookie", customerCookie);
+    const carrito = await request(app).get("/store/cart").set(customerHeaders);
     expect(carrito.body.products.find((p) => p.product.id === jamon.id)).toBeUndefined();
   });
 });

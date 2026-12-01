@@ -125,7 +125,7 @@ describe("la ruta es del mostrador", () => {
       .set("Cookie", customerCookie)
       .send({ ...CHECKOUT, items: [{ productId: galleta.id, quantity: 1 }] });
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401);
   });
 
   it("sin items no hay nada que vender", async () => {

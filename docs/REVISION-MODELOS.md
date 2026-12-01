@@ -139,3 +139,56 @@ nada.
 | T9 | ✅ | `logger.warn` con `tenantId` |
 
 **Bug del front encontrado de paso:** el checkout de la tienda muestra siempre los 3 métodos de pago y las 2 formas de entrega, sin mirar `paymentMethodsEnabled` / `fulfillmentMethodsEnabled` (que `/store/config` ya devuelve). El backend rechaza al confirmar. Va con la tarea 12.
+
+---
+
+## 2. `User` y `UserAddress`
+
+### Qué son
+
+- **`User`**: una sola tabla para las cuentas del panel (`ADMIN`, `STAFF`, `CASHIER`, `COURIER`) y los clientes de la tienda (`CUSTOMER`). El email y el username son únicos **por tienda**. El login del panel busca el email en todas las tiendas, así que `services/staff.js` exige además que el email de una cuenta del panel no se repita entre tiendas.
+- **`UserAddress`**: libreta de direcciones del cliente logueado, para prellenar el checkout. A lo sumo una por defecto por usuario (índice único parcial en la migración).
+
+### Quién los lee y quién los escribe
+
+| Superficie | Rutas | Archivo |
+|---|---|---|
+| Panel: sesión | `POST /auth/register` (cerrado en prod sin SMTP), `/auth/login`, `/auth/logout`, `GET /auth/me`, `/auth/verify-email`, `/auth/resend-verification` | `routes/users.js` → `services/users.js` |
+| Panel: equipo | `GET/POST /staff`, `PATCH /staff/:id`, `POST /staff/:id/password` (permiso `equipo`) | `routes/staff.js` → `services/staff.js` |
+| Tienda: sesión | `POST /store/auth/register`, `/login`, `/logout`, `GET /me`, `/verify-email`, `/resend-verification` | `routes/store/auth.js` |
+| Tienda: direcciones | CRUD `/store/addresses` (con login) | `routes/store/addresses.js` → `services/addresses.js` |
+| Alta de tienda | `node prisma/create-tenant.js` → `UserModel.register({ trusted: true })` | `prisma/create-tenant.js` |
+
+### Campos: uso real
+
+| Campo | Uso | Estado |
+|---|---|---|
+| `email`, `password` | login de panel y tienda | ✅ |
+| `username` | nombre visible en el panel (equipo, quién cobró) | ✅ |
+| `role` | permisos; se relee de la base en cada request con permiso | ✅ |
+| `phone` | prellenar el checkout del cliente logueado | ✅ (sin uso en prod: no hay cuentas de cliente) |
+| `emailVerified`, `emailVerificationTokenHash/ExpiresAt` | verificación por mail | ⏸ dormido: sin SMTP todo nace verificado |
+| `isActive` | desactivar a alguien del equipo sin borrarlo | ✅ (ver U5) |
+| `UserAddress.*` | libreta del cliente; bien acotada por `tenantId` + `userId` en cada query | ✅ (sin uso en prod: no hay cuentas de cliente) |
+
+### Problemas
+
+| # | Severidad | Problema | Dónde | Evidencia |
+|---|---|---|---|---|
+| U1 | **Alta** | **El token de un cliente de la tienda abría rutas del panel.** Tienda y panel firman con la misma clave y el mismo formato, y `verifyToken` no miraba el rol. Un cliente (el registro de la tienda está abierto y se auto-verifica) mandaba su token como cookie `access_token` y leía la config completa, el catálogo del panel, `/orders` y `/auth/me` | `middleware/auth.js` | [V] test que fallaba |
+| U2 | Media | **El registro de clientes está abierto en producción** y se auto-verifica sin SMTP, aunque producción no usa cuentas de cliente. Con U1 arreglado, una cuenta así solo ve lo suyo en la tienda: el riesgo es basura en la tabla, no acceso | `routes/store/auth.js:15` | [L] |
+| U3 | Media | **`/resend-verification` (panel y tienda) no tiene rate limit.** Hoy no manda nada porque todos están verificados; el día que se prenda el SMTP, cualquiera puede mandarle mails sin límite a una cuenta sin verificar | `routes/users.js:44`, `routes/store/auth.js:39` | [L] |
+| U4 | Baja | **El alta de tienda no chequea que el email del admin esté libre en otras tiendas**, como sí hace `staff.js`. Si se repite, el login del panel (`findFirst` sin orden) deja a una de las dos cuentas sin poder entrar | `services/users.js:84` | [L] |
+| U5 | Baja | Una cuenta desactivada sigue leyendo hasta 8 h en las rutas que solo piden `verifyToken` (GET de productos, categorías, promos, órdenes, config) | rutas sin `requirePermission` | [L]; es la tarea 14 del AUDIT |
+| U6 | Baja | `GET /auth/me` vuelve a verificar el JWT a mano (ya pasó por `verifyToken`) y devuelve `username`/`email` del token, que pueden estar viejos | `services/users.js:407` | [L] |
+
+### Estado (2026-12-01, rama `fix/revision-user`)
+
+| # | Estado | Cómo quedó |
+|---|---|---|
+| U1 | ✅ | `verifyToken` solo acepta roles del panel (`PANEL_ROLES`). Se borró el `/cart` del panel (no lo usaba nadie y era la entrada de los clientes; tarea 13 del AUDIT). Los tests de carrito pasaron a `/store/cart` y los de «un cliente no puede» esperan 401. Test: `tests/store-panel-auth-separation.test.js` |
+| U2 | ✅ | `POST /store/auth/register` lleva el mismo `requireOpenSignup` que el alta de tiendas |
+| U3 | ✅ | `resendVerificationLimiter` (3 por hora por email) en los dos `/resend-verification` |
+| U4 | ✅ | `UserModel.register` llama a `assertPanelEmailAvailable`; el test que fijaba el email repetido ahora espera 409 `EMAIL_TAKEN` |
+| U5 | → tarea 14 | Va con las lecturas del panel con permiso |
+| U6 | ✅ | `/auth/me` lee `username` y `email` de la base. Test en `tests/auth.test.js` |

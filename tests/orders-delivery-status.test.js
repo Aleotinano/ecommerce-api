@@ -3,7 +3,7 @@ import request from "supertest";
 import prisma from "../lib/prisma.js";
 import { app } from "../app.js";
 import { OrderModel } from "../services/orders/index.js";
-import { seedTenants, cookieFor } from "./helpers.js";
+import { seedTenants, cookieFor, bearerFor } from "./helpers.js";
 
 let acme;
 let acmeAdmin;
@@ -129,7 +129,7 @@ describe("deliveryStatus (derivado, sin columna ni enum propio)", () => {
 
   it("el cliente también lo ve: viaja en `customerOrderView`, no solo en la del staff", async () => {
     // Dueña de la orden es la CUSTOMER, no el admin: así se ejercita la rama
-    // `customerOrderView` de `GET /orders/:id`, no la de staff.
+    // `customerOrderView` (la que sirve `GET /store/orders/:id`), no la de staff.
     const order = await createOrder({
       userId: acmeCustomer.id,
       fulfillmentMethod: "DELIVERY",
@@ -137,8 +137,9 @@ describe("deliveryStatus (derivado, sin columna ni enum propio)", () => {
     });
 
     const res = await request(app)
-      .get(`/orders/${order.id}`)
-      .set("Cookie", cookieFor(acmeCustomer));
+      .get(`/store/orders/${order.id}`)
+      .set("X-Tenant-Slug", acme.slug)
+      .set("Authorization", bearerFor(acmeCustomer));
 
     // El campo sale del bloque compartido `fulfillmentOf` — igual que
     // `addressText` o `deliveryFee`, no se filtra como `contactPhone`.

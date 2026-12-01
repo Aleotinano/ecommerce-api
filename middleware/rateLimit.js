@@ -131,7 +131,8 @@ let generalStore,
   browserReadStore,
   orderTrackStore,
   guestCheckoutStore,
-  movementSyncStore;
+  movementSyncStore,
+  resendVerificationStore;
 
 try {
   generalStore = createStore("rl:general:");
@@ -185,6 +186,12 @@ try {
   guestCheckoutStore = createStore("rl:checkout:");
 } catch {
   guestCheckoutStore = undefined;
+}
+
+try {
+  resendVerificationStore = createStore("rl:resend:");
+} catch {
+  resendVerificationStore = undefined;
 }
 
 try {
@@ -291,6 +298,20 @@ export const registerLimiter = rateLimit({
   // tests que no tienen nada que ver con rate limiting, y la única forma de
   // seguir era borrar la clave a mano. Ningún test cubre este limiter (los 429
   // que sí se testean son los cost-guard del LLM).
+  skip: () => DEFAULTS.NODE_ENV === "test",
+});
+
+// Reenvío del mail de verificación: por email y no por IP, porque lo que se protege
+// es la casilla de destino. Hoy no sale nada (sin SMTP todos nacen verificados);
+// el día que se prenda, sin esto cualquiera bombardea una casilla sin verificar.
+export const resendVerificationLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 3,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => req.body?.email?.toLowerCase() || ipKeyGenerator(req.ip),
+  store: resendVerificationStore,
+  handler: rateLimitHandler,
   skip: () => DEFAULTS.NODE_ENV === "test",
 });
 

@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import { DEFAULTS } from "../config.js";
+import { PANEL_ROLES } from "../lib/permissions.js";
 
 // Solo Bearer: `access_token` es la cookie del PANEL. Caer a ella dejaba a un admin
 // con el panel abierto navegando su tienda como si fuera un cliente logueado.
@@ -27,6 +28,15 @@ export const verifyToken = (req, res, next) => {
     if (!decoded.tenantId) {
       return res.status(401).json({
         message: "Token sin tenant",
+      });
+    }
+
+    // Tienda y panel firman con la misma clave: sin esto, el token de un cliente
+    // de la tienda puesto como cookie entraba a las rutas del panel que no piden
+    // un permiso puntual.
+    if (!PANEL_ROLES.includes(decoded.role)) {
+      return res.status(401).json({
+        message: "Debes iniciar sesión",
       });
     }
 

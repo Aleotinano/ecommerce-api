@@ -144,7 +144,7 @@ el `export` es seguro y no cambia comportamiento.
 |---|---|---|---|---|
 | b1 | **El precio del carrito se calcula dos veces.** `GET /store/cart` reimplementa el descuento por promo en el controller y no devuelve total; el checkout lo calcula en `priceItems`. Si las dos fórmulas se separan, el cliente ve un precio y paga otro | `controllers/cart.js:28-80` vs `services/orders/internal/pricing.js:61-150`. Ya existe `previewCartTotal` (`services/orders/use-cases/preview.js`) que reusa `priceItems` | Medio | [L] |
 | b2 | El front tiene que **sumar el total a mano** (`front-md-guia/FRONTEND_CHECKOUT.md:114`): tercera copia de la fórmula, en otro repo | front | Medio | [L] |
-| b3 | **Carrito del panel (`/cart`) huérfano.** El mostrador pasa `items` explícitos y "el carrito del admin no tiene nada que ver" (`services/orders/use-cases/create.js:46-49`), pero `routes/cart.js` sigue montado (`app.js:91`) | `routes/cart.js`, `controllers/cart.js` (compartido con `/store/cart`) | Bajo | [L]; uso desde el panel *no verificado* |
+| b3 ✅ | **Carrito del panel (`/cart`) huérfano** (borrado 2026-12-01). El mostrador pasa `items` explícitos y "el carrito del admin no tiene nada que ver" (`services/orders/use-cases/create.js:46-49`), pero `routes/cart.js` sigue montado (`app.js:91`) | `routes/cart.js`, `controllers/cart.js` (compartido con `/store/cart`) | Bajo | [L]; uso desde el panel *no verificado* |
 | b4 | `services/orders/archive.js` solo se dispara al **cerrar caja** (`services/cash-register/use-cases/session.js:173`). Con caja apagada, las órdenes terminadas no se archivan nunca y el tablero crece sin límite | `services/orders/archive.js:62` | Medio para el MVP | [L] |
 | b5 | `controllers/orders.js` (1079 l.) arma 5 vistas distintas de una orden (cliente, staff, lista, mostrador, tracking) con helpers locales (`fulfillmentOf`, `comboOf`, `serviceBookingOf`, …). Es lógica de presentación en el controller, no duplicada, pero difícil de seguir | `controllers/orders.js:1-275` | Bajo | [L] |
 | b6 | El webhook de MercadoPago no es idempotente: un reintento con la orden todavía no `COMPLETED` registra el cobro de nuevo [R#5] | `services/mercadopago.js:110-160` | Bajo (MP apagado) | [L] |
@@ -349,7 +349,7 @@ importa: seguridad y herramientas primero, porque todo lo demás se apoya en los
 
 | # | Tarea | Días | Hecho cuando |
 |---|---|---|---|
-| 13 | Desmontar `/cart` del panel si el front no lo usa (b3) | 0,5 | Grep en el front sin llamadas; ruta fuera de `app.js` |
+| 13 ✅ | Desmontar `/cart` del panel si el front no lo usa (b3) | 0,5 | Grep en el front sin llamadas; ruta fuera de `app.js` |
 | 14 | Lecturas del panel con permiso (`catalogo`/`ordenes`) en productos, categorías y promos | 0,5 | Un COURIER recibe 403 |
 | 15 | Cambio de tipo de producto con carritos vivos: 409 o limpieza [R#45] | 1 | Test |
 | 16 | Revisar en el panel el ciclo completo de una orden de tienda: revisar → confirmar transferencia → preparar → completar, con seña y sin seña | 1 | Checklist E2E manual escrito en `docs/` |

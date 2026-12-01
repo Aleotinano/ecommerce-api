@@ -32,12 +32,12 @@ describe("POST /couriers — alta de repartidor", () => {
     expect(res.status).toBe(401);
   });
 
-  it("CUSTOMER no puede crear → 403", async () => {
+  it("CUSTOMER no puede crear → 401", async () => {
     const res = await request(app)
       .post("/couriers")
       .set("Cookie", cookieFor(acmeCustomer))
       .send({ name: "Juan", phone: "2644123456" });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401);
   });
 
   it("ADMIN crea un repartidor, el teléfono queda normalizado", async () => {

@@ -18,6 +18,7 @@ import { logger } from "../lib/logger.js";
 import jwt from "jsonwebtoken";
 import { DEFAULTS } from "../config.js";
 import { TENANT_NAME_SELECT, tenantDisplayName } from "../helpers/tenant-name.js";
+import { assertPanelEmailAvailable } from "./staff.js";
 
 const log = logger.child({ module: "users" });
 
@@ -102,6 +103,10 @@ export const UserModel = {
         suggestions,
       });
     }
+
+    // El login del panel busca el email en todas las tiendas: repetido, una de las
+    // dos cuentas no podría entrar nunca. Mismo chequeo que el alta del equipo.
+    await assertPanelEmailAvailable(prisma, email);
 
     // Antes de la transacción: un nombre de perfil inválido tiene que fallar sin
     // haber creado el tenant a medias.
@@ -420,7 +425,14 @@ export const UserModel = {
     // tiene que mostrar el menú nuevo sin esperar a que venza la sesión.
     const user = await prisma.user.findFirst({
       where: { id: decoded.id, tenantId: decoded.tenantId },
-      select: { role: true, isActive: true, tenant: { select: { slug: true } } },
+      // username y email también de la base: los del token quedan viejos si cambian.
+      select: {
+        username: true,
+        email: true,
+        role: true,
+        isActive: true,
+        tenant: { select: { slug: true } },
+      },
     });
 
     if (!user || !user.isActive) {
@@ -429,8 +441,8 @@ export const UserModel = {
 
     return {
       id: decoded.id,
-      username: decoded.username,
-      email: decoded.email,
+      username: user.username,
+      email: user.email,
       role: user.role,
       permissions: permissionsOf(user.role),
       tenantId: decoded.tenantId,

@@ -92,7 +92,7 @@ describe("GET /couriers/:id/route", () => {
     expect(res.status).toBe(401);
   });
 
-  it("CUSTOMER logueado → 403: la hoja de ruta es de todo el tenant, no de quien pregunta", async () => {
+  it("CUSTOMER logueado → 401: la hoja de ruta es de todo el tenant, no de quien pregunta", async () => {
     const courier = await createCourier();
     const entrega = await createOrder({ addressLat: CERCA.lat, addressLng: CERCA.lng });
     await dispatchTo(entrega.id, courier.id);
@@ -105,7 +105,7 @@ describe("GET /couriers/:id/route", () => {
     // una cookie válida. Sin `requirePermission` este endpoint le entregaría el
     // domicilio, el teléfono y cuánto se le cobra a TODOS los clientes del
     // negocio: la misma razón por la que `GET /orders/all` exige staff.
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401);
   });
 
   it("repartidor de otro tenant → 404 COURIER_NOT_FOUND", async () => {

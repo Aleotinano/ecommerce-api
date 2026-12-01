@@ -130,3 +130,30 @@ describe("reenvío de verificación del panel", () => {
     expect(fila.emailVerificationTokenHash).toBeNull();
   });
 });
+
+describe("el token de la tienda no abre el panel", () => {
+  // Panel y tienda firman con la misma clave y el mismo formato: un cliente que se
+  // registró en la tienda podía mandar su token como cookie del panel.
+  async function clienteComoCookieDelPanel() {
+    const { token } = await storeLoginAs(app, {
+      slug: acme.slug,
+      email: acmeCustomer.email,
+    });
+    return `access_token=${token}`;
+  }
+
+  it.each([
+    `/tenant-config/:tenantId`,
+    "/products",
+    "/orders",
+    "/auth/me",
+  ])("GET %s con el token de un cliente → 401", async (ruta) => {
+    const cookie = await clienteComoCookieDelPanel();
+
+    const res = await request(app)
+      .get(ruta.replace(":tenantId", String(acme.id)))
+      .set("Cookie", cookie);
+
+    expect(res.status).toBe(401);
+  });
+});

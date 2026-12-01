@@ -137,6 +137,6 @@ describe("GET /orders/counts", () => {
       .get("/orders/counts")
       .set("Cookie", customerCookie);
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401);
   });
 });

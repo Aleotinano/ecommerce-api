@@ -9,6 +9,9 @@ import { isSmtpConfigured } from "../lib/mailer.js";
  * cree una tienda con panel propio en un request. Se abre sola el día que haya SMTP,
  * porque ahí la verificación por mail vuelve a ser real.
  *
+ * Cubre también el registro de clientes de la tienda: producción no usa cuentas de
+ * cliente (se compra como invitado) y sin SMTP también se auto-verifican.
+ *
  * Fuera de producción queda abierta: es como se crean tiendas en local y en los tests.
  */
 export function requireOpenSignup(_req, _res, next) {
@@ -16,7 +19,7 @@ export function requireOpenSignup(_req, _res, next) {
 
   next(
     createError(
-      "El registro de tiendas no está abierto",
+      "El registro no está abierto",
       "SIGNUP_CLOSED",
       404
     )

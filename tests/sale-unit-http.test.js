@@ -3,7 +3,7 @@ import request from "supertest";
 import prisma from "../lib/prisma.js";
 import { app } from "../app.js";
 import { ProductModel } from "../services/productos.js";
-import { seedTenants, cookieFor } from "./helpers.js";
+import { seedTenants, cookieFor, bearerFor } from "./helpers.js";
 
 let acme;
 let acmeAdmin;
@@ -73,16 +73,16 @@ describe("La unidad de venta viaja plana en las respuestas", () => {
 // Las respuestas CORTAS de confirmación devuelven una cantidad suelta, sin el bloque
 // `product` de la línea. Sin la unidad, el toast de "agregado" dice "3" para 3 kg.
 describe("Respuestas de confirmación del carrito", () => {
-  let customerCookie;
+  let customerHeaders;
 
   beforeAll(() => {
-    customerCookie = cookieFor(acme.users.find((u) => u.role === "CUSTOMER"));
+    customerHeaders = { "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acme.users.find((u) => u.role === "CUSTOMER")) };
   });
 
-  it("POST /cart/:productId trae la unidad al lado de la cantidad", async () => {
+  it("POST /store/cart/:productId trae la unidad al lado de la cantidad", async () => {
     const res = await request(app)
-      .post("/cart/" + jamonId)
-      .set("Cookie", customerCookie)
+      .post("/store/cart/" + jamonId)
+      .set(customerHeaders)
       .send({});
 
     expect(res.status).toBe(201);
@@ -91,12 +91,12 @@ describe("Respuestas de confirmación del carrito", () => {
     expect(res.body.data.saleUnitLabel).toBe("kg");
   });
 
-  it("PATCH /cart/:productId rotula la cantidad restante", async () => {
-    await request(app).post("/cart/" + jamonId).set("Cookie", customerCookie).send({});
+  it("PATCH /store/cart/:productId rotula la cantidad restante", async () => {
+    await request(app).post("/store/cart/" + jamonId).set(customerHeaders).send({});
 
     const res = await request(app)
-      .patch("/cart/" + jamonId)
-      .set("Cookie", customerCookie)
+      .patch("/store/cart/" + jamonId)
+      .set(customerHeaders)
       .send({});
 
     expect(res.status).toBe(200);

@@ -72,9 +72,10 @@ Implementado end-to-end (commit `4fba8fd`) para permitir agregar al carrito sin 
 
 ## Endpoints
 
-### `routes/cart.js` (montado en `/cart`, auth `verifyToken`) y `routes/store/cart.js` (auth `optionalStoreAuth` + `resolveCartOwner`, admite invitado)
-Mismo `controllers/cart.js` para ambas superficies. Solo la superficie storefront admite invitado —
-el backoffice (`routes/cart.js`) sigue exigiendo `verifyToken` (sesión de staff/admin).
+### `routes/store/cart.js` (auth `optionalStoreAuth` + `resolveCartOwner`, admite invitado)
+El carrito solo existe en la tienda. El `/cart` del panel (`routes/cart.js`) se borró el 2026-12-01:
+el panel no lo usaba (el mostrador manda `items` explícitos) y era la puerta por la que un token de
+cliente entraba a rutas del panel.
 
 | Método | Ruta | Qué hace |
 | --- | --- | --- |
