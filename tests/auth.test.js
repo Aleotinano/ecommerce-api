@@ -52,6 +52,16 @@ describe("auth multi-tenant (login por email)", () => {
     expect(me.body.tenant.slug).toBe("acme");
   });
 
+  // El panel guarda `usuario` del login como sesión y recién lo reemplaza con
+  // `/auth/me` al recargar: si faltan campos, las pantallas que los leen (la
+  // Configuración, con `tenantId`) quedan rotas hasta ese F5.
+  it("el usuario del login es el mismo que devuelve /auth/me", async () => {
+    const login = await loginAs(app, { email: "admin@acme.com" });
+    const me = await request(app).get("/auth/me").set("Cookie", login.cookie);
+
+    expect(login.res.body.usuario).toEqual(me.body.usuario);
+  });
+
   it("emails distintos resuelven a tenants distintos", async () => {
     const acme = await loginAs(app, { email: "admin@acme.com" });
     const shopco = await loginAs(app, { email: "admin@shopco.com" });

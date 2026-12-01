@@ -120,6 +120,9 @@ export class usersController {
             id: user.id,
             email: user.email,
             permissions: permissionsOf(user.role),
+            // El panel guarda este objeto como sesión hasta el próximo /auth/me:
+            // sin tenantId, Configuración no carga justo después de entrar.
+            tenantId: user.tenantId,
           },
           tenant: { slug: tenant.slug },
         });
