@@ -34,7 +34,7 @@ export function getProductPrice(variant, product) {
  * Stock efectivo de una línea, según el tipo de producto. `null` = no hay stock que
  * validar ni descontar:
  * - COMBO: `null` — no tiene stock propio, se valida/descuenta sobre los componentes
- *   elegidos (ver services/combos.js, services/orders/internal/pricing.js).
+ *   elegidos (ver modules/catalog/combos/combos.service.js, services/orders/internal/pricing.js).
  * - SERVICIO: `null` — lo que se vende es un turno, no una unidad de inventario. La
  *   columna `ProductVariant.stock` de sus variantes existe (es NOT NULL) pero no
  *   significa nada: queda en 0 y nadie la lee.

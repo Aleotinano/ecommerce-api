@@ -1,12 +1,12 @@
-import { CategoryModel } from "../services/categories.js";
+import { CategoryModel } from "./categories.service.js";
 import {
   deleteCloudinaryImage,
   uploadImageToCloudinary,
-} from "../shared/imageManager.js";
+} from "../../../shared/imageManager.js";
 import {
   cleanupUploadedImage,
   getUploadedImageFile,
-} from "../shared/middleware/upload.js";
+} from "../../../shared/middleware/upload.js";
 
 const CATEGORY_IMAGE_ENTITY = "categories";
 

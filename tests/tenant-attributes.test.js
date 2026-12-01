@@ -4,8 +4,8 @@ import prisma from "../shared/prisma.js";
 import { app } from "../app.js";
 import { hashPassword } from "../shared/password.js";
 import { seedTenants, cookieFor } from "./helpers.js";
-import { ProductModel } from "../services/productos.js";
-import { VariantModel } from "../services/variants.js";
+import { ProductModel } from "../modules/catalog/products/products.service.js";
+import { VariantModel } from "../modules/catalog/products/variants.service.js";
 import { TenantAttributeModel } from "../modules/tenants/tenant-attributes.service.js";
 
 // Tenant nuevo SIN catálogo de atributos (el caso "mesa dulce" del onboarding).

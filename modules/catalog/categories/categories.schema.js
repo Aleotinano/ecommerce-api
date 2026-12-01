@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PRODUCT_TYPES } from "./product.schema.js";
+import { PRODUCT_TYPES } from "../products/products.schema.js";
 
 const categoryType = z.enum(PRODUCT_TYPES, {
   invalid_type_error: "Tipo de categoría inválido",

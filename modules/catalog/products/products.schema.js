@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { createVariant } from "./variant.schema.js";
-import { SUGGESTION_ANGLES } from "./content-suggestion.schema.js";
+import { createVariant } from "./variants.schema.js";
+import { SUGGESTION_ANGLES } from "../../../schemas/content-suggestion.schema.js";
 // Módulo PURO (sin DB ni red): importarlo desde un schema no arrastra nada.
-import { SALE_UNITS } from "../shared/sale-unit.js";
+import { SALE_UNITS } from "../../../shared/sale-unit.js";
 
 // Tope de la descripción de un producto. 600 y no 400 porque hay cartas que meten la
 // ficha nutricional dentro de la descripción (Punto Healthy: "PROTEÍNA 24G | GRASA 3G

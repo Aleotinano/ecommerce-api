@@ -1,21 +1,21 @@
 import { Router } from "express";
-import { productsController } from "../controllers/productos.js";
-import { requirePermission } from "../modules/auth/permission.middleware.js";
-import { PERMISSIONS } from "../modules/auth/permissions.js";
-import { verifyToken } from "../modules/auth/auth.middleware.js";
-import { validate } from "../shared/middleware/validate.js";
+import { productsController } from "./products.controller.js";
+import { requirePermission } from "../../auth/permission.middleware.js";
+import { PERMISSIONS } from "../../auth/permissions.js";
+import { verifyToken } from "../../auth/auth.middleware.js";
+import { validate } from "../../../shared/middleware/validate.js";
 import {
   normalizeMultipartBody,
   requireBodyOrImage,
   uploadImage,
-} from "../shared/middleware/upload.js";
+} from "../../../shared/middleware/upload.js";
 import {
   assignProductCategory,
   createProduct,
   productQuery,
   updateProduct,
-} from "../schemas/product.schema.js";
-import { validateId } from "../shared/schemas/id.schema.js";
+} from "./products.schema.js";
+import { validateId } from "../../../shared/schemas/id.schema.js";
 
 export const productosRouter = Router();
 

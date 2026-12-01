@@ -24,8 +24,8 @@
  *    hora, para quién— que el bot no sabe tomar todavía. Ver
  *    docs/servicios/dominio/Servicios.md.
  */
-import { ProductModel } from "../productos.js";
-import { CategoryModel } from "../categories.js";
+import { ProductModel } from "../../modules/catalog/products/products.service.js";
+import { CategoryModel } from "../../modules/catalog/categories/categories.service.js";
 import { OrderModel } from "../orders/index.js";
 import { TenantAttributeModel } from "../../modules/tenants/tenant-attributes.service.js";
 import { getProductPrice, resolveVariantForProduct } from "../../shared/price.js";

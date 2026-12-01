@@ -73,7 +73,7 @@ re-armando la whitelist solo si dejó de coincidir con la carta.
 
 El backend ofrece dos formas de armar un combo y **no se pueden mezclar en el mismo
 combo**: si hay reglas de categoría, `comboMinItems`/`comboMaxItems` se derivan de ellas e
-ignoran las standalone (`deriveComboRange`, `services/productos.js`), así que el total
+ignoran las standalone (`deriveComboRange`, `modules/catalog/products/products.service.js`), así que el total
 quedaría mal y ninguna selección entraría. `planCombo` elige uno por combo:
 
 | Patrón | Cuándo | Combos |
@@ -136,12 +136,12 @@ ve la orden antes de producirla, pero la validación server-side no lo impide.
 1. `ComboAllowedProduct.allowedVariantId Int?` — null = cualquier variante (comportamiento
    actual, sin migración de datos); con valor = solo esa. Mismo criterio de "opcional que
    no rompe lo existente" que se usó para `compareAtPrice`.
-2. `validateComboSelection` (`services/combos.js`): al resolver la variante de cada línea,
+2. `validateComboSelection` (`modules/catalog/combos/combos.service.js`): al resolver la variante de cada línea,
    si la regla trae `allowedVariantId` y no coincide → `COMBO_VARIANT_NOT_ALLOWED`. Es el
    único punto de validación (lo comparten carrito y orden).
 3. `getComboOptions`: filtrar `variants[]` del producto permitido a la variante fijada,
    para que el panel del combo no ofrezca lo que el server va a rechazar.
-4. `schemas/product.schema.js`: `allowedVariantId` opcional en `comboOption` y en los
+4. `modules/catalog/products/products.schema.js`: `allowedVariantId` opcional en `comboOption` y en los
    miembros de `comboCategoryOption` (`productIds` pasaría a admitir
    `{ productId, variantId }`).
 5. En el seed: `build-menu.js` ya emite `variantesReferenciadas` por combo y las imprime;
@@ -155,7 +155,7 @@ fija variante ya no es intercambiable con otra del grupo.
 - **La ficha nutricional** ("PROTEÍNA 24G | GRASA 3G | …", la línea amarilla de la carta)
   no tiene campo propio: va concatenada al final de `description`, con el prefijo
   `VALORES POR UNIDAD —` cuando los macros son de una pieza y no del pack. Por eso el tope
-  de `description` pasó de 400 a 600 en `schemas/product.schema.js` (la columna es `text`;
+  de `description` pasó de 400 a 600 en `modules/catalog/products/products.schema.js` (la columna es `text`;
   el límite era de UI).
 - **Descripción por variante**: el pack x6 de *Detox Deluxe frío* tiene su propio texto en
   la carta ("6 días consecutivos…") y `ProductVariant` no tiene `description`. Se perdió;

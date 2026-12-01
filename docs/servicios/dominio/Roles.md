@@ -55,7 +55,7 @@ la pantalla de Despacho y los endpoints que usa, estén en `/orders` o en `/cour
 - **Login del panel** (`UserModel.login`): entran los `PANEL_ROLES`. Una cuenta desactivada no entra
   (403 `ACCOUNT_DISABLED`), y solo lo dice con la contraseña correcta — si no, confirmaría que la
   cuenta existe.
-- Los chequeos inline que quedaban (`controllers/orders.js#getById`, `controllers/productos.js#getAll`)
+- Los chequeos inline que quedaban (`controllers/orders.js#getById`, `modules/catalog/products/products.controller.js#getAll`)
   usan `can(role, …)`.
 
 ## Modelo de datos

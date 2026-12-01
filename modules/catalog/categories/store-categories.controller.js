@@ -1,4 +1,4 @@
-import { CategoryModel } from "../../services/categories.js";
+import { CategoryModel } from "./categories.service.js";
 
 export class StoreCategoriesController {
   static async getAll(req, res, next) {

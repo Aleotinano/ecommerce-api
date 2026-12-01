@@ -3,7 +3,7 @@ import { createError } from "../../shared/error.js";
 
 /**
  * `client` es `prisma` o un cliente de transacción — mismo patrón que
- * `getDiscountTiersByProduct` (services/discounts.js), para poder llamarse tanto
+ * `getDiscountTiersByProduct` (modules/catalog/discounts/discounts.service.js), para poder llamarse tanto
  * dentro de una tx de checkout como fuera de ella.
  */
 export async function getDeliveryTiers(client, tenantId) {
@@ -18,7 +18,7 @@ export async function getDeliveryTiers(client, tenantId) {
  * Valida el SET COMPLETO de escalones antes de reemplazarlo: la invariante
  * ("maxKm creciente, price creciente, sin duplicados") es una propiedad del
  * conjunto, no de la fila — con altas/bajas una por una habría estados
- * intermedios inválidos. Molde: `validateTiers` en services/discounts.js.
+ * intermedios inválidos. Molde: `validateTiers` en modules/catalog/discounts/discounts.service.js.
  */
 function validateTiers(tiers) {
   const seenMaxKm = new Set();

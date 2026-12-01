@@ -29,7 +29,7 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
   precio del kilo y un `quantity = 1.5` son kilo y medio. Vive en `Product` y no en
   `ProductVariant` porque las variantes son presentaciones del MISMO producto y todas se pesan
   igual. Un **COMBO es siempre `UNIT`** (su precio es fijo por combo, no por kilo de combo): lo
-  rechaza `schemas/product.schema.js`, lo fuerza `ProductModel` y lo garantiza el CHECK
+  rechaza `modules/catalog/products/products.schema.js`, lo fuerza `ProductModel` y lo garantiza el CHECK
   `Product_combo_sale_unit_check`. Cambiar la unidad de un producto ya cargado **no convierte
   precio ni stock** — son datos cargados, no derivados, mismo criterio que `compareAtPrice`.
 - **Una sola unidad canónica por dimensión.** No existe `GRAM`: medio kilo es `0.5` con `KG`. Tener
@@ -73,7 +73,7 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
 > `3264.0000000000005`, y si un solo sitio redondeara distinto que el total, los subtotales de una
 > pantalla dejarían de sumar lo que se cobró. Dos tolerancias acompañan: `MONEY_EPS` en la
 > comparación de envío gratis (`services/delivery/pricing.js`) y `QTY_EPS` en el escalón de promo
-> (`services/discounts.js`).
+> (`modules/catalog/discounts/discounts.service.js`).
 
 > [!note] `saleUnitLabel` y `saleUnitStep` son campos COMPUTADOS, no columnas
 > `shared/prisma.js` extiende el cliente (`$extends` → `result`) para que todo producto que salga de
@@ -82,7 +82,7 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
 > Es el primer `$extends` del repo y existe para que las siete consultas que devuelven el catálogo
 > —y la octava que se agregue— lo traigan sin que nadie se acuerde. **Dos cosas que no cubre**: un
 > `select` explícito es una lista cerrada y hay que pedirle los dos campos a mano (ver
-> `services/variants.js`), y los payloads que se arman campo por campo usan `saleUnitLabel()` del
+> `modules/catalog/products/variants.service.js`), y los payloads que se arman campo por campo usan `saleUnitLabel()` del
 > helper (`controllers/orders.js`, `controllers/cart.js`, `services/chat/tools.js`,
 > `shared/whatsapp-link.js`). **Una regla nueva**: un producto leído por Prisma no se puede reusar como
 > `data` de un write — `update({ data: { ...product } })` explota con "Unknown arg saleUnitLabel".
@@ -96,13 +96,13 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
 
 ## Reglas de negocio / invariantes
 - **`type` es requerido al crear** (`POST /products`) y determina qué más es válido/requerido —
-  validado tanto en `schemas/product.schema.js` como en `ProductModel.create`:
+  validado tanto en `modules/catalog/products/products.schema.js` como en `ProductModel.create`:
   - `PRODUCTO` — tres vías de alta: `variants` vacío (**alta en 2 pasos**: producto "vacío" → agregar
     la variante principal después vía `/variants/:productId`); `variants` con al menos una (la
     primera queda `isDefault`); o **atajo de 1 paso**: `price`+`stock` sueltos a nivel raíz del body
     (sin mandar `variants[]`) para que el service arme automáticamente la variante default en el
-    mismo request (`services/productos.js`: `effectiveVariants = variants.length > 0 ? variants :
-    price !== undefined ? [{ price, stock }] : []`; `schemas/product.schema.js` lo documenta como
+    mismo request (`modules/catalog/products/products.service.js`: `effectiveVariants = variants.length > 0 ? variants :
+    price !== undefined ? [{ price, stock }] : []`; `modules/catalog/products/products.schema.js` lo documenta como
     "atajo de alta en 1 paso"). Las `attributes` de cada variante embebida (de cualquiera de las tres
     vías) se validan contra el catálogo del tenant (`buildVariantsWithSku` →
     `TenantAttributeModel.validateAttributes`, ver [[Variantes]]).
@@ -131,7 +131,7 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
 
 ## Endpoints
 
-### Backoffice — `routes/productos.js` (montado en `/products`, auth `verifyToken`)
+### Backoffice — `modules/catalog/products/products.routes.js` (montado en `/products`, auth `verifyToken`)
 
 | Método | Ruta | Qué hace | Auth / rol |
 | --- | --- | --- | --- |
@@ -145,7 +145,7 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
 | PATCH | `/:id` | Edita campos + imagen; `requireBodyOrImage` exige al menos uno; `type` dispara transición | `ADMIN` / `STAFF` |
 | DELETE | `/:id` | Borra producto (cascade sobre variantes) + imagen de Cloudinary | `ADMIN` / `STAFF` |
 
-### Storefront — `routes/store/products.js` (auth `optionalStoreAuth`, público con datos enriquecidos si hay sesión)
+### Storefront — `modules/catalog/products/store-products.routes.js` (auth `optionalStoreAuth`, público con datos enriquecidos si hay sesión)
 
 | Método | Ruta | Qué hace |
 | --- | --- | --- |
@@ -154,7 +154,7 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
 | GET | `/:id` | Detalle público |
 | GET | `/:id/combo-options` | Whitelist del combo, público |
 
-Validación de payload: `schemas/product.schema.js` (`createProduct`, `updateProduct`,
+Validación de payload: `modules/catalog/products/products.schema.js` (`createProduct`, `updateProduct`,
 `assignProductCategory`, `productQuery`). `createProduct` usa `.superRefine` para las reglas
 condicionales por `type`; `updateProduct` es más permisivo (no conoce el `type` actual en DB) y deja
 que `ProductModel.edit` valide contra el estado existente.

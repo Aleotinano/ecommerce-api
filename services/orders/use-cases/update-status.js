@@ -5,7 +5,7 @@
  */
 import prisma from "../../../shared/prisma.js";
 import { createError } from "../../../shared/error.js";
-import { invalidateProductsCache } from "../../productos.js";
+import { invalidateProductsCache } from "../../../modules/catalog/products/products.service.js";
 import { assertCanProduce, assertTransition, PRODUCTION_STATUSES } from "../state.js";
 import { getStatusMeta } from "../statuses.js";
 import { orderItemsInclude } from "../internal/query.js";

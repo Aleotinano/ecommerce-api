@@ -46,14 +46,14 @@ el setup más adelante, cuando aparezca la primera necesidad real.
 
 ## Reglas de negocio / invariantes
 - **Solo productos `type = PRODUCTO` admiten variantes**: `createVariant`/`editVariant` rechazan con
-  `400 PRODUCT_IS_COMBO` si el producto es un combo (`services/variants.js`).
+  `400 PRODUCT_IS_COMBO` si el producto es un combo (`modules/catalog/products/variants.service.js`).
 - **`attributes` se valida contra el catálogo del tenant** en el service
   (`TenantAttributeModel.validateAttributes`, `modules/tenants/tenant-attributes.service.js`): toda key debe existir
   (`400 UNKNOWN_ATTRIBUTE`, con `details.validKeys`), los valores se trimean (1–80 chars) y si el
   atributo es `COLOR` se exige HEX (`400 INVALID_ATTRIBUTE_VALUE`). El objeto se **normaliza**: keys
   en minúsculas y en el orden de `position` del catálogo — así el orden de inserción JSON es estable
   y downstream (título de MercadoPago, vistas del bot) puede usar `Object.values()` sin conocer el
-  catálogo. Zod (`schemas/variant.schema.js` + `modules/tenants/tenant-attributes.schema.js`) solo valida el
+  catálogo. Zod (`modules/catalog/products/variants.schema.js` + `modules/tenants/tenant-attributes.schema.js`) solo valida el
   shape; la semántica es del service porque depende del tenant.
 - **En `editVariant`, `attributes` reemplaza el objeto completo** (semántica PUT del campo, no merge
   por key).
@@ -67,7 +67,7 @@ el setup más adelante, cuando aparezca la primera necesidad real.
 
 ## Endpoints
 
-### `routes/variants.js` (montado en `/variants`)
+### `modules/catalog/products/variants.routes.js` (montado en `/variants`)
 
 | Método | Ruta | Qué hace | Auth / rol |
 | --- | --- | --- | --- |
@@ -89,7 +89,7 @@ El storefront no necesita endpoint propio: el catálogo (labels + tipos + valore
 ## Dependencias
 - [[Productos]] — el producto padre determina si admite variantes (`type = PRODUCTO`); las variantes
   embebidas en `POST/PATCH /products` pasan por la misma validación de atributos
-  (`buildVariantsWithSku` en `services/productos.js`).
+  (`buildVariantsWithSku` en `modules/catalog/products/products.service.js`).
 - [[Carrito]] y [[Órdenes]] — `variantId` en las líneas de tipo PRODUCTO; las respuestas exponen
   `attributes` de la variante (resuelto por join, no snapshot).
 - [[Combos]] — un producto PRODUCTO puede ser componente permitido de un combo; la selección lleva

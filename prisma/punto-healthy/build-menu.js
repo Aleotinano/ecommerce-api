@@ -56,7 +56,7 @@ const ATRIBUTOS = {
   Sabor: "sabor",
 };
 
-// Tope de `description` en schemas/product.schema.js. Se chequea acá para que el
+// Tope de `description` en modules/catalog/products/products.schema.js. Se chequea acá para que el
 // catálogo no se cargue con textos que después el admin no pueda guardar.
 const DESCRIPCION_MAX = 600;
 
@@ -150,7 +150,7 @@ function buildProductos(products) {
     const description = buildDescripcion(spec);
     if (description && description.length > DESCRIPCION_MAX) {
       throw new Error(
-        `La descripción de "${spec.name}" mide ${description.length} caracteres y el máximo es ${DESCRIPCION_MAX} (schemas/product.schema.js).`
+        `La descripción de "${spec.name}" mide ${description.length} caracteres y el máximo es ${DESCRIPCION_MAX} (modules/catalog/products/products.schema.js).`
       );
     }
 
@@ -210,7 +210,7 @@ function buildProductos(products) {
  *
  * El backend ofrece dos formas de whitelist y NO se pueden mezclar en un mismo combo:
  * si hay reglas de categoría, `comboMinItems`/`comboMaxItems` se derivan de ellas e
- * ignoran las standalone (`deriveComboRange`, services/productos.js), así que el total
+ * ignoran las standalone (`deriveComboRange`, modules/catalog/products/products.service.js), así que el total
  * quedaría mal y no entraría ninguna selección. Por eso se elige una sola:
  *
  * - CATEGORIAS (`comboCategoryOptions`): cuando cada grupo cae entero dentro de una

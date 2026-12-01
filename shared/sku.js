@@ -38,7 +38,7 @@ function generateSku({ productName, suffixLength = 4 }) {
 
 // Genera un SKU único por tenant reintentando contra `productVariant.findUnique`
 // (y contra `reservedSkus`, para no chocar dentro del mismo batch antes de que la
-// fila exista en DB). Compartido por services/productos.js y services/variants.js —
+// fila exista en DB). Compartido por modules/catalog/products/products.service.js y modules/catalog/products/variants.service.js —
 // antes estaba duplicado en ambos.
 export async function generateUniqueVariantSku({
   prisma,

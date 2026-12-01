@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { StoreCategoriesController } from "../../controllers/store/categories.js";
-import { validate } from "../../shared/middleware/validate.js";
-import { validateId } from "../../shared/schemas/id.schema.js";
-import { categoryQuery } from "../../schemas/category.schema.js";
-import { optionalStoreAuth } from "../../modules/auth/auth.middleware.js";
+import { StoreCategoriesController } from "./store-categories.controller.js";
+import { validate } from "../../../shared/middleware/validate.js";
+import { validateId } from "../../../shared/schemas/id.schema.js";
+import { categoryQuery } from "./categories.schema.js";
+import { optionalStoreAuth } from "../../auth/auth.middleware.js";
 
 export const storeCategoriesRouter = Router();
 

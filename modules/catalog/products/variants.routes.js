@@ -1,20 +1,20 @@
 import { Router } from "express";
-import { variantsController } from "../controllers/variants.js";
-import { requirePermission } from "../modules/auth/permission.middleware.js";
-import { PERMISSIONS } from "../modules/auth/permissions.js";
-import { verifyToken } from "../modules/auth/auth.middleware.js";
-import { validate } from "../shared/middleware/validate.js";
+import { variantsController } from "./variants.controller.js";
+import { requirePermission } from "../../auth/permission.middleware.js";
+import { PERMISSIONS } from "../../auth/permissions.js";
+import { verifyToken } from "../../auth/auth.middleware.js";
+import { validate } from "../../../shared/middleware/validate.js";
 import {
   normalizeMultipartBody,
   requireBodyOrImage,
   uploadImage,
-} from "../shared/middleware/upload.js";
+} from "../../../shared/middleware/upload.js";
 import {
   createVariant,
   updateVariant,
   variantParams,
   variantListQuery,
-} from "../schemas/variant.schema.js";
+} from "./variants.schema.js";
 
 export const variantRouter = Router();
 

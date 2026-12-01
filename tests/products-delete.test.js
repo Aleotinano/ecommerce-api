@@ -16,7 +16,7 @@ vi.mock("../shared/cloudinary.js", () => ({
 }));
 
 const prisma = (await import("../shared/prisma.js")).default;
-const { ProductModel } = await import("../services/productos.js");
+const { ProductModel } = await import("../modules/catalog/products/products.service.js");
 const { seedTenants } = await import("./helpers.js");
 
 let acme;

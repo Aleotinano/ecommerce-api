@@ -36,7 +36,7 @@ const STOCK_INICIAL = 999;
 // da números como $23.640 que nadie pone en una lista de precios.
 const REDONDEO = 100;
 
-// Tope de `description` en schemas/product.schema.js. Se chequea acá para que el
+// Tope de `description` en modules/catalog/products/products.schema.js. Se chequea acá para que el
 // catálogo no se cargue con textos que después el admin no pueda guardar.
 const DESCRIPCION_MAX = 600;
 
@@ -129,7 +129,7 @@ function buildProductos(menu, taken, faltantes) {
 
       if (description.length > DESCRIPCION_MAX) {
         throw new Error(
-          `La descripción de "${name}" mide ${description.length} caracteres y el máximo es ${DESCRIPCION_MAX} (schemas/product.schema.js).`
+          `La descripción de "${name}" mide ${description.length} caracteres y el máximo es ${DESCRIPCION_MAX} (modules/catalog/products/products.schema.js).`
         );
       }
 

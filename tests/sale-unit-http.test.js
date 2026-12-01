@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
 import prisma from "../shared/prisma.js";
 import { app } from "../app.js";
-import { ProductModel } from "../services/productos.js";
+import { ProductModel } from "../modules/catalog/products/products.service.js";
 import { seedTenants, cookieFor, bearerFor } from "./helpers.js";
 
 let acme;
@@ -58,7 +58,7 @@ describe("La unidad de venta viaja plana en las respuestas", () => {
   });
 
   // Este endpoint usa un `select` explícito sobre product, así que no hereda el campo
-  // computado: es el que se olvida (ver services/variants.js).
+  // computado: es el que se olvida (ver modules/catalog/products/variants.service.js).
   it("GET /variants — el producto embebido también la trae", async () => {
     const res = await request(app).get("/variants").set("Cookie", cookieFor(acmeAdmin));
 

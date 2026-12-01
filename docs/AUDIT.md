@@ -87,8 +87,8 @@ Sin uso en ningún lado, ni en tests:
 | `buildSessionWorkbook`, `buildPeriodWorkbook` | `services/cash-register/export.js:63`, `:240` |
 | `isMercadopagoConfigured` | `config/mercadopago.js:20` |
 | `tenantSlugSchema` | `modules/auth/auth.schema.js:3` |
-| `comboOption`, `comboCategoryOption`, `SERVICE_RECIPIENTS`, `productId` | `schemas/product.schema.js:25`, `:49`, `:105`, `:460` |
-| `categoryId` / `variantId` | `schemas/category.schema.js:93`, `schemas/variant.schema.js:93` |
+| `comboOption`, `comboCategoryOption`, `SERVICE_RECIPIENTS`, `productId` | `modules/catalog/products/products.schema.js:25`, `:49`, `:105`, `:460` |
+| `categoryId` / `variantId` | `modules/catalog/categories/categories.schema.js:93`, `modules/catalog/products/variants.schema.js:93` |
 | `DELIVERY_RUN_SELECT` | `services/orders/internal/query.js:75` |
 
 Usados **solo** por tests (30 más, ver salida de `--production`). Los relevantes:
@@ -131,7 +131,7 @@ el `export` es seguro y no cambia comportamiento.
 
 | Campo | Situación |
 |---|---|
-| `Product.isCombo` | Se escribe (`services/productos.js:761`, `:986`), nunca se lee. Redundante con `type` |
+| `Product.isCombo` | Se escribe (`modules/catalog/products/products.service.js:761`, `:986`), nunca se lee. Redundante con `type` |
 | `TenantConfig.allowCartGuest` | Solo existe en el schema Zod (`modules/tenants/tenant-config.schema.js:374`). El carrito de invitado se permite siempre [R#7] |
 | `TenantConfig.productVariantsEnabled` | Solo en el schema Zod (`:383`). Sin efecto en el backend; si el front lo usa, *no verificado* |
 | `TenantConfig.seo*`, `theme*`, `social*`, políticas | Solo los consume el front. Correcto |
@@ -163,7 +163,7 @@ del panel, MercadoPago).
 
 | Flujo | Estado backend | Qué hay | Qué falta / riesgo | Evidencia |
 |---|---|---|---|---|
-| **Tienda pública** (config, categorías, catálogo, combos, modo carta) | **Completo** | `routes/store/{config,page,categories,products}.js`, `services/productos.js`, `services/categories.js`, cache por tenant | Nada bloqueante. `showOutOfStock` lo aplica el front | [L] + tests `storefront.test.js`, `store-mode-menu.test.js` (no corridos) |
+| **Tienda pública** (config, categorías, catálogo, combos, modo carta) | **Completo** | `routes/store/{config,page,categories,products}.js`, `modules/catalog/products/products.service.js`, `modules/catalog/categories/categories.service.js`, cache por tenant | Nada bloqueante. `showOutOfStock` lo aplica el front | [L] + tests `storefront.test.js`, `store-mode-menu.test.js` (no corridos) |
 | **Carrito** (invitado y logueado, combos, servicios, promos) | **Completo con riesgo** | `routes/store/cart.js:19-27`, `services/cart.js`, `middleware/guestCart.js` | Total no viene del server y la promo se calcula en el controller (b1, b2). Fecha de turno se valida solo al agregar [R#44]. Cambio de tipo de producto rompe carritos vivos [R#45] | [L] |
 | **Checkout** (invitado, retiro/envío, efectivo/transferencia, seña, link de WhatsApp, tracking) | **Completo** | `routes/store/orders.js:65-74`, `services/orders/use-cases/create.js:57`, `pricing.js:52` | Sin reserva de stock: dos clientes pueden comprar la última unidad [R#26]. El pago online (MP) está apagado: el MVP cobra por transferencia/efectivo y se confirma a mano | [L] + `orders-guest-checkout.test.js`, `orders-guest-tracking.test.js`, `orders-checkout-whatsapp.test.js` |
 | **Panel admin: login y equipo** | **Completo** | `modules/auth/auth.routes.js`, `modules/staff/staff.routes.js`, `modules/auth/permissions.js` | Auth mezclada con la tienda (§d2) | [L] |
@@ -222,7 +222,7 @@ staff de `getById` solo por la ruta del panel. Total ≈ 1 día con tests.
 ### d3. MEDIO — Aislamiento por disciplina, no por mecanismo [L, R#3]
 
 No hay extensión de Prisma ni RLS. El patrón "leer con `tenantId`, escribir por `id`" se
-respeta en todo lo que revisé (`services/cart.js`, `services/categories.js:256`,
+respeta en todo lo que revisé (`services/cart.js`, `modules/catalog/categories/categories.service.js:256`,
 `services/cash-register/use-cases/categories.js:66`, `services/orders/*`), pero d1 muestra
 que el riesgo está en los **controllers** que eligen de dónde sacar el tenant. Para el MVP
 alcanza con: regla escrita ("el tenant sale de `req.tenantId`, nunca de params/body") +
@@ -246,7 +246,7 @@ si el proyecto sigue (despacho → tabla `OrderDelivery`).
 | `TZ` sin fijar en el contenedor | Media (afecta "hoy" de servicios y stats) | [R#34] |
 | Backups en la misma máquina, sin restore probado | Alta para producción, irrelevante para la demo | [R#24] |
 | MercadoPago con **una sola cuenta de plataforma** (`config/mercadopago.js:33`); el webhook resuelve la orden por `external_reference` sin tenant | Fuera del MVP (apagado) | [L] |
-| Lecturas del panel sin permiso: `GET /products/:id`, `/products/options`, `/categories`, `/promos` solo piden `verifyToken` | Baja (un COURIER puede leer el catálogo de su tenant) | [L] `routes/productos.js:40,47`, `routes/categories.js:25,27`, `routes/discounts.js:20,22` |
+| Lecturas del panel sin permiso: `GET /products/:id`, `/products/options`, `/categories`, `/promos` solo piden `verifyToken` | Baja (un COURIER puede leer el catálogo de su tenant) | [L] `modules/catalog/products/products.routes.js:40,47`, `modules/catalog/categories/categories.routes.js:25,27`, `modules/catalog/discounts/discounts.routes.js:20,22` |
 
 ---
 

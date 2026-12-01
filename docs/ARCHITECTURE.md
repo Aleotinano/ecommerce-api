@@ -149,7 +149,7 @@ erDiagram
   `ProductVariant` con `isDefault: true`; precio y stock viven en la variante.
   `Product.price` solo se usa como precio del **COMBO** (`shared/price.js:26-31`).
 - **`Product.isCombo` es redundante** con `type === "COMBO"`: se escribe
-  (`services/productos.js:761`, `:986`) pero nadie lo lee.
+  (`modules/catalog/products/products.service.js:761`, `:986`) pero nadie lo lee.
 - **`Order` acumula columnas de todos los módulos**: pago (`paymentMethod`, `cashAmount`,
   `transferAmount`, `depositAmount`…), revisión (`reviewedAt`), archivo (`archivedAt`,
   `cashSessionId`), despacho (`courierId`, `deliveryRunId`, `runPosition`,
@@ -234,8 +234,8 @@ importan para el MVP.
 |---|---|---|---|
 | `GET /store/config` | — | `modules/tenants/store-config.routes.js:6` | Branding, métodos de pago/entrega, modo tienda/carta |
 | `GET /store/page` | — | `routes/store/page.js` | Spec de la home |
-| `GET /store/categories`, `/tree`, `/:id` | — | `routes/store/categories.js` | Categorías activas |
-| `GET /store/products`, `/:id`, `/:id/combo-options`, … | — | `routes/store/products.js` | Catálogo con filtros y paginado |
+| `GET /store/categories`, `/tree`, `/:id` | — | `modules/catalog/categories/store-categories.routes.js` | Categorías activas |
+| `GET /store/products`, `/:id`, `/:id/combo-options`, … | — | `modules/catalog/products/store-products.routes.js` | Catálogo con filtros y paginado |
 | `GET/POST/PATCH/PUT/DELETE /store/cart…` | opcional (invitado ok) | `routes/store/cart.js:19-27` | Carrito; `POST /combo/:productId` para combos |
 | `POST /store/orders` | opcional (invitado ok, exige nombre y teléfono) | `routes/store/orders.js:65-74` | **Checkout**: convierte el carrito en orden `NEW`, origen `STORE` |
 | `GET /store/orders/track/:token` | token del link | `routes/store/orders.js:90-95` | Seguimiento sin cuenta |
@@ -266,7 +266,7 @@ Los routers de compra (`/cart`, `/orders`, `/delivery`) llevan `requireShopMode`
 | **Precio de cada línea** (variante, combo, promo por cantidad, stock) — único lugar | `services/orders/internal/pricing.js:52` (`priceItems`) |
 | Crear orden desde el carrito (o desde `items` en mostrador), costo de envío, seña, token de seguimiento, vaciar carrito | `services/orders/use-cases/create.js:57` |
 | Total del carrito para cotizar envío (reusa `priceItems`) | `services/orders/use-cases/preview.js` |
-| Validación de carrito al agregar (producto del tenant, variante, combo válido, turno de servicio) | `services/cart.js:57`, `:158`; `services/combos.js`; `shared/service-booking.js` |
+| Validación de carrito al agregar (producto del tenant, variante, combo válido, turno de servicio) | `services/cart.js:57`, `:158`; `modules/catalog/combos/combos.service.js`; `shared/service-booking.js` |
 | Qué le falta a una orden para producirse (revisión, método de pago/entrega, dirección, seña/transferencia confirmada) | `services/orders/state.js:279-370` (`moneyBlocker`, `collectBlockers`), `:386` (`evaluateOrder`), `:445` (`assertCanProduce`) |
 | Transiciones de estado permitidas | `services/orders/state.js:414` (`assertTransition`) |
 | Cambio de estado manual: efectos, historial, mail | `services/orders/use-cases/update-status.js:25` |
@@ -274,7 +274,7 @@ Los routers de compra (`/cart`, `/orders`, `/delivery`) llevan `requireShopMode`
 | Cobros (`OrderPayment`) y `paymentStatus` derivado | `services/orders/use-cases/payments.js`, `services/orders/state.js:246` |
 | Revisión de órdenes de la tienda (guard `ORDER_NOT_REVIEWED`) | `services/orders/use-cases/review.js`, `services/orders/state.js:339` |
 | Catálogo de estados y textos (admin, cliente, mail) | `services/orders/statuses.js:45` |
-| Productos, variantes default, cambio de tipo | `services/productos.js` (1301 l.), `services/variants.js` |
+| Productos, variantes default, cambio de tipo | `modules/catalog/products/products.service.js` (1301 l.), `modules/catalog/products/variants.service.js` |
 | Perfiles de flujo de venta por tenant | `modules/tenants/tenant-profiles.js` |
 
 **Stock:** no se reserva al crear la orden; se descuenta al **completar** (o al entregar,
@@ -348,7 +348,7 @@ Orden sugerido, de afuera hacia adentro (≈2 horas):
    la vida de la orden.
 6. `routes/orders.js` — lo que hace el panel con las órdenes.
 7. `prisma/schema.prisma` — los modelos `Product`, `ProductVariant`, `Cart`, `Order`.
-8. Recién después: `services/productos.js` (grande) y los módulos congelados.
+8. Recién después: `modules/catalog/products/products.service.js` (grande) y los módulos congelados.
 
 Para cada endpoint hay tests de integración en `tests/` con el mismo nombre de dominio
 (`orders-guest-checkout.test.js`, `storefront.test.js`, `isolation-mutations.test.js`,

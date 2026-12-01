@@ -40,7 +40,7 @@ Fuente: `prisma/schema.prisma` (modelos `Cart`, `CartItem`).
   activa todavía (alta en 2 pasos). Prohibido para COMBO (`400 PRODUCT_IS_COMBO` — usar `addCombo`).
   Chequea stock vía `shared/price.js:resolveProductStock` antes de incrementar.
 - **`CartModel.addCombo({ tenantId, userId, guestId, comboProductId, selection })`**: valida la
-  selección contra la whitelist del combo (`services/combos.js:validateComboSelection`, compartida
+  selección contra la whitelist del combo (`modules/catalog/combos/combos.service.js:validateComboSelection`, compartida
   con [[Órdenes]]) y guarda `comboSelection` serializado en la única `CartItem` del combo. Volver a
   llamar reemplaza la selección anterior (no acumula selecciones distintas en dos líneas).
 - **`CartModel.remove`**: decrementa 1 unidad; si llega a 0, borra la fila. Identifica la línea por

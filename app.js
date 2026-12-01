@@ -14,12 +14,12 @@ import { closeRedis } from "./shared/redis.js";
 // rutas
 import { ordersRouter } from "./routes/orders.js";
 import { orderStatusesRouter } from "./routes/order-statuses.js";
-import { productosRouter } from "./routes/productos.js";
-import { variantRouter } from "./routes/variants.js";
+import { productosRouter } from "./modules/catalog/products/products.routes.js";
+import { variantRouter } from "./modules/catalog/products/variants.routes.js";
 import { staffRouter } from "./modules/staff/staff.routes.js";
 import { usersRouter } from "./modules/auth/auth.routes.js";
-import { categoriesRouter } from "./routes/categories.js";
-import { discountsRouter } from "./routes/discounts.js";
+import { categoriesRouter } from "./modules/catalog/categories/categories.routes.js";
+import { discountsRouter } from "./modules/catalog/discounts/discounts.routes.js";
 import { mercadopagoRouter } from "./routes/mercadopago.js";
 import { statsRouter } from "./routes/stats.js";
 import { cashRegisterRouter } from "./routes/cash-register.js";

@@ -205,8 +205,8 @@ nada.
 
 | Superficie | Rutas | Archivo |
 |---|---|---|
-| Panel | `GET /categories`, `/tree`, `/:id` (solo login); `POST`, `PATCH /:id`, `DELETE /:id` (permiso `catalogo`, con imagen a Cloudinary) | `routes/categories.js` → `controllers/categories.js` → `services/categories.js` |
-| Tienda | `GET /store/categories` (`?includeChildren`), `/tree`, `/:id` | `routes/store/categories.js` → `controllers/store/categories.js` |
+| Panel | `GET /categories`, `/tree`, `/:id` (solo login); `POST`, `PATCH /:id`, `DELETE /:id` (permiso `catalogo`, con imagen a Cloudinary) | `modules/catalog/categories/categories.routes.js` → `modules/catalog/categories/categories.controller.js` → `modules/catalog/categories/categories.service.js` |
+| Tienda | `GET /store/categories` (`?includeChildren`), `/tree`, `/:id` | `modules/catalog/categories/store-categories.routes.js` → `modules/catalog/categories/store-categories.controller.js` |
 
 ### Campos: uso real
 
@@ -228,11 +228,11 @@ nada.
 
 | # | Severidad | Problema | Dónde | Evidencia |
 |---|---|---|---|---|
-| C1 | **Media** | **La tienda mostraba las categorías desactivadas**, y también las subcategorías activas de una desactivada. `/store/categories/:id` las devolvía | `controllers/store/categories.js` | [V] test que fallaba |
-| C2 | Baja | El árbol mandaba el objeto `parent` completo en cada nodo; nadie lo lee | `services/categories.js` (`getTree`) | [V] grep en el front |
-| C3 | Media | **Los productos de una categoría desactivada siguen en `/store/products`** (también filtrando por esa categoría) | `services/productos.js:385` | [L] — decisión de producto, ver abajo |
-| C4 | Baja | Dos altas simultáneas con el mismo nombre: el chequeo previo no alcanza y el `P2002` sale como 500 (no hay manejo global de `P2002`) | `services/categories.js` (`create`/`edit`) | [L] |
-| C5 | Baja | Las lecturas del panel solo piden login | `routes/categories.js` | Tarea 14 del AUDIT |
+| C1 | **Media** | **La tienda mostraba las categorías desactivadas**, y también las subcategorías activas de una desactivada. `/store/categories/:id` las devolvía | `modules/catalog/categories/store-categories.controller.js` | [V] test que fallaba |
+| C2 | Baja | El árbol mandaba el objeto `parent` completo en cada nodo; nadie lo lee | `modules/catalog/categories/categories.service.js` (`getTree`) | [V] grep en el front |
+| C3 | Media | **Los productos de una categoría desactivada siguen en `/store/products`** (también filtrando por esa categoría) | `modules/catalog/products/products.service.js:385` | [L] — decisión de producto, ver abajo |
+| C4 | Baja | Dos altas simultáneas con el mismo nombre: el chequeo previo no alcanza y el `P2002` sale como 500 (no hay manejo global de `P2002`) | `modules/catalog/categories/categories.service.js` (`create`/`edit`) | [L] |
+| C5 | Baja | Las lecturas del panel solo piden login | `modules/catalog/categories/categories.routes.js` | Tarea 14 del AUDIT |
 
 ### Estado (2026-12-01, rama `fix/revision-categories`)
 
@@ -256,8 +256,8 @@ nada.
 
 | Superficie | Rutas | Archivo |
 |---|---|---|
-| Panel | `GET /products`, `/options`, `/:id`, `/:id/combo-options` (solo login); escrituras con permiso `catalogo`. `/variants`: todo con `catalogo` | `routes/productos.js`, `routes/variants.js` → `services/productos.js`, `services/variants.js` |
-| Tienda | `GET /store/products` (filtros, `?angle=` para destacados), `/options`, `/:id`, `/:id/combo-options` | `routes/store/products.js` |
+| Panel | `GET /products`, `/options`, `/:id`, `/:id/combo-options` (solo login); escrituras con permiso `catalogo`. `/variants`: todo con `catalogo` | `modules/catalog/products/products.routes.js`, `modules/catalog/products/variants.routes.js` → `modules/catalog/products/products.service.js`, `modules/catalog/products/variants.service.js` |
+| Tienda | `GET /store/products` (filtros, `?angle=` para destacados), `/options`, `/:id`, `/:id/combo-options` | `modules/catalog/products/store-products.routes.js` |
 | Chat de la tienda | `searchProducts`, `getProductDetail`, `checkAvailability`, `createDraftOrder` | `services/chat/tools.js` |
 
 ### Disponible en la tienda (regla nueva)
@@ -285,17 +285,17 @@ El panel sigue viendo todo. Cambiar una categoría invalida también el cache de
 
 | # | Severidad | Problema | Dónde | Evidencia |
 |---|---|---|---|---|
-| P1 | **Media** | **`GET /store/products/:id` devolvía productos desactivados**: el listado los filtraba, el detalle no | `controllers/store/products.js` | [V] test que fallaba |
-| P2 | Baja | `isCombo` duplica `type` | `services/productos.js` | [L] |
+| P1 | **Media** | **`GET /store/products/:id` devolvía productos desactivados**: el listado los filtraba, el detalle no | `modules/catalog/products/store-products.controller.js` | [V] test que fallaba |
+| P2 | Baja | `isCombo` duplica `type` | `modules/catalog/products/products.service.js` | [L] |
 | P3 | Baja | `compareAtPrice` no lo muestra ningún front | — | [V] grep |
 | P4 | Baja | Plata y stock en `Float` (ya anotado en las revisiones semanales) | `prisma/schema.prisma` | Fuera del MVP |
-| P5 | Baja | Las lecturas del panel solo piden login | `routes/productos.js` | Tarea 14 del AUDIT |
+| P5 | Baja | Las lecturas del panel solo piden login | `modules/catalog/products/products.routes.js` | Tarea 14 del AUDIT |
 
 ### Estado (2026-12-01, rama `fix/revision-products`)
 
 | # | Estado | Cómo quedó |
 |---|---|---|
-| P1 + C3 | ✅ | Regla «disponible en la tienda» (arriba). `hiddenCategoryIds` / `isInHiddenCategory` en `services/categories.js`. Test: `tests/store-products-available.test.js` (5 de 8 fallaban sin el arreglo) |
+| P1 + C3 | ✅ | Regla «disponible en la tienda» (arriba). `hiddenCategoryIds` / `isInHiddenCategory` en `modules/catalog/categories/categories.service.js`. Test: `tests/store-products-available.test.js` (5 de 8 fallaban sin el arreglo) |
 | P2 | Se queda | Hasta que el front lea `type` |
 | P3 | ✅ | Borrado (migración `20261201130000_product_drop_compare_at_price`). Los «AHORRÁ» de punto-healthy siguen en `savings` de sus datos fuente |
 | P4 | Fuera del MVP | — |
@@ -307,7 +307,7 @@ El panel sigue viendo todo. Cambiar una categoría invalida también el cache de
 
 ### Qué son
 
-- **Combo**: un `Product` de tipo `COMBO` con precio propio y una whitelist de lo que se puede elegir. Dos capas: reglas por producto (`ComboAllowedProduct`, con min/max propio y variante fijada opcional) y reglas por categoría (`ComboAllowedCategory`, donde min/max es el total del grupo y los miembros explícitos son opcionales). El cliente elige; `validateComboSelection` (`services/combos.js`) valida la selección al agregar al carrito y otra vez al pasar a orden.
+- **Combo**: un `Product` de tipo `COMBO` con precio propio y una whitelist de lo que se puede elegir. Dos capas: reglas por producto (`ComboAllowedProduct`, con min/max propio y variante fijada opcional) y reglas por categoría (`ComboAllowedCategory`, donde min/max es el total del grupo y los miembros explícitos son opcionales). El cliente elige; `validateComboSelection` (`modules/catalog/combos/combos.service.js`) valida la selección al agregar al carrito y otra vez al pasar a orden.
 - **Descuento** (antes «promo»): descuento por cantidad sobre productos `PRODUCTO`, con escalones (`DiscountTier`: desde N unidades, X %). La cantidad suma todas las variantes del producto. Un producto puede estar en un solo descuento activo a la vez. Se aplica en el carrito (lo que se muestra) y en `priceItems` (lo que se cobra), con la misma función.
 
 ### Renombre «promo» → «descuento» (2026-12-01)
@@ -315,7 +315,7 @@ El panel sigue viendo todo. Cambiar una categoría invalida también el cache de
 | Capa | Antes | Ahora |
 |---|---|---|
 | Tablas y modelos | `Promo`, `PromoTier`, `PromoProduct`, columna `promoId` | `Discount`, `DiscountTier`, `DiscountProduct`, `discountId` (migración `20261201140000_rename_promo_to_discount`, con `RENAME`: conserva los datos) |
-| Código | `services/promos.js` (`PromoModel`), `controllers/promos.js`, `routes/promos.js`, `schemas/promo.schema.js` | `services/discounts.js` (`DiscountModel`), `controllers/discounts.js`, `routes/discounts.js`, `schemas/discount.schema.js` |
+| Código | `services/promos.js` (`PromoModel`), `controllers/promos.js`, `routes/promos.js`, `schemas/promo.schema.js` | `modules/catalog/discounts/discounts.service.js` (`DiscountModel`), `modules/catalog/discounts/discounts.controller.js`, `modules/catalog/discounts/discounts.routes.js`, `modules/catalog/discounts/discounts.schema.js` |
 | Mensajes | «Promoción creada», «La promoción no existe»… | «Descuento creado», «El descuento no existe»… |
 | **API (sin cambios)** | `/promos`, `activePromo`, `promo` en la línea del carrito y en las respuestas, códigos `PROMO_*`, `conflictingPromoId` | Igual: el front los lee. Se renombran junto con el front (tarea 12) |
 
@@ -330,10 +330,10 @@ El panel sigue viendo todo. Cambiar una categoría invalida también el cache de
 
 | # | Severidad | Problema | Dónde | Evidencia |
 |---|---|---|---|---|
-| K1 | **Media** | **El stock de los componentes se validaba para un solo combo.** Recién después se multiplicaba por la cantidad: 3 combos de 2 cookies pasaban con 4 cookies en stock, en el checkout y al sumar combos en el carrito | `services/combos.js`, `services/orders/internal/pricing.js`, `services/cart.js` | [V] test que fallaba |
-| K2 | Baja | Un componente de un combo que está en una categoría apagada sigue elegible dentro del combo | `services/combos.js` | [L] — decisión: la whitelist la arma el admin |
+| K1 | **Media** | **El stock de los componentes se validaba para un solo combo.** Recién después se multiplicaba por la cantidad: 3 combos de 2 cookies pasaban con 4 cookies en stock, en el checkout y al sumar combos en el carrito | `modules/catalog/combos/combos.service.js`, `services/orders/internal/pricing.js`, `services/cart.js` | [V] test que fallaba |
+| K2 | Baja | Un componente de un combo que está en una categoría apagada sigue elegible dentro del combo | `modules/catalog/combos/combos.service.js` | [L] — decisión: la whitelist la arma el admin |
 | K3 | Baja | Stock en general: el chequeo es por línea, no por el total del pedido (una cookie suelta + un combo con cookies no se suman). Con el stock descontado al entregar, el checkout no es la última palabra | `services/orders/internal/pricing.js` | [L] |
-| K4 | Baja | Lecturas de `/promos` del panel solo piden login | `routes/discounts.js` | Tarea 14 |
+| K4 | Baja | Lecturas de `/promos` del panel solo piden login | `modules/catalog/discounts/discounts.routes.js` | Tarea 14 |
 
 ### Estado (2026-12-01, rama `refactor/descuentos`)
 

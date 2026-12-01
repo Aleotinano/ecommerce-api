@@ -1,10 +1,10 @@
 import prisma from "../shared/prisma.js";
 import { createError } from "../shared/error.js";
 import { resolveProductStock, resolveVariantForProduct } from "../shared/price.js";
-import { validateComboSelection } from "./combos.js";
+import { validateComboSelection } from "../modules/catalog/combos/combos.service.js";
 import { assertValidQuantity, roundQuantity } from "../shared/sale-unit.js";
 import { resolveServiceBooking } from "../shared/service-booking.js";
-import { hiddenCategoryIds, isInHiddenCategory } from "./categories.js";
+import { hiddenCategoryIds, isInHiddenCategory } from "../modules/catalog/categories/categories.service.js";
 
 // Dueño del carrito: userId (autenticado) o guestId (cookie de invitado) — nunca
 // ambos ni ninguno, ver constraint CHECK en la migración de Cart. `where` usa el
@@ -152,7 +152,7 @@ export const CartModel = {
    * Agrega un combo al carrito con la selección de componentes elegida por el
    * cliente. La fila del carrito es UNA sola `CartItem` (variantId siempre null —
    * un combo no tiene variante); la selección se re-valida server-side contra la
-   * whitelist (ver services/combos.js) y se guarda serializada en `comboSelection`
+   * whitelist (ver modules/catalog/combos/combos.service.js) y se guarda serializada en `comboSelection`
    * — nunca se confía en ella al leerla, se vuelve a validar al pasar a orden.
    * Volver a llamar esto reemplaza la selección anterior.
    */

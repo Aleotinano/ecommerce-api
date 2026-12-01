@@ -1,4 +1,4 @@
-import { DiscountModel } from "../services/discounts.js";
+import { DiscountModel } from "./discounts.service.js";
 
 export class DiscountController {
   static async getAll(req, res, next) {

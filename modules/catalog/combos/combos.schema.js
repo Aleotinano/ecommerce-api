@@ -20,7 +20,7 @@ export const comboSelectionEntry = z.object({
 });
 
 // Selección del cliente al armar un combo (POST /cart/combo/:productId). El
-// backend re-valida contra la whitelist del combo — ver services/combos.js.
+// backend re-valida contra la whitelist del combo — ver modules/catalog/combos/combos.service.js.
 // `variantId` solo aplica si el producto elegido es VARIANTE.
 export const comboSelectionBody = z.object({
   selection: z

@@ -1,4 +1,4 @@
-import { ProductModel } from "../../services/productos.js";
+import { ProductModel } from "./products.service.js";
 
 export class StoreProductsController {
   static async getAll(req, res, next) {

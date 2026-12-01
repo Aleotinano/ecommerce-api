@@ -3,7 +3,7 @@ import request from "supertest";
 import prisma from "../shared/prisma.js";
 import { app } from "../app.js";
 import { seedTenants, cookieFor } from "./helpers.js";
-import { ProductModel } from "../services/productos.js";
+import { ProductModel } from "../modules/catalog/products/products.service.js";
 
 let acme;
 let shopco;

@@ -3,9 +3,9 @@ import { cartController } from "../../controllers/cart.js";
 import { optionalStoreAuth } from "../../modules/auth/auth.middleware.js";
 import { resolveCartOwner } from "../../middleware/guestCart.js";
 import { validate } from "../../shared/middleware/validate.js";
-import { productIdParam } from "../../schemas/product.schema.js";
+import { productIdParam } from "../../modules/catalog/products/products.schema.js";
 import { cartItemBody, cartQuantityBody } from "../../schemas/cart.schema.js";
-import { comboSelectionBody } from "../../schemas/combo.schema.js";
+import { comboSelectionBody } from "../../modules/catalog/combos/combos.schema.js";
 
 export const storeCartRouter = Router();
 

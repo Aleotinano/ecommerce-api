@@ -19,7 +19,7 @@ import { pathToFileURL } from "node:url";
 
 import prisma from "../../shared/prisma.js";
 import { closeRedis } from "../../shared/redis.js";
-import { ProductModel } from "../../services/productos.js";
+import { ProductModel } from "../../modules/catalog/products/products.service.js";
 import { loadCatalogo, requireTenant } from "./categorias.js";
 
 async function categoryIdByName(tenantId, name) {

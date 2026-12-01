@@ -13,15 +13,15 @@ import {
   resolveVariantForProduct,
   roundMoney,
 } from "../../../shared/price.js";
-import { validateComboSelection } from "../../combos.js";
-import { hiddenCategoryIds, isInHiddenCategory } from "../../categories.js";
+import { validateComboSelection } from "../../../modules/catalog/combos/combos.service.js";
+import { hiddenCategoryIds, isInHiddenCategory } from "../../../modules/catalog/categories/categories.service.js";
 import { assertValidQuantity, roundQuantity } from "../../../shared/sale-unit.js";
 import { resolveServiceBooking } from "../../../shared/service-booking.js";
 import {
   getDiscountTiersByProduct,
   pickDiscountTier,
   applyDiscountTier,
-} from "../../discounts.js";
+} from "../../../modules/catalog/discounts/discounts.service.js";
 
 /**
  * Valida una lista de items `{ productId, variantId?, quantity, note?, comboSelection?,
@@ -33,7 +33,7 @@ import {
  * `variantId` es opcional: si no viene, se resuelve la variante principal
  * (`isDefault`) del producto. Si el producto es COMBO, el item DEBE traer `comboSelection` (la
  * selección de UNA unidad de combo, `[{ productId, variantId?, quantity }]`) — se valida
- * contra la whitelist (`services/combos.js`) y se multiplica por `item.quantity`
+ * contra la whitelist (`modules/catalog/combos/combos.service.js`) y se multiplica por `item.quantity`
  * (cantidad de combos comprados) para obtener `comboChildren`, que el caller inserta
  * como `OrderItem` hijos con `price: 0` (el cobro ya está en el padre, que cobra el
  * precio fijo del combo). Ver docs/servicios/dominio/Combos.md.
@@ -66,7 +66,7 @@ export async function priceItems(
   const productMap = new Map(products.map((p) => [p.id, p]));
 
   // Cantidad total por producto (sumando TODAS sus variantes), para resolver el
-  // escalón de descuento que corresponde — ver services/discounts.js. Excluye COMBO (precio
+  // escalón de descuento que corresponde — ver modules/catalog/discounts/discounts.service.js. Excluye COMBO (precio
   // fijo, no aplica). Se resuelve UNA vez para todo `items`, no por línea, así 2
   // líneas del mismo producto con distinta variante caen en el mismo balde.
   const qtyByProduct = new Map();

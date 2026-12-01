@@ -1,17 +1,17 @@
-import prisma from "../shared/prisma.js";
-import { createError } from "../shared/error.js";
-import { deleteCloudinaryImage } from "../shared/imageManager.js";
-import { generateUniqueVariantSku } from "../shared/sku.js";
-import { TenantAttributeModel } from "../modules/tenants/tenant-attributes.service.js";
-import { DEFAULT_SALE_UNIT } from "../shared/sale-unit.js";
-import { usesVariants, VARIANT_PRODUCT_TYPES } from "../shared/service-booking.js";
-import { wrap, delPattern, hashParams, tenantNs } from "../shared/cache.js";
-import { hiddenCategoryIds, isInHiddenCategory } from "./categories.js";
-import { addDays, startOfDay } from "./stats/utils.js";
+import prisma from "../../../shared/prisma.js";
+import { createError } from "../../../shared/error.js";
+import { deleteCloudinaryImage } from "../../../shared/imageManager.js";
+import { generateUniqueVariantSku } from "../../../shared/sku.js";
+import { TenantAttributeModel } from "../../tenants/tenant-attributes.service.js";
+import { DEFAULT_SALE_UNIT } from "../../../shared/sale-unit.js";
+import { usesVariants, VARIANT_PRODUCT_TYPES } from "../../../shared/service-booking.js";
+import { wrap, delPattern, hashParams, tenantNs } from "../../../shared/cache.js";
+import { hiddenCategoryIds, isInHiddenCategory } from "../categories/categories.service.js";
+import { addDays, startOfDay } from "../../../services/stats/utils.js";
 import {
   ANGLE_PREDICATES,
   WINDOW_DAYS,
-} from "./content-suggestions/angles.js";
+} from "../../../services/content-suggestions/angles.js";
 
 const PRODUCTS_LIST_TTL = 180;
 const PRODUCT_DETAIL_TTL = 300;
@@ -127,7 +127,7 @@ const ensureCategoryFitsProduct = async (tenantId, categoryId, productType) => {
 // Combos: miembros explícitos de una regla de categoría. Llegan en dos formas y el
 // service acepta las dos porque es la puerta que cruzan los dos caminos: el HTTP ya
 // viene normalizado a `[{ productId, allowedVariantId }]` por Zod
-// (`schemas/product.schema.js`), y los seeds que llaman a `ProductModel` directo
+// (`modules/catalog/products/products.schema.js`), y los seeds que llaman a `ProductModel` directo
 // (`prisma/punto-healthy/combos.js`, `prisma/mesa-dulce/productos.js`) mandan ids
 // sueltos. Salida siempre `[{ productId, allowedVariantId }]`.
 const normalizeComboMembers = (productIds = []) =>
@@ -1203,7 +1203,7 @@ export const ProductModel = {
       // Cada regla de categoría expande a sus miembros explícitos si los tiene; si
       // no, a TODOS sus productos activos (siempre PRODUCTO, nunca COMBO ni el propio
       // combo), salteando los standalone (esos ya aparecen en `allowedProducts` con
-      // su propia regla, más específica — ver services/combos.js). minQty/maxQty son
+      // su propia regla, más específica — ver modules/catalog/combos/combos.service.js). minQty/maxQty son
       // el TOTAL DEL GRUPO: la suma elegida de la categoría debe caer en ese rango.
       const allowedCategories = await Promise.all(
         categoryOptions

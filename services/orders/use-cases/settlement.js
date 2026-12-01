@@ -6,7 +6,7 @@
 import prisma from "../../../shared/prisma.js";
 import { createError } from "../../../shared/error.js";
 import { roundMoney } from "../../../shared/price.js";
-import { invalidateProductsCache } from "../../productos.js";
+import { invalidateProductsCache } from "../../../modules/catalog/products/products.service.js";
 import {
   recordSettlementDifference,
   settlementSession,

@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import request from "supertest";
 import { app } from "../app.js";
-import { ProductModel } from "../services/productos.js";
-import { CategoryModel } from "../services/categories.js";
+import { ProductModel } from "../modules/catalog/products/products.service.js";
+import { CategoryModel } from "../modules/catalog/categories/categories.service.js";
 import { seedTenants, cookieFor } from "./helpers.js";
 
 let acme;

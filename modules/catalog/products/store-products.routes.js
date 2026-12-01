@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { StoreProductsController } from "../../controllers/store/products.js";
-import { validate } from "../../shared/middleware/validate.js";
-import { productQuery } from "../../schemas/product.schema.js";
-import { validateId } from "../../shared/schemas/id.schema.js";
-import { optionalStoreAuth } from "../../modules/auth/auth.middleware.js";
+import { StoreProductsController } from "./store-products.controller.js";
+import { validate } from "../../../shared/middleware/validate.js";
+import { productQuery } from "./products.schema.js";
+import { validateId } from "../../../shared/schemas/id.schema.js";
+import { optionalStoreAuth } from "../../auth/auth.middleware.js";
 
 export const storeProductsRouter = Router();
 

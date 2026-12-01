@@ -105,7 +105,7 @@ lado: backend
 - [ ] Borrar la columna deprecada `Product.isCombo` (**[actualización 07-22]** `comboMinItems`/
       `comboMaxItems` NO son deprecados — son campos activos y centrales del modelo de combos actual,
       ver [[Combos]]; solo `isCombo` es código muerto: se sigue escribiendo en
-      `services/productos.js` pero nunca se lee). El script `prisma/backfill-default-variants.js` ya
+      `modules/catalog/products/products.service.js` pero nunca se lee). El script `prisma/backfill-default-variants.js` ya
       no existe (borrado en el mismo commit que lo reemplazó por
       `prisma/migrate-collapse-product-types.js`) — este ítem de la checklist ya está resuelto para
       esa parte.

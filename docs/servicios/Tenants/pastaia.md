@@ -173,8 +173,8 @@ No bloqueantes, quedan en `null` hasta que lleguen (no se inventan, `new-tenant-
 ## Lo que este tenant deja expuesto
 
 - **`Categories.position` no es seteable por HTTP.** `CategoryModel.create/edit` lo aceptan y
-  lo escriben, pero no está en `schemas/category.schema.js` (que hace `.strip()`) ni lo pasa
-  `controllers/categories.js` — se descarta antes de llegar al service. O sea: **el orden de
+  lo escriben, pero no está en `modules/catalog/categories/categories.schema.js` (que hace `.strip()`) ni lo pasa
+  `modules/catalog/categories/categories.controller.js` — se descarta antes de llegar al service. O sea: **el orden de
   la carta solo se puede fijar desde el seed**. Reordenar = editar `menu.json`, re-buildear y
   volver a correr. Esto contradice a [[Categorías]], que dice que se setea por `PATCH /:id`.
 - **`ProductVariant` no tiene `description`.** Si una masa necesita aclaración, va en la

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { isHttpUrl } from "../shared/url.js";
 
 import { dayBoundary } from "../shared/schemas/date.schema.js";
-import { comboSelectionEntry } from "./combo.schema.js";
+import { comboSelectionEntry } from "../modules/catalog/combos/combos.schema.js";
 import { serviceBooking } from "../shared/schemas/service.schema.js";
 
 // READY = "listo para retirar/enviar". Es un paso opcional entre PROCESSING y

@@ -8,7 +8,7 @@ lado: backend
 # Combos
 
 > [!note] Implementado (backend), catálogo real cargado para Mesa Dulce
-> Construido de punta a punta: migración Prisma, `services/combos.js`, `services/productos.js`
+> Construido de punta a punta: migración Prisma, `modules/catalog/combos/combos.service.js`, `modules/catalog/products/products.service.js`
 > (whitelist embebida en create/edit + `getComboOptions`), `services/cart.js` (`addCombo`),
 > `services/orders/internal/pricing.js` (`priceItems` combo-aware, stock sobre componentes, árbol padre/hijos en
 > `OrderItem`) y el guard de rechazo en el bot de WhatsApp. Tests en `tests/combos.test.js`. Contrato
@@ -120,7 +120,7 @@ elegibles**.
   allowedProductId])` garantiza que un producto no puede ser standalone y miembro a la vez dentro
   del mismo combo.
 
-Invariantes validadas en el service (`ensureComboOptionsValid`, `services/productos.js`):
+Invariantes validadas en el service (`ensureComboOptionsValid`, `modules/catalog/products/products.service.js`):
 - `allowedProduct.type !== "COMBO"` — **no se permiten combos anidados**, nunca.
 - `allowedProductId !== comboProductId`.
 - `comboProduct.type === "COMBO"`.
@@ -161,10 +161,10 @@ suma de las cantidades elegidas de esa categoría (de sus miembros explícitos, 
 activo de la categoría si no tiene miembros) debe caer en `[minQty, maxQty]` — se exige **siempre**,
 aunque la selección no incluya nada de esa categoría (el admin manda `minQty = maxQty` para "lleva
 exactamente N"). `Product.comboMinItems`/`comboMaxItems` del combo se **derivan sumando** estas
-reglas al guardar (`deriveComboRange`, `services/productos.js:236-243`) cuando el combo usa
+reglas al guardar (`deriveComboRange`, `modules/catalog/products/products.service.js:236-243`) cuando el combo usa
 `comboCategoryOptions` — dejan de ser un tope independiente que fija el admin a mano.
 
-**Prioridad y resolución de membresía** (`validateComboSelection`, `services/combos.js:99-174`):
+**Prioridad y resolución de membresía** (`validateComboSelection`, `modules/catalog/combos/combos.service.js:99-174`):
 1. Si el producto elegido tiene una **regla standalone** (`comboAllowedCategoryId: null`), esa gana
    siempre — se valida su `minQty`/`maxQty` propio y su cantidad no suma a ningún grupo de categoría.
 2. Si no, se busca si el producto es **miembro explícito** de alguna regla de categoría (fila con
@@ -219,7 +219,7 @@ resolveProductStock`). Flujo en `priceItems()` (`services/orders/internal/pricin
 precio/stock server-side):
 
 1. Input acepta, por item, `{ productId, variantId?, quantity, comboSelection? }`.
-2. Si `product.type === "COMBO"`, delega en `validateComboSelection` (`services/combos.js`):
+2. Si `product.type === "COMBO"`, delega en `validateComboSelection` (`modules/catalog/combos/combos.service.js`):
    - Suma de `quantity` de la selección dentro de `[comboMinItems, comboMaxItems]` →
      `COMBO_SELECTION_OUT_OF_RANGE`.
    - Cada `productId` de la selección debe estar en `ComboAllowedProduct` del combo, activo, **o**
@@ -239,7 +239,7 @@ precio/stock server-side):
 
 **Lectura** (whitelist + reglas, para armar el panel):
 - `GET /products/:id/combo-options` (admin) + `GET /store/products/:id/combo-options` (storefront).
-  Cachea con el mismo patrón `wrap()` de `services/productos.js` (300s), invalidado por cualquier
+  Cachea con el mismo patrón `wrap()` de `modules/catalog/products/products.service.js` (300s), invalidado por cualquier
   escritura de producto.
 ```json
 {
@@ -277,7 +277,7 @@ si la regla no tiene miembros explícitos (aplica a toda la categoría, incluido
 si no está vacío, `products` ya viene expandido solo a esos miembros.
 
 **Escritura de la whitelist**: embebida en `createProduct`/`updateProduct`, no un CRUD aparte.
-`schemas/product.schema.js` valida `comboMinItems`/`comboMaxItems`/`comboOptions`/
+`modules/catalog/products/products.schema.js` valida `comboMinItems`/`comboMaxItems`/`comboOptions`/
 `comboCategoryOptions` (solo si `type === "COMBO"`, `.superRefine`). `ProductModel.create`/`edit`
 hacen el nested create/replace — `comboOptions` y `comboCategoryOptions` son **independientes**: si
 un `edit` manda solo uno de los dos, únicamente esa whitelist se reemplaza (delete+createMany), la
@@ -333,12 +333,12 @@ verdad.
 ### Implementado
 Migración Prisma completa (`ComboAllowedCategory` — `20260709033159_add_combo_allowed_category` — y
 miembros explícitos vía `ComboAllowedProduct.comboAllowedCategoryId` —
-`20260710150000_combo_category_members`); `services/combos.js` (`validateComboSelection`: standalone
+`20260710150000_combo_category_members`); `modules/catalog/combos/combos.service.js` (`validateComboSelection`: standalone
 &gt; miembro explícito &gt; categoría actual sin miembros, total-del-grupo por regla de categoría);
-`services/productos.js` (whitelist de productos + categorías, `deriveComboRange` para
+`modules/catalog/products/products.service.js` (whitelist de productos + categorías, `deriveComboRange` para
 `comboMinItems`/`comboMaxItems` sumados, `getComboOptions` con `allowedProducts`/`allowedCategories`
-+ `memberProductIds`, validación de tipo/anidamiento); `schemas/product.schema.js` +
-`schemas/combo.schema.js`; endpoints `GET .../:id/combo-options` (admin + store);
++ `memberProductIds`, validación de tipo/anidamiento); `modules/catalog/products/products.schema.js` +
+`modules/catalog/combos/combos.schema.js`; endpoints `GET .../:id/combo-options` (admin + store);
 `services/orders/internal/pricing.js:priceItems` combo-aware + `updateOrderStatus` con stock por componente +
 `orderItemsInclude` con `childItems`; `services/cart.js:addCombo` + `POST /cart/combo/:productId`
 (admin + store); guard de rechazo en el bot; catálogo real de Mesa Dulce (3 combos, ver nota de
@@ -349,16 +349,16 @@ arriba); 37 tests en `tests/combos.test.js`; `front-md-guia/FRONTEND_COMBOS.md`.
 Las cinco piezas:
 
 1. Columna nullable + FK con `onDelete: Cascade` e índice. Sin migración de datos.
-2. `validateComboSelection` (`services/combos.js`) rechaza con `COMBO_VARIANT_NOT_ALLOWED` cuando
+2. `validateComboSelection` (`modules/catalog/combos/combos.service.js`) rechaza con `COMBO_VARIANT_NOT_ALLOWED` cuando
    la línea trae otra variante. Es el **punto único** de validación: lo comparten carrito y orden.
 3. Una línea **sin `variantId`** en un producto con variante fijada resuelve **la fijada**, no la
    default: el cliente que pide "Chipá" en un combo que lleva el pack de 4 no tiene por qué
    nombrar la presentación.
 4. `getComboOptions` recorta `variants[]` a la fijada y devuelve `allowedVariantId` en cada
    producto permitido, para que el panel no ofrezca lo que el server va a rechazar.
-5. `schemas/product.schema.js`: `allowedVariantId` opcional en `comboOption`, y
+5. `modules/catalog/products/products.schema.js`: `allowedVariantId` opcional en `comboOption`, y
    `comboCategoryOption.productIds` acepta **las dos formas** —id suelto o
-   `{ productId, allowedVariantId }`— normalizadas a la segunda. `services/productos.js` también
+   `{ productId, allowedVariantId }`— normalizadas a la segunda. `modules/catalog/products/products.service.js` también
    las acepta (`normalizeComboMembers`), porque los seeds llaman al service directo salteando Zod
    y mandan ids sueltos.
 

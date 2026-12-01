@@ -10,8 +10,8 @@ import { pathToFileURL } from "node:url";
 
 import prisma from "../../shared/prisma.js";
 import { closeRedis } from "../../shared/redis.js";
-import { ProductModel, invalidateProductsCache } from "../../services/productos.js";
-import { DiscountModel } from "../../services/discounts.js";
+import { ProductModel, invalidateProductsCache } from "../../modules/catalog/products/products.service.js";
+import { DiscountModel } from "../../modules/catalog/discounts/discounts.service.js";
 import { cld } from "../lib/seed-helpers.js";
 import { requireTenant } from "./categorias.js";
 

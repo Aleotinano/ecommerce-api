@@ -861,7 +861,7 @@ export class OrderController {
    * El archivo se sube ANTES de la transacción del cobro —red adentro de una
    * transacción es veneno—, así que si `confirmTransfer` falla después
    * (`TRANSFER_ALREADY_CONFIRMED`, por ejemplo) hay que borrar el comprobante
-   * recién creado: mismo patrón que el rollback de imagen en controllers/productos.js.
+   * recién creado: mismo patrón que el rollback de imagen en modules/catalog/products/products.controller.js.
    */
   static async confirmTransfer(req, res, next) {
     const uploadedFile = getUploadedReceiptFile(req);

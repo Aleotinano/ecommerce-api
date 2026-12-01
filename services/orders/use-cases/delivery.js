@@ -10,7 +10,7 @@
 import prisma from "../../../shared/prisma.js";
 import { createError } from "../../../shared/error.js";
 import { coordsFromMapsUrl } from "../../../shared/maps-url.js";
-import { invalidateProductsCache } from "../../productos.js";
+import { invalidateProductsCache } from "../../../modules/catalog/products/products.service.js";
 import { paymentSummary } from "../state.js";
 import { assertDeliveryAction, assertRunCanDepart } from "../delivery-state.js";
 import { orderItemsInclude } from "../internal/query.js";

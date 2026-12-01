@@ -8,7 +8,7 @@
 // acá ANTES de cargar productos. `imageUrl` queda en null — las fotos se cargan desde
 // el panel y este seed no las pisa (no entran en `needsUpdate`).
 //
-// `position` solo se puede escribir desde acá: no está en schemas/category.schema.js,
+// `position` solo se puede escribir desde acá: no está en modules/catalog/categories/categories.schema.js,
 // así que el PATCH del panel lo descarta. Reordenar la carta = editar menu.json,
 // re-buildear y volver a correr este script.
 import "dotenv/config";
@@ -17,7 +17,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import prisma from "../../shared/prisma.js";
-import { CategoryModel } from "../../services/categories.js";
+import { CategoryModel } from "../../modules/catalog/categories/categories.service.js";
 import { closeRedis } from "../../shared/redis.js";
 
 const TENANT_SLUG = "pastaia";

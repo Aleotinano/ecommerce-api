@@ -1,16 +1,16 @@
 import { Router } from "express";
-import { CategoryController } from "../controllers/categories.js";
-import { verifyToken } from "../modules/auth/auth.middleware.js";
-import { requirePermission } from "../modules/auth/permission.middleware.js";
-import { PERMISSIONS } from "../modules/auth/permissions.js";
-import { validate } from "../shared/middleware/validate.js";
+import { CategoryController } from "./categories.controller.js";
+import { verifyToken } from "../../auth/auth.middleware.js";
+import { requirePermission } from "../../auth/permission.middleware.js";
+import { PERMISSIONS } from "../../auth/permissions.js";
+import { validate } from "../../../shared/middleware/validate.js";
 import {
   normalizeMultipartBody,
   requireBodyOrImage,
   uploadImage,
-} from "../shared/middleware/upload.js";
-import { categoryQuery, createCategory, updateCategory } from "../schemas/category.schema.js";
-import { validateId } from "../shared/schemas/id.schema.js";
+} from "../../../shared/middleware/upload.js";
+import { categoryQuery, createCategory, updateCategory } from "./categories.schema.js";
+import { validateId } from "../../../shared/schemas/id.schema.js";
 
 export const categoriesRouter = Router();
 

@@ -1,8 +1,8 @@
-import prisma from "../shared/prisma.js";
-import { createError } from "../shared/error.js";
-import { roundMoney } from "../shared/price.js";
-import { QTY_EPS } from "../shared/sale-unit.js";
-import { invalidateProductsCache } from "./productos.js";
+import prisma from "../../../shared/prisma.js";
+import { createError } from "../../../shared/error.js";
+import { roundMoney } from "../../../shared/price.js";
+import { QTY_EPS } from "../../../shared/sale-unit.js";
+import { invalidateProductsCache } from "../products/products.service.js";
 
 /**
  * Trae, para un conjunto de `productIds` del tenant, los escalones (`tiers`) de su
