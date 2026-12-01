@@ -2,6 +2,7 @@ import { roundMoney } from "../../helpers/price.js";
 import { MONEY_EPS } from "../orders/state.js";
 import { ensureSystemCategories } from "./internal/categories.js";
 import { requireOpenSession } from "./internal/session.js";
+import { isCashRegisterOn } from "../../helpers/cash-register.js";
 
 /**
  * El turno en el que entra una rendición: null con la caja apagada, y 409
@@ -16,7 +17,7 @@ export async function settlementSession(tx, tenantId) {
     select: { cashRegisterEnabled: true },
   });
 
-  if (!config?.cashRegisterEnabled) return null;
+  if (!isCashRegisterOn(config)) return null;
   return requireOpenSession(tenantId, tx);
 }
 

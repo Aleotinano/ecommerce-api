@@ -290,6 +290,15 @@ si el proyecto sigue (despacho → tabla `OrderDelivery`).
 4. **Archivado:** desacoplar `archiveTerminalOrders` de la caja con un endpoint o un corte
    por fecha (por ejemplo, archivar terminadas de más de 7 días al listar). Es lo único que
    el MVP **pierde** al congelar caja.
+> **Hecho 2026-12-01 (tarea 8).** Flag de entorno `CASH_DELIVERY_MODULES` (apagado por
+> defecto; `.env.test` lo prende): apaga `/cash-register`, `/couriers`, `/delivery-runs`,
+> `/me` y las acciones de despacho de `/orders` (404 `MODULE_DISABLED`), saca sus permisos
+> de `permissionsOf` (login y `/auth/me`) y hace que la caja no cuente aunque el tenant la
+> tenga prendida (`helpers/cash-register.js`). Eso reemplaza el paso 1: no hace falta tocar
+> datos, y sin ese corte un tenant con caja prendida no podía cobrar (nadie puede abrir
+> turno). La tarifa de envío (`/delivery`, `/store/delivery`) no se congela: la usa el
+> checkout de la tienda. Test: `tests/frozen-modules.test.js`.
+
 5. **No borrar** migraciones, modelos ni tests de caja/delivery: los tests siguen
    corriendo (llaman a los services directo) y protegen el código para cuando se
    descongele.
@@ -339,7 +348,7 @@ importa: seguridad y herramientas primero, porque todo lo demás se apoya en los
 
 | # | Tarea | Días | Hecho cuando |
 |---|---|---|---|
-| 8 | Congelar caja y delivery (§e pasos 1–3) | 1 | Las rutas congeladas devuelven 404 `MODULE_DISABLED`; `/auth/me` no lista esos permisos; tests verdes |
+| 8 ✅ | Congelar caja y delivery (§e pasos 1–3) | 1 | Las rutas congeladas devuelven 404 `MODULE_DISABLED`; `/auth/me` no lista esos permisos; tests verdes |
 | 9 | Archivado sin caja (§e paso 4) | 1 | Las órdenes terminadas viejas salen del tablero sin cerrar caja |
 | 10 ✅ | `GET /store/cart` devuelve `total` calculado con `previewCartTotal`/`priceItems`; borrar la fórmula de promo del controller (b1) | 1 | Test: total del carrito == total de la orden creada, con promo activa |
 | 11 ✅ | Validar fecha+hora de turnos también en el checkout [R#44] | 0,5 | Test con turno vencido → 409 |

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { OrderController } from "../controllers/orders.js";
 import { verifyToken } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/permission.js";
+import { requireCashDeliveryModules } from "../middleware/betaModules.js";
 import { PERMISSIONS } from "../lib/permissions.js";
 import { validate } from "../middleware/validate.js";
 import {
@@ -149,6 +150,7 @@ ordersRouter.post(
 ordersRouter.post(
   "/:id/dispatch",
   verifyToken,
+  requireCashDeliveryModules,
   dispatch,
   validation.id,
   validation.dispatch,
@@ -161,6 +163,7 @@ ordersRouter.post(
 ordersRouter.post(
   "/:id/delivery/failed",
   verifyToken,
+  requireCashDeliveryModules,
   dispatch,
   validation.id,
   validation.deliveryFailed,
@@ -170,6 +173,7 @@ ordersRouter.post(
 ordersRouter.post(
   "/:id/delivery/retry",
   verifyToken,
+  requireCashDeliveryModules,
   dispatch,
   validation.id,
   OrderController.retry
@@ -178,6 +182,7 @@ ordersRouter.post(
 ordersRouter.post(
   "/:id/delivery/postpone",
   verifyToken,
+  requireCashDeliveryModules,
   dispatch,
   validation.id,
   OrderController.postpone
@@ -186,6 +191,7 @@ ordersRouter.post(
 ordersRouter.post(
   "/:id/delivery/delivered",
   verifyToken,
+  requireCashDeliveryModules,
   dispatch,
   validation.id,
   validation.delivered,
@@ -196,6 +202,7 @@ ordersRouter.post(
 ordersRouter.delete(
   "/:id/delivery/delivered",
   verifyToken,
+  requireCashDeliveryModules,
   dispatch,
   validation.id,
   OrderController.undoDelivery
@@ -204,6 +211,7 @@ ordersRouter.delete(
 ordersRouter.patch(
   "/:id/location",
   verifyToken,
+  requireCashDeliveryModules,
   dispatch,
   validation.id,
   validation.location,

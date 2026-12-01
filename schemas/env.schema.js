@@ -120,6 +120,17 @@ const envShape = z.object({
     .optional()
     .transform((v) => v === "true"),
 
+  // Caja (POS) y despacho/repartidores están congelados para el MVP: el código y los
+  // datos quedan, pero con esto apagado (o ausente) sus routers responden
+  // `404 MODULE_DISABLED` y sus permisos no aparecen en el login ni en `/auth/me`,
+  // así que el panel oculta esos menús. NO apaga la tarifa de envío
+  // (`/delivery/tiers`, `/store/delivery/quote`): esa la gobierna
+  // `deliveryPricingEnabled` por tenant y la usa el checkout de la tienda.
+  CASH_DELIVERY_MODULES: z
+    .union([z.literal("true"), z.literal("false")])
+    .optional()
+    .transform((v) => v === "true"),
+
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .optional(),

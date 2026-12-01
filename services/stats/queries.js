@@ -1,4 +1,5 @@
 import prisma from "../../lib/prisma.js";
+import { isCashRegisterOn } from "../../helpers/cash-register.js";
 
 export const Data = async ({ tenantId, currentStart, now, previousStart }) => {
   const [
@@ -95,7 +96,7 @@ export const Data = async ({ tenantId, currentStart, now, previousStart }) => {
 
   // La caja solo se consulta si el tenant la tiene: para el resto no existe y no
   // vale un round-trip.
-  const cashSessions = config?.cashRegisterEnabled
+  const cashSessions = isCashRegisterOn(config)
     ? await prisma.cashRegisterSession.findMany({
         // Un turno se toma ENTERO y cuenta en el día en que se abrió (ver
         // `buildCashPanel`): un turno noche que cierra a las 2 AM no se parte, y sus
@@ -115,6 +116,6 @@ export const Data = async ({ tenantId, currentStart, now, previousStart }) => {
     currentPayments,
     previousPayments,
     cashSessions,
-    cashRegisterEnabled: Boolean(config?.cashRegisterEnabled),
+    cashRegisterEnabled: isCashRegisterOn(config),
   };
 };

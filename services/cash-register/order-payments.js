@@ -3,6 +3,7 @@ import { roundMoney } from "../../helpers/price.js";
 import { ORDER_KIND_TO_TYPE, ORDER_TYPE_TO_CATEGORY } from "./internal/constants.js";
 import { ensureSystemCategories } from "./internal/categories.js";
 import { requireOpenSession } from "./internal/session.js";
+import { isCashRegisterOn } from "../../helpers/cash-register.js";
 
 /**
  * Un movimiento de caja por fila del libro de cobros. Usa el `tx` del caller y no
@@ -26,7 +27,7 @@ export async function recordOrderPayments(
     select: { cashRegisterEnabled: true },
   });
 
-  if (!config?.cashRegisterEnabled) return { movements: 0, sessionId: null };
+  if (!isCashRegisterOn(config)) return { movements: 0, sessionId: null };
 
   // Un cobro fuera de turno dejaría el arqueo siempre mal. Corre en la tx del
   // caller, así que el 409 deja la orden SIN el cobro sellado.

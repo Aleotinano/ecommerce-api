@@ -1,6 +1,7 @@
 import prisma from "../../../lib/prisma.js";
 import { createError } from "../../../helpers/error.js";
 import { roundMoney } from "../../../helpers/price.js";
+import { isCashRegisterOn } from "../../../helpers/cash-register.js";
 
 /** 404 si el tenant no tiene la caja habilitada: para él el módulo no existe. De la
  * base y no del cache de `TenantConfigModel.get` (TTL 600s): de esto depende un guard. */
@@ -10,7 +11,7 @@ export async function assertEnabled(tenantId, client = prisma) {
     select: { cashRegisterEnabled: true },
   });
 
-  if (!config?.cashRegisterEnabled) {
+  if (!isCashRegisterOn(config)) {
     throw createError(
       "El módulo de caja no está habilitado para esta tienda",
       "CASH_REGISTER_DISABLED",
