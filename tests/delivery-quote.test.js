@@ -15,7 +15,6 @@ const ORIGIN = { lat: -34.6083, lng: -58.3712 };
 const NEARBY = { lat: -34.6083 - 1.8 / 111, lng: -58.3712 };
 const FAR_AWAY = { lat: -35.5, lng: -58.3712 };
 
-const ITEM_PRICE = 4500;
 const TIER1_PRICE = 1500;
 const TIER2_PRICE = 3000;
 

@@ -8,6 +8,7 @@
     "dev": "nodemon app.js",
     "test": "vitest run",
     "test:watch": "vitest",
+    "lint": "eslint .",
     "tenant:create": "node prisma/create-tenant.js",
     "tenant:list": "node prisma/create-tenant.js --list",
     "user:create": "node prisma/create-user.js",
@@ -79,21 +80,19 @@
     "zod": "4.3.6"
   },
   "devDependencies": {
+    "@eslint/js": "9.39.2",
     "@prisma/client": "7.3.0",
     "@types/node": "25.0.10",
     "@types/pg": "8.11.10",
     "dotenv": "17.2.3",
     "eslint": "9.39.2",
+    "globals": "14.0.0",
     "nodemon": "3.1.11",
     "pino-pretty": "11.3.0",
     "prisma": "7.3.0",
-    "standard": "17.1.2",
     "supertest": "7.2.2",
     "tsx": "4.21.0",
     "typescript": "5.9.3",
     "vitest": "4.1.6"
-  },
-  "eslintConfig": {
-    "extends": "standard"
   }
 }

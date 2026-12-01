@@ -517,7 +517,6 @@ export const ProductModel = {
       .filter((product) => predicate(product, now))
       .sort(sorter)
       .slice(0, limit)
-      // eslint-disable-next-line no-unused-vars
       .map(({ units, ...product }) => product);
   },
 

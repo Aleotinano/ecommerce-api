@@ -507,7 +507,7 @@ export async function seedCaja({ slug = DEFAULT_SLUG, reset = false, apertura = 
   });
 
   console.log("Turno:");
-  const sesion = await asegurarTurno({ tenantId: tenant.id, adminId: admin.id, apertura });
+  await asegurarTurno({ tenantId: tenant.id, adminId: admin.id, apertura });
 
   const variantes = await elegirVariantes(tenant.id, 4);
   console.log(`  -> catálogo: ${variantes.map((v) => v.sku).join(", ")}\n`);

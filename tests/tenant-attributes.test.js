@@ -8,7 +8,6 @@ import { ProductModel } from "../services/productos.js";
 import { VariantModel } from "../services/variants.js";
 import { TenantAttributeModel } from "../services/tenant-attributes.js";
 
-let acme;
 // Tenant nuevo SIN catálogo de atributos (el caso "mesa dulce" del onboarding).
 let dulce;
 let dulceAdmin;
@@ -36,7 +35,7 @@ async function createBareTenant({ slug, name, adminEmail, adminUsername }) {
 }
 
 beforeAll(async () => {
-  ({ acme } = await seedTenants());
+  await seedTenants();
 
   dulce = await createBareTenant({
     slug: "dulce",

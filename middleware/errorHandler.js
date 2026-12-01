@@ -1,7 +1,7 @@
 import { DEFAULTS } from "../config.js";
 import { logger } from "../lib/logger.js";
 
-export function errorHandler(err, req, res, next) {
+export function errorHandler(err, req, res, _next) {
   const statusCode = err.statusCode || 500;
   const code = err.code || "INTERNAL_ERROR";
   const isProd = DEFAULTS.NODE_ENV === "production";
