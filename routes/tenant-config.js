@@ -2,6 +2,7 @@ import { Router } from "express";
 import { TenantConfigController } from "../controllers/tenant-config.js";
 import { verifyToken, attachUser } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/permission.js";
+import { requireOwnTenantParam } from "../middleware/tenant.js";
 import { PERMISSIONS } from "../lib/permissions.js";
 import { validate } from "../middleware/validate.js";
 import {
@@ -36,6 +37,7 @@ tenantConfigRouter.patch(
   "/:tenantId",
   verifyToken,
   requirePermission(PERMISSIONS.CONFIGURACION),
+  requireOwnTenantParam,
   validation.update,
   TenantConfigController.update
 );
@@ -44,6 +46,7 @@ tenantConfigRouter.patch(
   "/:tenantId/logo",
   verifyToken,
   requirePermission(PERMISSIONS.CONFIGURACION),
+  requireOwnTenantParam,
   uploadImage,
   normalizeMultipartBody,
   validation.uploadLogo,
@@ -54,6 +57,7 @@ tenantConfigRouter.delete(
   "/:tenantId/logo",
   verifyToken,
   requirePermission(PERMISSIONS.CONFIGURACION),
+  requireOwnTenantParam,
   validation.deleteLogo,
   TenantConfigController.deleteLogo
 );

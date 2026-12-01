@@ -65,6 +65,19 @@ export function resolveTenantSlug(req, _res, next) {
   next();
 }
 
+// Para las rutas del panel que llevan el tenant en la URL (`/:tenantId`). El permiso
+// se chequea contra el tenant del TOKEN, así que sin esto un admin con permiso en su
+// tienda escribía en la del id que pusiera en la URL. Va antes de cualquier upload,
+// para no procesar el archivo de una request que se va a rechazar.
+export function requireOwnTenantParam(req, _res, next) {
+  if (Number(req.params.tenantId) !== req.tenantId) {
+    return next(
+      createError("No podés modificar otra tienda", "TENANT_MISMATCH", 403)
+    );
+  }
+  next();
+}
+
 export async function resolveTenantFromSlug(req, _res, next) {
   const slug = resolveSlug(req);
 

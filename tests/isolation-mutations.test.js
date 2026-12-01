@@ -640,3 +640,89 @@ describe("sugerencias de contenido: imágenes (service, sin ruta HTTP)", () => {
     expect(destroyMock).not.toHaveBeenCalled();
   });
 });
+
+// Estas rutas llevan el tenant en la URL (`/:tenantId`), a diferencia del resto del
+// panel que lo saca del token. Sin un guard explícito, el permiso CONFIGURACION se
+// chequea contra el tenant del token y la escritura cae en el de la URL.
+describe("configuración de la tienda", () => {
+  const configRow = (tenantId) =>
+    prisma.tenantConfig.findUnique({ where: { tenantId } });
+
+  it("acme no puede editar la configuración de shopco", async () => {
+    const antes = await configRow(shopco.id);
+
+    const res = await request(app)
+      .patch(`/tenant-config/${shopco.id}`)
+      .set("Cookie", acmeCookie)
+      .send({ storeName: "Tienda robada", contactPhone: "1100000000" });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe("TENANT_MISMATCH");
+
+    const despues = await configRow(shopco.id);
+    expect(despues.storeName).toBe(antes.storeName);
+    expect(despues.contactPhone).toBe(antes.contactPhone);
+  });
+
+  it("acme no puede borrar el logo de shopco", async () => {
+    await prisma.tenantConfig.update({
+      where: { tenantId: shopco.id },
+      data: { logoUrl: "https://cdn.test/logo-shopco.png", logoPublicId: "logos/shopco" },
+    });
+
+    const res = await request(app)
+      .delete(`/tenant-config/${shopco.id}/logo`)
+      .set("Cookie", acmeCookie);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe("TENANT_MISMATCH");
+
+    const fila = await configRow(shopco.id);
+    expect(fila.logoUrl).toBe("https://cdn.test/logo-shopco.png");
+    expect(destroyMock).not.toHaveBeenCalled();
+  });
+
+  it("acme no puede subir un logo a shopco", async () => {
+    uploadMock.mockClear();
+
+    const res = await request(app)
+      .patch(`/tenant-config/${shopco.id}/logo`)
+      .set("Cookie", acmeCookie)
+      .attach("image", Buffer.from("fake-png"), {
+        filename: "logo.png",
+        contentType: "image/png",
+      });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe("TENANT_MISMATCH");
+    expect(uploadMock).not.toHaveBeenCalled();
+    expect((await configRow(shopco.id)).logoUrl).toBe("https://cdn.test/logo-shopco.png");
+  });
+
+  it("acme no puede cargar el catálogo de atributos de shopco", async () => {
+    // El catálogo es one-time: si shopco ya tuviera uno, el 409 ATTRIBUTES_ALREADY_SET
+    // taparía la falta del guard. Vacío, sin guard el PUT lo crearía.
+    await prisma.tenantAttribute.deleteMany({ where: { tenantId: shopco.id } });
+
+    const res = await request(app)
+      .put(`/tenant-attributes/${shopco.id}`)
+      .set("Cookie", acmeCookie)
+      .send({ attributes: [{ key: "robado", label: "Robado" }] });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe("TENANT_MISMATCH");
+    expect(
+      await prisma.tenantAttribute.count({ where: { tenantId: shopco.id } })
+    ).toBe(0);
+  });
+
+  it("el admin de acme sí puede editar su propia configuración", async () => {
+    const res = await request(app)
+      .patch(`/tenant-config/${acme.id}`)
+      .set("Cookie", acmeCookie)
+      .send({ storeName: "Acme propia" });
+
+    expect(res.status).toBe(200);
+    expect((await configRow(acme.id)).storeName).toBe("Acme propia");
+  });
+});

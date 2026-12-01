@@ -2,6 +2,7 @@ import { Router } from "express";
 import { TenantAttributeController } from "../controllers/tenant-attributes.js";
 import { verifyToken, attachUser } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/permission.js";
+import { requireOwnTenantParam } from "../middleware/tenant.js";
 import { PERMISSIONS } from "../lib/permissions.js";
 import { validate } from "../middleware/validate.js";
 import {
@@ -30,6 +31,7 @@ tenantAttributesRouter.put(
   "/:tenantId",
   verifyToken,
   requirePermission(PERMISSIONS.CONFIGURACION),
+  requireOwnTenantParam,
   validation.setup,
   TenantAttributeController.setup
 );
