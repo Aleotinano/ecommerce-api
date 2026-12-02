@@ -20,21 +20,21 @@ import { staffRouter } from "./modules/staff/staff.routes.js";
 import { usersRouter } from "./modules/auth/auth.routes.js";
 import { categoriesRouter } from "./modules/catalog/categories/categories.routes.js";
 import { discountsRouter } from "./modules/catalog/discounts/discounts.routes.js";
-import { mercadopagoRouter } from "./routes/mercadopago.js";
-import { statsRouter } from "./routes/stats.js";
+import { mercadopagoRouter } from "./modules/payments/mercadopago.routes.js";
+import { statsRouter } from "./modules/stats/stats.routes.js";
 import { cashRegisterRouter } from "./routes/cash-register.js";
 import { contentSuggestionsRouter } from "./routes/content-suggestions.js";
 import { pageSpecRouter } from "./routes/page-spec.js";
-import { deliveryRouter } from "./routes/delivery.js";
+import { deliveryRouter } from "./modules/shipping/shipping.routes.js";
 import { couriersRouter } from "./routes/couriers.js";
 import { deliveryRunsRouter } from "./routes/delivery-runs.js";
 import { meRouter } from "./routes/me.js";
-import { movementsRouter } from "./routes/movements.js";
+import { movementsRouter } from "./modules/payments/movements/movements.routes.js";
 import {
   requireBetaModules,
   requireCashDeliveryModules,
 } from "./shared/middleware/betaModules.js";
-import { storeRouter } from "./routes/store/index.js";
+import { storeRouter } from "./modules/storefront/store.routes.js";
 import { whatsappWebhookRouter } from "./routes/webhooks/whatsapp.js";
 
 // Middlewares

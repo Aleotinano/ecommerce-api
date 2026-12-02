@@ -49,7 +49,7 @@ vive en `services/`.
 | `app.js` | Arma Express: middlewares globales, monta cada router (`app.js:68-107`), `/health`, error handler |
 | `config.js`, `config/` | Lee y valida el `.env` (`shared/schemas/env.schema.js`) → `DEFAULTS`. `config/mercadopago.js` crea el cliente de MP |
 | `routes/` | Un router por recurso del **panel admin** (`/orders`, `/products`, …). Declara middlewares por ruta: `verifyToken`, `requirePermission`, `validate` |
-| `routes/store/` | Todo el **storefront** público bajo `/store/*`. `routes/store/index.js` resuelve el tenant por slug antes de cualquier sub-ruta |
+| `routes/store/` | Todo el **storefront** público bajo `/store/*`. `modules/storefront/store.routes.js` resuelve el tenant por slug antes de cualquier sub-ruta |
 | `routes/webhooks/` | Webhook de WhatsApp (se monta antes de `express.json` porque valida la firma sobre el raw body, `app.js:68`) |
 | `controllers/`, `controllers/store/` | Adaptan HTTP ↔ service. **Excepción:** `modules/orders/orders.controller.js` (1079 l.) tiene mucha lógica de presentación (vistas cliente/staff) |
 | `services/` | Lógica de negocio. Objetos `XxxModel` con métodos (`ProductModel`, `CartModel`, `OrderModel`, …) |
@@ -58,7 +58,7 @@ vive en `services/`.
 | `services/delivery/`, `services/couriers.js`, `services/orders/use-cases/{dispatch,delivery,courier-deliveries,settlement}.js` | **Delivery / despacho** — congelado |
 | `services/whatsapp/`, `services/chat/`, `services/content-suggestions/`, `lib/llm/` | Bot de WhatsApp, chat con LLM, sugerencias de contenido. Fuera del MVP |
 | `services/movements/` | Importa transferencias de MP y las vincula a órdenes. Fuera del MVP |
-| `services/stats.js` + `services/stats/` | Dashboard de estadísticas (fachada + builders) |
+| `modules/stats/stats.service.js` + `services/stats/` | Dashboard de estadísticas (fachada + builders) |
 | `middleware/` | Auth, permisos, tenant, CORS, rate limit, carrito de invitado, upload, validación, errores |
 | `lib/` | Infraestructura sin lógica de negocio: Prisma, Redis, cache, logger, mailer, Cloudinary, cifrado, teléfonos, links de WhatsApp, **`permissions.js`** (único mapa rol → permisos) |
 | `helpers/` | Funciones puras chicas: `createError`, redondeo de plata (`price.js`), unidades de venta, turnos de servicios |
@@ -172,8 +172,8 @@ mano.
 | Familia | Fuente del tenant | Dónde |
 |---|---|---|
 | Panel admin (`/orders`, `/products`, …) | Claim `tenantId` del **JWT** de la cookie `access_token` | `modules/auth/auth.middleware.js:12-39` (`verifyToken` → `req.tenantId`) |
-| Storefront (`/store/*`) | **Slug**: subdominio del host o header `X-Tenant-Slug`; se busca el `Tenant` en DB | `modules/tenants/tenant.middleware.js:66-107` (`resolveTenantFromSlug`), montado en `routes/store/index.js:26` |
-| Webhooks | Del payload (WhatsApp: `phone_number_id` → `TenantConfig.whatsappPhoneNumberId`; MP: `external_reference` = id de orden) | `routes/webhooks/whatsapp.js`, `services/mercadopago.js:131` |
+| Storefront (`/store/*`) | **Slug**: subdominio del host o header `X-Tenant-Slug`; se busca el `Tenant` en DB | `modules/tenants/tenant.middleware.js:66-107` (`resolveTenantFromSlug`), montado en `modules/storefront/store.routes.js:26` |
+| Webhooks | Del payload (WhatsApp: `phone_number_id` → `TenantConfig.whatsappPhoneNumberId`; MP: `external_reference` = id de orden) | `routes/webhooks/whatsapp.js`, `modules/payments/mercadopago.service.js:131` |
 
 Reglas del slug (`modules/tenants/tenant.middleware.js:29-49`): el subdominio gana sobre el header; se
 ignoran hosts locales, `www`/`api`/`app` y el host propio de la API (derivado de
@@ -195,7 +195,7 @@ ignoran hosts locales, `www`/`api`/`app` y el host propio de la API (derivado de
   mecanismo.
 
 Cache Redis: namespaced por tenant (`shared/cache.js`, `tenantNs(tenantId)`); el storefront
-responde con `Vary: X-Tenant-Slug` (`middleware/storeCache.js:23`).
+responde con `Vary: X-Tenant-Slug` (`modules/storefront/store-cache.middleware.js:23`).
 
 ---
 
@@ -233,7 +233,7 @@ importan para el MVP.
 | Método y ruta | Auth | Archivo | Qué hace |
 |---|---|---|---|
 | `GET /store/config` | — | `modules/tenants/store-config.routes.js:6` | Branding, métodos de pago/entrega, modo tienda/carta |
-| `GET /store/page` | — | `routes/store/page.js` | Spec de la home |
+| `GET /store/page` | — | `modules/storefront/store-page.routes.js` | Spec de la home |
 | `GET /store/categories`, `/tree`, `/:id` | — | `modules/catalog/categories/store-categories.routes.js` | Categorías activas |
 | `GET /store/products`, `/:id`, `/:id/combo-options`, … | — | `modules/catalog/products/store-products.routes.js` | Catálogo con filtros y paginado |
 | `GET/POST/PATCH/PUT/DELETE /store/cart…` | opcional (invitado ok) | `modules/cart/store-cart.routes.js:19-27` | Carrito; `POST /combo/:productId` para combos |
@@ -242,7 +242,7 @@ importan para el MVP.
 | `GET /store/orders`, `/:id` | cliente | `modules/orders/store-orders.routes.js:100-111` | Historial (solo con cuenta) |
 
 Los routers de compra (`/cart`, `/orders`, `/delivery`) llevan `requireShopMode`
-(`routes/store/index.js:36-40`): un tenant en modo carta (`storeMode: MENU`) no vende.
+(`modules/storefront/store.routes.js:36-40`): un tenant en modo carta (`storeMode: MENU`) no vende.
 
 ### Panel admin (tenant por JWT)
 
@@ -338,7 +338,7 @@ Orden sugerido, de afuera hacia adentro (≈2 horas):
 1. `app.js` — qué está montado y en qué orden.
 2. `modules/tenants/tenant.middleware.js`, `modules/auth/auth.middleware.js`, `modules/auth/permission.middleware.js`,
    `modules/auth/permissions.js` — quién es el tenant y quién es el usuario.
-3. `routes/store/index.js` → `modules/cart/store-cart.routes.js` → `modules/cart/cart.controller.js` →
+3. `modules/storefront/store.routes.js` → `modules/cart/store-cart.routes.js` → `modules/cart/cart.controller.js` →
    `modules/cart/cart.service.js` — el carrito completo.
 4. `modules/orders/store-orders.routes.js` → `modules/orders/orders.controller.js:279` (`create`) →
    `modules/orders/use-cases/create.js` → `modules/orders/internal/pricing.js` — el

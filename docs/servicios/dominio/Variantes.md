@@ -103,7 +103,7 @@ El storefront no necesita endpoint propio: el catálogo (labels + tipos + valore
 ## Integraciones externas
 - **Cloudinary** para la imagen de variante.
 - **MercadoPago** — el título del item se arma con `Object.values(variant.attributes)` en el orden
-  del catálogo (`services/mercadopago.js:buildMpItemTitle`).
+  del catálogo (`modules/payments/mercadopago.service.js:buildMpItemTitle`).
 
 ## Deuda técnica / cosas raras
 Etiquetas por tipo de acción — ver convención en [[App]].

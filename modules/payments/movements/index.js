@@ -4,8 +4,8 @@
  * y la bandeja donde una persona dice de qué orden es cada transferencia (link.js,
  * con las sugerencias de candidates.js).
  */
-import prisma from "../../shared/prisma.js";
-import { createError } from "../../shared/error.js";
+import prisma from "../../../shared/prisma.js";
+import { createError } from "../../../shared/error.js";
 import { importMovements } from "./import.js";
 import { linkMovement } from "./link.js";
 import { suggestCandidates } from "./candidates.js";

@@ -39,7 +39,7 @@ import { notifyAutoAdvance } from "./notify.js";
  * @param {Function} [p.afterCreate] `(tx, creadas) => Promise` — para el caller que
  *                            tiene que atar el cobro a algo suyo sin dejar ventana
  *                            entre las dos escrituras (el movimiento de cuenta que lo
- *                            originó, ver services/movements/link.js). Si lanza, no
+ *                            originó, ver modules/payments/movements/link.js). Si lanza, no
  *                            queda nada: ni el cobro ni la caja.
  */
 export async function applyPayments({

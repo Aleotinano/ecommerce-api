@@ -5,8 +5,8 @@
  * coordenadas depende de `origin` (STORE/ADMIN/BOT), que es un concepto de orden.
  */
 import { createError } from "../../../shared/error.js";
-import { getDeliveryTiers } from "../../../services/delivery/tiers.js";
-import { quoteDelivery } from "../../../services/delivery/pricing.js";
+import { getDeliveryTiers } from "../../shipping/tiers.js";
+import { quoteDelivery } from "../../shipping/pricing.js";
 
 /** Se agrega al select que el caller ya hace (modules/orders/use-cases/create.js),
  * para no pagar un round-trip nuevo. */

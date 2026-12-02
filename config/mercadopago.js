@@ -4,7 +4,7 @@ import { createError } from "../shared/error.js";
 
 // El cliente se arma LAZY, no al importar el módulo. Antes esto era un
 // `throw new Error("ACCESS_TOKEN no configurado")` en el cuerpo del módulo, y
-// como la cadena app.js -> routes/mercadopago.js -> controllers -> services
+// como la cadena app.js -> modules/payments/mercadopago.routes.js -> controllers -> services
 // llega hasta acá al arrancar, un deploy sin credenciales de MercadoPago no
 // levantaba: el proceso moría importando. Eso obligaba a inventar un token falso
 // en cualquier tenant que cobre solo en efectivo o por transferencia — que son

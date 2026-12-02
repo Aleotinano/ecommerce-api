@@ -46,7 +46,7 @@ registraría plata que sigue en el bolsillo del cadete. Por eso:
 
 Lo que esto mueve y cómo quedó cubierto:
 
-- **Estadísticas**: la ventana es por `createdAt` (`services/stats/queries.js`), así que el día no
+- **Estadísticas**: la ventana es por `createdAt` (`modules/stats/queries.js`), así que el día no
   cambia. Una entregada sin rendir no suma facturación hasta que se rinde; lo cobrado se cuenta por
   `confirmedAt` = la hora de la rendición, que es cuando la plata entró de verdad.
 - **SLA**: el reloj de `READY` (`statusChangedAt`) sigue corriendo mientras el pedido viaja. Se cubre

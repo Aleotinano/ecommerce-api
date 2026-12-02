@@ -40,7 +40,7 @@ export const deliveryQuote = z.object({
 });
 
 // Cotización pública del storefront: el subtotal se lee SIEMPRE del carrito
-// server-side (controllers/store/delivery.js), nunca del body — mismo criterio
+// server-side (modules/shipping/store-shipping.controller.js), nunca del body — mismo criterio
 // que `rejectExplicitItems` en modules/orders/store-orders.routes.js: un campo que el cliente
 // no puede fijar se RECHAZA, no se ignora en silencio.
 export const storeDeliveryQuote = z.object(coords).strict();
@@ -48,7 +48,7 @@ export const storeDeliveryQuote = z.object(coords).strict();
 // Reemplazo del set completo de escalones (PUT /delivery/tiers). No hay
 // alta/baja por escalón individual: la invariante (maxKm y price crecientes,
 // sin duplicados) es del conjunto, no de la fila — ver
-// services/delivery/tiers.js `validateTiers`.
+// modules/shipping/tiers.js `validateTiers`.
 export const replaceDeliveryTiers = z.object({
   tiers: z.array(deliveryTier),
 });

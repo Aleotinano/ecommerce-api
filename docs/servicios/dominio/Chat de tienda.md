@@ -107,7 +107,7 @@ loguea y devuelve `FALLBACK_REPLY` en vez de un 500 crudo.
 |---|---|---|---|
 | POST | `/store/chat/message` | `chatLimiter`, `optionalStoreAuth`, `validate(body: chatMessageBody)` | `ChatController.sendMessage` → `ChatModel.sendMessage` |
 
-- Montado en `routes/store/index.js` → hereda `storeCors()` + `resolveTenantFromSlug` (tenant por slug).
+- Montado en `modules/storefront/store.routes.js` → hereda `storeCors()` + `resolveTenantFromSlug` (tenant por slug).
 - `optionalStoreAuth`: el bot funciona anónimo; con Bearer válido trae el `user`.
 - Body (`schemas/chat.schema.js`): `message` (≤ 1000 chars), `history` (≤ 20 mensajes, content ≤ 2000).
 - Respuesta: `{ reply: string }`.

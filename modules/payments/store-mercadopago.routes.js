@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { mercadopagoController } from "../../controllers/mercadopago.js";
+import { mercadopagoController } from "./mercadopago.controller.js";
 import { validate } from "../../shared/middleware/validate.js";
 import { validateId } from "../../shared/schemas/id.schema.js";
-import { verifyStoreToken } from "../../modules/auth/auth.middleware.js";
+import { verifyStoreToken } from "../auth/auth.middleware.js";
 
 export const storeMercadopagoRouter = Router();
 

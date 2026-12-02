@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { StorePageController } from "../../controllers/store/page.js";
+import { StorePageController } from "./store-page.controller.js";
 
 export const storePageRouter = Router();
 

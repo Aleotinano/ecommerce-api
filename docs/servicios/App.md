@@ -69,8 +69,8 @@ Dentro de "Deuda técnica" cada ítem se etiqueta por **tipo de acción**, para 
   orden: el checkout copia los campos como snapshot. `modules/addresses/addresses.service.js`, `modules/addresses/store-addresses.controller.js`.
 - **Promos** — descuento por cantidad (escalones `minQty` → `%`) aplicado al pricear.
   `modules/catalog/discounts/discounts.service.js`. *(sin doc de dominio todavía)*
-- [[MercadoPago]] — integración de pagos (preferencias, webhook, `paymentStatus`). `services/mercadopago.js`.
-- [[Estadísticas]] — métricas y reportes del tenant (ventas, productos, ventanas temporales). `services/stats.js` + `services/stats/*`.
+- [[MercadoPago]] — integración de pagos (preferencias, webhook, `paymentStatus`). `modules/payments/mercadopago.service.js`.
+- [[Estadísticas]] — métricas y reportes del tenant (ventas, productos, ventanas temporales). `modules/stats/stats.service.js` + `services/stats/*`.
 - [[Usuarios y Auth]] — registro/login, verificación de email, usuarios del tenant. `modules/auth/users.service.js`, `modules/auth/store-auth.controller.js`.
 - [[Roles]] — roles fijos Admin/Encargado/Cajero/Repartidor, el mapa único de permisos
   (`modules/auth/permissions.js`, `modules/auth/permission.middleware.js`) y «Personal» (`modules/staff/staff.service.js`, `/staff`).

@@ -1,5 +1,5 @@
-import prisma from "../shared/prisma.js";
-import { createError } from "../shared/error.js";
+import prisma from "../../shared/prisma.js";
+import { createError } from "../../shared/error.js";
 
 /**
  * Corta las rutas de COMPRA del storefront cuando el tenant es una carta.
@@ -10,7 +10,7 @@ import { createError } from "../shared/error.js";
  * montando el carrito, lo cual funciona mientras nadie escriba `/checkout` en la
  * barra de direcciones.
  *
- * Se monta sobre `/store/cart` y `/store/orders` (routes/store/index.js), después
+ * Se monta sobre `/store/cart` y `/store/orders` (modules/storefront/store.routes.js), después
  * de `resolveTenantFromSlug`, que es quien deja `req.tenantId`.
  *
  * **No toca el mostrador del admin (`POST /orders`) ni los borradores del bot**

@@ -1,16 +1,16 @@
 import { Router } from "express";
-import { MovementController } from "../controllers/movements.js";
-import { verifyToken } from "../modules/auth/auth.middleware.js";
-import { requirePermission } from "../modules/auth/permission.middleware.js";
-import { PERMISSIONS } from "../modules/auth/permissions.js";
-import { validate } from "../shared/middleware/validate.js";
-import { movementSyncLimiter } from "../shared/middleware/rateLimit.js";
-import { validateId } from "../shared/schemas/id.schema.js";
+import { MovementController } from "./movements.controller.js";
+import { verifyToken } from "../../auth/auth.middleware.js";
+import { requirePermission } from "../../auth/permission.middleware.js";
+import { PERMISSIONS } from "../../auth/permissions.js";
+import { validate } from "../../../shared/middleware/validate.js";
+import { movementSyncLimiter } from "../../../shared/middleware/rateLimit.js";
+import { validateId } from "../../../shared/schemas/id.schema.js";
 import {
   movementQuery,
   linkMovement,
   ignoreMovement,
-} from "../schemas/movement.schema.js";
+} from "./movements.schema.js";
 
 export const movementsRouter = Router();
 

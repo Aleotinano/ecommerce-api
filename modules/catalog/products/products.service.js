@@ -7,7 +7,7 @@ import { DEFAULT_SALE_UNIT } from "../../../shared/sale-unit.js";
 import { usesVariants, VARIANT_PRODUCT_TYPES } from "../../../shared/service-booking.js";
 import { wrap, delPattern, hashParams, tenantNs } from "../../../shared/cache.js";
 import { hiddenCategoryIds, isInHiddenCategory } from "../categories/categories.service.js";
-import { addDays, startOfDay } from "../../../services/stats/utils.js";
+import { addDays, startOfDay } from "../../stats/utils.js";
 import {
   ANGLE_PREDICATES,
   WINDOW_DAYS,

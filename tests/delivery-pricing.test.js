@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { pickDeliveryTier, quoteDelivery } from "../services/delivery/pricing.js";
+import { pickDeliveryTier, quoteDelivery } from "../modules/shipping/pricing.js";
 
 // El motor es puro: recibe config + escalones ya cargados y decide. Corre sin
 // base, igual que modules/orders/state.js.

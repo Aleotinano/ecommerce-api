@@ -77,7 +77,7 @@ Sin uso en ningún lado, ni en tests:
 | Export | Lugar |
 |---|---|
 | `childLogger` | `shared/logger.js:34` |
-| `getTenantAccount` | `services/movements/import.js:32` |
+| `getTenantAccount` | `modules/payments/movements/import.js:32` |
 | `toPublicReceipt` | `modules/orders/receipts.js:229` |
 | `toPublicStatus` | `modules/orders/statuses.js:148` |
 | `assertPanelEmailAvailable` | `modules/staff/staff.service.js:27` |
@@ -94,7 +94,7 @@ Sin uso en ningún lado, ni en tests:
 Usados **solo** por tests (30 más, ver salida de `--production`). Los relevantes:
 `resolveTenantSlug` (`modules/tenants/tenant.middleware.js:51`, middleware que ya no se monta),
 `archiveOrder` (`modules/orders/archive.js:184`), `generateSku` (`shared/sku.js:33`),
-`pickDeliveryTier` (`services/delivery/pricing.js:18`).
+`pickDeliveryTier` (`modules/shipping/pricing.js:18`).
 
 La mayoría de los exports de `schemas/` son constantes exportadas "por las dudas": quitar
 el `export` es seguro y no cambia comportamiento.
@@ -105,7 +105,7 @@ el `export` es seguro y no cambia comportamiento.
 |---|---|---|
 | `shared/cloudinary.js:139` | `requirePlatformAccount(tenantId)` no usa `tenantId` | Baja |
 | `shared/whatsapp-link.js:263` | parámetro `courier` | Baja (función sin uso entera) |
-| `services/movements/candidates.js:99` | `score` calculado y descartado | Revisar: puede ser lógica a medio terminar |
+| `modules/payments/movements/candidates.js:99` | `score` calculado y descartado | Revisar: puede ser lógica a medio terminar |
 | `modules/auth/auth.middleware.js:34`, `modules/auth/users.service.js:407` | `catch (error)` sin usar | Cosmético |
 | `shared/middleware/errorHandler.js:4` | `next` | Necesario: Express detecta el error handler por la aridad 4. **No borrar** |
 
@@ -147,9 +147,9 @@ el `export` es seguro y no cambia comportamiento.
 | b3 ✅ | **Carrito del panel (`/cart`) huérfano** (borrado 2026-12-01). El mostrador pasa `items` explícitos y "el carrito del admin no tiene nada que ver" (`modules/orders/use-cases/create.js:46-49`), pero `routes/cart.js` sigue montado (`app.js:91`) | `routes/cart.js`, `modules/cart/cart.controller.js` (compartido con `/store/cart`) | Bajo | [L]; uso desde el panel *no verificado* |
 | b4 ✅ | (Resuelto 2026-12-01: sin caja, el tablero corta lo terminado por día, `buildAdminOrdersWhere({ terminalSince })`.) `modules/orders/archive.js` solo se dispara al **cerrar caja** (`services/cash-register/use-cases/session.js:173`). Con caja apagada, las órdenes terminadas no se archivan nunca y el tablero crece sin límite | `modules/orders/archive.js:62` | Medio para el MVP | [L] |
 | b5 | `modules/orders/orders.controller.js` (1079 l.) arma 5 vistas distintas de una orden (cliente, staff, lista, mostrador, tracking) con helpers locales (`fulfillmentOf`, `comboOf`, `serviceBookingOf`, …). Es lógica de presentación en el controller, no duplicada, pero difícil de seguir | `modules/orders/orders.controller.js:1-275` | Bajo | [L] |
-| b6 | El webhook de MercadoPago no es idempotente: un reintento con la orden todavía no `COMPLETED` registra el cobro de nuevo [R#5] | `services/mercadopago.js:110-160` | Bajo (MP apagado) | [L] |
-| b7 | Textos rotos por encoding (`"Pago no aprobado todav�a"`, `"inv�lida"`) y `console.log` en vez del logger | `services/mercadopago.js:117`, `:124`, `:145` | Cosmético | [V] (salida de `sed`) |
-| b8 | 9 archivos con BOM UTF-8 (`app.js`, `routes/stats.js`, `controllers/stats.js`, `services/stats*.js`, `schemas/stats.schema.js`) | — | Cosmético | [V standard `unicode-bom`] |
+| b6 | El webhook de MercadoPago no es idempotente: un reintento con la orden todavía no `COMPLETED` registra el cobro de nuevo [R#5] | `modules/payments/mercadopago.service.js:110-160` | Bajo (MP apagado) | [L] |
+| b7 | Textos rotos por encoding (`"Pago no aprobado todav�a"`, `"inv�lida"`) y `console.log` en vez del logger | `modules/payments/mercadopago.service.js:117`, `:124`, `:145` | Cosmético | [V] (salida de `sed`) |
+| b8 | 9 archivos con BOM UTF-8 (`app.js`, `modules/stats/stats.routes.js`, `modules/stats/stats.controller.js`, `services/stats*.js`, `modules/stats/stats.schema.js`) | — | Cosmético | [V standard `unicode-bom`] |
 | b9 | `import` duplicado de `express` | `routes/webhooks/whatsapp.js:1-2` | Cosmético | [V standard] |
 
 No encontré funciones de negocio viejas compitiendo con las nuevas en el núcleo: el
@@ -258,7 +258,7 @@ si el proyecto sigue (despacho → tabla `OrderDelivery`).
 |---|---|---|
 | Registrar cobros de órdenes en el arqueo | `services/cash-register/order-payments.js:15`, llamado desde `modules/orders/internal/complete.js:72` y `modules/orders/internal/payment-ledger.js` | **No hace nada**: corta en `:24-29` si el flag está apagado |
 | Diferencias de rendición del cadete | `modules/orders/use-cases/settlement.js:13` | Solo se usa en delivery (también congelado) |
-| Stats de "Caja" y cobros | `services/stats/money.js:2` (`summarizeMovements`) | Devuelve vacío; el panel de stats muestra la sección en cero |
+| Stats de "Caja" y cobros | `modules/stats/money.js:2` (`summarizeMovements`) | Devuelve vacío; el panel de stats muestra la sección en cero |
 | Alta de tenant siembra etiquetas de caja si el perfil la prende | `modules/auth/users.service.js:16`, `:155-157` | No corre si el perfil no la prende |
 | **Archivado de órdenes** | `services/cash-register/use-cases/session.js:173` → `modules/orders/archive.js:62` | **Nunca corre** (b4) |
 | Rutas | `app.js:95` (`/cash-register`) | Siguen montadas |
@@ -271,7 +271,7 @@ si el proyecto sigue (despacho → tabla `OrderDelivery`).
 | Bloqueo de `COMPLETED` si la orden está en una vuelta | `modules/orders/use-cases/update-status.js:66` | Inofensivo: sin vueltas, `deliveryRunId` es null |
 | Bloqueo de `CANCELLED` si ya se entregó | `update-status.js:76` | Inofensivo |
 | Estado de entrega derivado | `modules/orders/delivery-state.js`, usado por `archive.js:4` y `settlement.js` | Solo lectura |
-| Rutas | `app.js:96-99` (`/delivery`, `/couriers`, `/delivery-runs`, `/me`), `modules/orders/orders.routes.js:149-214` (`/:id/dispatch`, `/:id/delivery/*`, `/:id/location`), `routes/store/index.js:40` (`/store/delivery`) | Siguen montadas |
+| Rutas | `app.js:96-99` (`/delivery`, `/couriers`, `/delivery-runs`, `/me`), `modules/orders/orders.routes.js:149-214` (`/:id/dispatch`, `/:id/delivery/*`, `/:id/location`), `modules/storefront/store.routes.js:40` (`/store/delivery`) | Siguen montadas |
 | Rol `COURIER` y permisos `despacho`, `repartidores`, `mis-envios` | `modules/auth/permissions.js:17-18`, `:28`, `:49` | Visibles en el panel |
 
 ### Cómo aislarlos sin romper nada
@@ -340,7 +340,7 @@ importa: seguridad y herramientas primero, porque todo lo demás se apoya en los
 | 2 ✅ | Arreglar d1: tenant de `req.tenantId` en `tenant-config` y `tenant-attributes` + tests de aislamiento | 0,5 | `isolation-mutations.test.js` cubre los dos recursos y pasa |
 | 3 ✅ | Arreglar d2: `extractToken` solo Bearer, login de tienda solo `CUSTOMER`, logout de tienda sin tocar `access_token`, `resendVerification` con tenant | 1 | Tests nuevos para cada caso |
 | 4 ✅ | Lint que corra: `eslint.config.js` flat con reglas de código muerto (no estilo) + script `pnpm lint`. Quitar `standard` | 0,5 | `pnpm lint` en 0 errores |
-| 5 ✅ | Limpieza de §a: borrar los 11 archivos, quitar `export` sin uso, quitar `morgan`, `@types/pg`, `tsx`; BOMs y encoding de `services/mercadopago.js` | 1 | knip `--production` sin archivos sin uso; tests verdes |
+| 5 ✅ | Limpieza de §a: borrar los 11 archivos, quitar `export` sin uso, quitar `morgan`, `@types/pg`, `tsx`; BOMs y encoding de `modules/payments/mercadopago.service.js` | 1 | knip `--production` sin archivos sin uso; tests verdes |
 | 6 ✅ | Fijar `TZ` en el contenedor [R#34] | 0,5 | `date` dentro del contenedor da hora de Argentina |
 | 7 | Buffer | 0,5 | — |
 

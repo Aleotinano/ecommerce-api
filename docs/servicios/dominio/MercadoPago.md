@@ -26,7 +26,7 @@ No tiene modelo propio — persiste sobre campos de `Order` (`prisma/schema.pris
 `channel: GATEWAY`), que es de donde sale `paymentStatus`.
 
 ## Reglas de negocio / invariantes
-- **`mercadopagoModel.create`** (`services/mercadopago.js:16-99`) busca la orden por
+- **`mercadopagoModel.create`** (`modules/payments/mercadopago.service.js:16-99`) busca la orden por
   `{ id: orderId, userId, tenantId }` — **requiere `userId` no nulo**: una orden creada por el bot
   (`origin: "BOT"`, `userId: null`) no puede generar un link de pago de MercadoPago por esta vía
   (coherente con que esas órdenes usan el flujo de seña manual, ver [[Órdenes]] → "Flujo de seña /
@@ -36,9 +36,9 @@ No tiene modelo propio — persiste sobre campos de `Order` (`prisma/schema.pris
 - Arma `items` de MP a partir de `variant.attributes`/`product`, con `external_reference = order.id`
   y `notification_url` apuntando a `${DEFAULTS.BASE_URL}/mercadopago/webhook`.
 - Al crear la preferencia, persiste `mercadoPagoId`/`preferenceId` y pone
-  `paymentStatus: "IN_PROCESS"` (`services/mercadopago.js:81-88`).
-- **El webhook** (`getWebhook`, `services/mercadopago.js:101-148`):
-  - Valida firma (`validateWebhookSignature`, `controllers/mercadopago.js:33-50`, requiere
+  `paymentStatus: "IN_PROCESS"` (`modules/payments/mercadopago.service.js:81-88`).
+- **El webhook** (`getWebhook`, `modules/payments/mercadopago.service.js:101-148`):
+  - Valida firma (`validateWebhookSignature`, `modules/payments/mercadopago.controller.js:33-50`, requiere
     `MP_WEBHOOK_SECRET` en env).
   - Ignora pagos no `approved`.
   - Valida que `order.total === paymentInfo.transaction_amount` (`AMOUNT_MISMATCH`, 409).
@@ -79,7 +79,7 @@ Etiquetas por tipo de acción — ver convención en [[App]].
 
 - `[riesgo]` Los `console.log`/`console.error` del módulo tienen strings con caracteres corruptos
   (mojibake — ej. `"no aprobado todav�a"`, `"External reference inv�lida"`, `"Monto inv�lido"` en
-  `services/mercadopago.js:107,115,134`), probablemente un problema de encoding del archivo fuente.
+  `modules/payments/mercadopago.service.js:107,115,134`), probablemente un problema de encoding del archivo fuente.
 
 ## Preguntas abiertas / mejoras candidatas
 - ¿Debería soportarse un link de pago para órdenes `BOT`/`userId: null` (hoy `create` lo bloquea de

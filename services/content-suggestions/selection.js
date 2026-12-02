@@ -1,5 +1,5 @@
 import { createError } from "../../shared/error.js";
-import { addDays, startOfDay } from "../stats/utils.js";
+import { addDays, startOfDay } from "../../modules/stats/utils.js";
 import { loadSelectionData } from "./queries.js";
 import {
   ANGLE_ORDER,

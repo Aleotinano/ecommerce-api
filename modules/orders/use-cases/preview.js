@@ -1,6 +1,6 @@
 /**
  * Existe para la cotización de envío del storefront
- * (`controllers/store/delivery.js`), que necesita el mismo número que va a
+ * (`modules/shipping/store-shipping.controller.js`), que necesita el mismo número que va a
  * usar el checkout un minuto después — `deliveryFreeFrom` se compara contra la mercadería, no contra un carrito
  * recontado con otra fórmula.
  *

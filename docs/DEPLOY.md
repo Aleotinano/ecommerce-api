@@ -169,7 +169,7 @@ compose**: lo que pongas en `.env` para esas cinco no se usa en producción.
 > no levanta y el mensaje dice qué falta.
 >
 > El **storefront también va acá**, con el dominio de **cada** tienda. Que
-> `routes/store/index.js` monte `storeCors()` —que acepta cualquier origen— no lo
+> `modules/storefront/store.routes.js` monte `storeCors()` —que acepta cualquier origen— no lo
 > exime: el CORS global de `app.js` corre **antes**, y no se limita a no emitir
 > headers, contesta **403 `CORS_ORIGIN_NOT_ALLOWED`**. O sea que la request muere
 > antes de entrar al router de `/store`, y `storeCors()` sólo termina agregando

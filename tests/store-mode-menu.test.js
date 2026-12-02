@@ -23,7 +23,7 @@ const { seedTenants, seedTenantConfig, loginAs } = await import("./helpers.js");
  * direcciones —o un `curl`— compraba igual en un tenant que no vende.
  *
  * Hay dos llaves y las dos se prueban acá: el middleware de ruta
- * (`middleware/storeMode.js`) y el chequeo de `OrderModel.create`, que es el que
+ * (`modules/storefront/store-mode.middleware.js`) y el chequeo de `OrderModel.create`, que es el que
  * cubre a la próxima ruta que monte ese service sin acordarse del middleware.
  *
  * Lo que NO bloquea es tan importante como lo que bloquea: en modo carta el pedido

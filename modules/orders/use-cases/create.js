@@ -174,7 +174,7 @@ export async function create({
   // habilitado. Solo aplica al pedido del CLIENTE (`STORE`) — en modo carta el
   // pedido se cierra por fuera, así que el mostrador (`ADMIN`) y los borradores
   // del bot siguen naciendo igual. La primera llave está en
-  // `middleware/storeMode.js`, montada en la ruta; esta es la que protege de la
+  // `modules/storefront/store-mode.middleware.js`, montada en la ruta; esta es la que protege de la
   // próxima ruta que monte este service sin acordarse de aquélla.
   if (origin === "STORE" && config?.storeMode === "MENU") {
     throw createError(

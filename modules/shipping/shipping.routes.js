@@ -1,10 +1,10 @@
 import { Router } from "express";
-import { DeliveryController } from "../controllers/delivery.js";
-import { verifyToken } from "../modules/auth/auth.middleware.js";
-import { requirePermission } from "../modules/auth/permission.middleware.js";
-import { PERMISSIONS } from "../modules/auth/permissions.js";
-import { validate } from "../shared/middleware/validate.js";
-import { deliveryQuote, replaceDeliveryTiers } from "../schemas/delivery.schema.js";
+import { DeliveryController } from "./shipping.controller.js";
+import { verifyToken } from "../auth/auth.middleware.js";
+import { requirePermission } from "../auth/permission.middleware.js";
+import { PERMISSIONS } from "../auth/permissions.js";
+import { validate } from "../../shared/middleware/validate.js";
+import { deliveryQuote, replaceDeliveryTiers } from "./shipping.schema.js";
 
 export const deliveryRouter = Router();
 

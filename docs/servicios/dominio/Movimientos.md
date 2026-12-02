@@ -35,7 +35,7 @@ En `TenantConfig` se agregan dos campos. Van los dos o ninguno (CHECK). Ver [[Te
 - `mercadoPagoUserId`: lo escribe el server.
 
 ## Qué es una transferencia entrante
-MP no documenta estos pagos. El criterio (`services/movements/mercadopago.js`) sale de una transferencia
+MP no documenta estos pagos. El criterio (`modules/payments/movements/mercadopago.js`) sale de una transferencia
 real de banco a CVU hecha el 2026-10-01 y comparada con el resto de la búsqueda:
 
 | Pago | `point_of_interaction` | `collector` | ¿Se importa? |
@@ -57,12 +57,12 @@ Se importa si cumple las cuatro: `status: approved`, `collector_id` igual a `mer
 > tercero si MP trae su nombre o CUIT.
 
 ## Reglas de negocio / invariantes
-- **Importar** (`services/movements/import.js`):
+- **Importar** (`modules/payments/movements/import.js`):
   - Ventana: desde `max(receivedAt) − 1 día` hasta ahora. La primera corrida trae los últimos 3 días,
     no la historia entera: una cuenta personal tiene miles de pagos.
   - Pagina contra `paging.total`, porque MP puede devolver menos de lo que se le pide.
   - `createMany({ skipDuplicates })`: el cron y el botón "Actualizar" pueden correr a la vez sin duplicar.
-- **Vincular** (`services/movements/link.js`):
+- **Vincular** (`modules/payments/movements/link.js`):
   - El monto es el del movimiento; no se elige.
   - Si supera lo que falta cobrar → 409 `MOVEMENT_EXCEEDS_PENDING`. Esto también evita contar dos veces
     una transferencia que alguien ya confirmó a mano con `confirmTransfer`.
@@ -76,7 +76,7 @@ Se importa si cumple las cuatro: `status: approved`, `collector_id` igual a `mer
     simultáneos.
   - Con caja habilitada y sin turno abierto da 409 `CASH_SESSION_NOT_OPEN`, como cualquier cobro, y el
     movimiento sigue en la bandeja.
-- **Candidatos** (`services/movements/candidates.js`):
+- **Candidatos** (`modules/payments/movements/candidates.js`):
   - Deterministas: órdenes no canceladas, con saldo, creadas entre 7 días antes y 1 hora después de la
     transferencia.
   - Solo entran las que se pueden vincular (que deben al menos lo que entró).

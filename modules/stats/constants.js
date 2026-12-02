@@ -1,4 +1,4 @@
-import { ORDER_STATUS_CODES } from "../../modules/orders/statuses.js";
+import { ORDER_STATUS_CODES } from "../orders/statuses.js";
 
 export const DAY_IN_MS = 24 * 60 * 60 * 1000;
 

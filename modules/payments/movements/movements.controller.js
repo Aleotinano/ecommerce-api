@@ -1,4 +1,4 @@
-import { MovementModel } from "../services/movements/index.js";
+import { MovementModel } from "./index.js";
 
 export class MovementController {
   static async getAll(req, res, next) {

@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { StoreDeliveryController } from "../../controllers/store/delivery.js";
+import { StoreDeliveryController } from "./store-shipping.controller.js";
 import { validate } from "../../shared/middleware/validate.js";
-import { storeDeliveryQuote } from "../../schemas/delivery.schema.js";
-import { optionalStoreAuth } from "../../modules/auth/auth.middleware.js";
-import { resolveCartOwner } from "../../modules/cart/guest-cart.middleware.js";
+import { storeDeliveryQuote } from "./shipping.schema.js";
+import { optionalStoreAuth } from "../auth/auth.middleware.js";
+import { resolveCartOwner } from "../cart/guest-cart.middleware.js";
 
 export const storeDeliveryRouter = Router();
 

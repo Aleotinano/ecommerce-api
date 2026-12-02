@@ -52,8 +52,8 @@ Campos por grupo:
     propósito**: no gobiernan nada ahí, y vaciarlos obligaría a `OrderModel.create` a distinguir
     "sin métodos habilitados" de "no vende". El campo que dice qué es el tenant es uno solo.
   - **El backend lo aplica desde 2026-08-07**, y solo sobre el storefront: `/store/cart` y
-    `/store/orders` responden **404 `STORE_MODE_MENU`** (`middleware/storeMode.js`, montado en
-    `routes/store/index.js`), y `OrderModel.create` repite el chequeo para `origin: "STORE"` por
+    `/store/orders` responden **404 `STORE_MODE_MENU`** (`modules/storefront/store-mode.middleware.js`, montado en
+    `modules/storefront/store.routes.js`), y `OrderModel.create` repite el chequeo para `origin: "STORE"` por
     si mañana alguien monta otra ruta sobre ese service. **El mostrador del admin
     (`POST /orders`) y los borradores del bot siguen funcionando**: en modo carta el pedido se
     cierra por fuera —WhatsApp, mostrador—, así que impedirle al local registrar su propia venta

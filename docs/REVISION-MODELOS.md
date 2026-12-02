@@ -55,7 +55,7 @@ inicio: 2026-12-01
 | Editar config | `PATCH /tenant-config/:tenantId` (permiso `configuracion`) | `modules/tenants/tenant-config.service.js:134` |
 | Logo | `PATCH`/`DELETE /tenant-config/:tenantId/logo` | `modules/tenants/tenant-config.service.js:252`, `:304` |
 | Reglas de venta (solo nosotros) | `node prisma/set-tenant-profile.js`, `set-cash-register.js`, `set-delivery-pricing.js` | `modules/tenants/tenant-profiles.js` |
-| Guards que leen la config **sin cache** | carrito/órdenes en modo carta, caja | `middleware/storeMode.js:21`, `services/cash-register/order-payments.js:24` |
+| Guards que leen la config **sin cache** | carrito/órdenes en modo carta, caja | `modules/storefront/store-mode.middleware.js:21`, `services/cash-register/order-payments.js:24` |
 
 ### Cómo está pensada (y está bien)
 

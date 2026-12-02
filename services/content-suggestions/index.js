@@ -1,7 +1,7 @@
 import prisma from "../../shared/prisma.js";
 import { get, set, tenantNs } from "../../shared/cache.js";
 import { createError } from "../../shared/error.js";
-import { startOfDay, addDays } from "../stats/utils.js";
+import { startOfDay, addDays } from "../../modules/stats/utils.js";
 import { TenantConfigModel } from "../../modules/tenants/tenant-config.service.js";
 import { generateCopy, refineCopy } from "../../shared/llm/index.js";
 import { selectProduct, anglesForProduct } from "./selection.js";

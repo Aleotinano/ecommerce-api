@@ -1,17 +1,17 @@
-import { Data } from "./stats/queries.js";
+import { Data } from "./queries.js";
 import {
   buildDailySeries,
   buildOrderStatusPanel,
   buildProductRanking,
   buildRevenueByCategory,
-} from "./stats/builders.js";
-import { buildCashPanel, buildCollectionsPanel } from "./stats/money.js";
+} from "./builders.js";
+import { buildCashPanel, buildCollectionsPanel } from "./money.js";
 import {
   isCompletedOrder,
   sumCompletedRevenue,
   sumCompletedUnits,
-} from "./stats/order-helpers.js";
-import { addDays, buildMetric, round, startOfDay } from "./stats/utils.js";
+} from "./order-helpers.js";
+import { addDays, buildMetric, round, startOfDay } from "./utils.js";
 
 export const StatsModel = {
   async getDashboard({ tenantId, days = 30, lowStockThreshold = 5 }) {
@@ -48,7 +48,7 @@ export const StatsModel = {
         : 0;
 
     // Facturado (arriba) vs cobrado: hasta acá el dashboard solo sabía de
-    // facturación. Ver services/stats/money.js.
+    // facturación. Ver modules/stats/money.js.
     const cobranzas = buildCollectionsPanel({
       facturado: currentRevenue,
       payments: data.currentPayments,

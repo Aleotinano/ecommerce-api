@@ -1,23 +1,23 @@
 import { Router } from "express";
-import { resolveTenantFromSlug } from "../../modules/tenants/tenant.middleware.js";
+import { resolveTenantFromSlug } from "../tenants/tenant.middleware.js";
 import { storeCors } from "../../shared/middleware/cors.js";
 import {
   ssrReadLimiter,
   browserReadLimiter,
 } from "../../shared/middleware/rateLimit.js";
-import { storeCacheHeaders } from "../../middleware/storeCache.js";
-import { requireShopMode } from "../../middleware/storeMode.js";
-import { storeAuthRouter } from "../../modules/auth/store-auth.routes.js";
-import { storeProductsRouter } from "../../modules/catalog/products/store-products.routes.js";
-import { storeCategoriesRouter } from "../../modules/catalog/categories/store-categories.routes.js";
-import { storeCartRouter } from "../../modules/cart/store-cart.routes.js";
-import { storeOrdersRouter } from "../../modules/orders/store-orders.routes.js";
-import { storeAddressesRouter } from "../../modules/addresses/store-addresses.routes.js";
-import { storeConfigRouter } from "../../modules/tenants/store-config.routes.js";
-import { storeMercadopagoRouter } from "./mercadopago.js";
-import { storeChatRouter } from "./chat.js";
-import { storePageRouter } from "./page.js";
-import { storeDeliveryRouter } from "./delivery.js";
+import { storeCacheHeaders } from "./store-cache.middleware.js";
+import { requireShopMode } from "./store-mode.middleware.js";
+import { storeAuthRouter } from "../auth/store-auth.routes.js";
+import { storeProductsRouter } from "../catalog/products/store-products.routes.js";
+import { storeCategoriesRouter } from "../catalog/categories/store-categories.routes.js";
+import { storeCartRouter } from "../cart/store-cart.routes.js";
+import { storeOrdersRouter } from "../orders/store-orders.routes.js";
+import { storeAddressesRouter } from "../addresses/store-addresses.routes.js";
+import { storeConfigRouter } from "../tenants/store-config.routes.js";
+import { storeMercadopagoRouter } from "../payments/store-mercadopago.routes.js";
+import { storeChatRouter } from "../../routes/store/chat.js";
+import { storePageRouter } from "./store-page.routes.js";
+import { storeDeliveryRouter } from "../shipping/store-shipping.routes.js";
 
 export const storeRouter = Router();
 

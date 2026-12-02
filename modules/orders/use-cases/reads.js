@@ -9,7 +9,7 @@ import { ORDER_STATUS_CODES } from "../statuses.js";
 import { buildOrdersXlsx, ordersFileName } from "../export.js";
 import { buildAdminOrdersWhere, orderItemsInclude } from "../internal/query.js";
 import { isCashRegisterOn } from "../../../shared/cash-register.js";
-import { startOfDay } from "../../../services/stats/utils.js";
+import { startOfDay } from "../../stats/utils.js";
 
 /**
  * Desde cuándo el tablero muestra lo terminado. Con caja, lo resuelve el cierre del
