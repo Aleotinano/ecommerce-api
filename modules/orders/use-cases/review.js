@@ -1,18 +1,18 @@
 /**
- * La revisión admin: un humano valida la procedencia de la orden y, de paso,
- * corrige cantidades y completa lo que falte de entrega/pago (típico en las
- * órdenes del bot, que nacen sin nada de eso).
+ * La revisión admin: corregir una orden mientras sigue en `NEW` — cantidades,
+ * entrega, pago, envío — y completar lo que le falte (típico en las órdenes del bot,
+ * que nacen sin nada de eso). No es un paso obligatorio: aceptar la orden es
+ * pasarla a producción (ver `needsAcceptance` en lib/state.js). Igual la sella como
+ * aceptada, porque quien la corrige ya la miró.
  */
 import prisma from "../../../shared/infra/prisma.js";
 import { createError } from "../../../shared/utils/error.js";
 import { roundMoney } from "../../../shared/domain/price.js";
 import { normalizeCustomerPhone } from "../../../shared/utils/phone.js";
-import { applyAutoAdvance } from "../lib/state.js";
 import { orderItemsInclude } from "../lib/query.js";
 import { priceItems } from "../lib/pricing.js";
 import { serviceBookingOf } from "../../../shared/domain/service-booking.js";
 import { assertMethodEnabled } from "../lib/guards.js";
-import { notifyAutoAdvance } from "../lib/notify.js";
 import {
   DELIVERY_CONFIG_SELECT,
   loadDeliveryTiers,
@@ -86,11 +86,7 @@ export async function reviewOrder({
     },
   });
 
-  const {
-    order: reviewed,
-    advancedTo,
-    deliveryWarning,
-  } = await prisma.$transaction(async (tx) => {
+  const { order: reviewed, deliveryWarning } = await prisma.$transaction(async (tx) => {
     const data = { reviewedById, reviewedAt: new Date() };
     // Se declara fuera del bloque de `hasEdits` porque el `total` final se
     // arma más abajo, ya con el envío resuelto.
@@ -345,13 +341,8 @@ export async function reviewOrder({
       ...orderItemsInclude,
     });
 
-    // La revisión es el destrabe más común: si con esto la orden quedó
-    // completa, entra sola a preparación en la misma transacción.
-    const result = await applyAutoAdvance(tx, updated, { actorId: reviewedById });
-    return { ...result, deliveryWarning };
+    return { order: updated, deliveryWarning };
   });
-
-  if (advancedTo) await notifyAutoAdvance(orderId, advancedTo);
 
   // No es un campo de `Order`: es un aviso de ESTE review (fuera de zona o sin
   // escalones cargados) para que el panel le muestre al admin por qué el

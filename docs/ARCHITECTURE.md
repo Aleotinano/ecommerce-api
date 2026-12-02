@@ -296,7 +296,7 @@ Los routers de compra (`/cart`, `/orders`, `/delivery`) llevan `requireShopMode`
 | Cambio de estado manual: efectos, historial, mail | `modules/orders/use-cases/update-status.js:25` |
 | Completar orden: descuenta stock, sella el cobro pendiente, lo registra en caja si está prendida | `modules/orders/lib/complete.js` (+ `lib/stock.js`, `lib/payment-ledger.js`) |
 | Cobros (`OrderPayment`) y `paymentStatus` derivado | `modules/orders/use-cases/payments.js`, `modules/orders/lib/state.js:246` |
-| Revisión de órdenes de la tienda (guard `ORDER_NOT_REVIEWED`) | `modules/orders/use-cases/review.js`, `modules/orders/lib/state.js:339` |
+| Aceptación de órdenes de la tienda (al pasarlas a producción) y corrección con `review` | `modules/orders/use-cases/update-status.js`, `modules/orders/lib/state.js` (`needsAcceptance`), `modules/orders/use-cases/review.js` |
 | Catálogo de estados y textos (admin, cliente, mail) | `modules/orders/lib/statuses.js:45` |
 | Productos, variantes default, cambio de tipo | `modules/catalog/products/use-cases/` (fachada en `products.service.js`), `modules/catalog/products/variants.service.js` |
 | Perfiles de flujo de venta por tenant | `modules/tenants/lib/tenant-profiles.js` |
@@ -329,20 +329,20 @@ sequenceDiagram
   S-->>C: orden + tracking.token + link de WhatsApp
   C-->>A: (manda el pedido por WhatsApp)
   A->>P: GET /orders/all (cookie access_token)
-  A->>P: POST /orders/:id/review
   A->>P: POST /orders/:id/confirm-transfer (si pagó por transferencia)
-  A->>P: PATCH /orders/:id {status: PROCESSING -> READY -> COMPLETED}
+  A->>P: PATCH /orders/:id {status: PROCESSING} (la acepta)
+  A->>P: PATCH /orders/:id {status: READY -> COMPLETED}
   P->>DB: COMPLETED: descuenta stock + sella cobro (+ caja si está prendida)
   C->>S: GET /store/orders/track/:token
 ```
 
-Transiciones permitidas (`modules/orders/lib/state.js:28-34`). Los saltos hacia adelante
-están permitidos; salir de `PROCESSING`/`READY`/`COMPLETED` exige que la orden pueda
-producirse (`assertCanProduce`, `state.js:445`).
+Transiciones permitidas (`ORDER_TRANSITIONS` en `modules/orders/lib/state.js`). Los saltos hacia
+adelante están permitidos; pasar a `PROCESSING`/`READY`/`COMPLETED` exige que la orden pueda
+producirse (`assertCanProduce`) y, si es de la tienda, la deja aceptada (`needsAcceptance`).
 
 ```mermaid
 flowchart LR
-  NEW -->|"revisada + pago/entrega completos"| PROCESSING
+  NEW -->|"Preparar: la acepta (pago/entrega completos)"| PROCESSING
   NEW --> READY
   NEW --> COMPLETED
   PROCESSING --> READY

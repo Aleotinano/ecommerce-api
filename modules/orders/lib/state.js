@@ -11,9 +11,9 @@ import { roundMoney } from "../../../shared/domain/price.js";
  * falta a esta orden?" sin intentar el cambio y comerse un 409, y no había forma
  * de avanzar el estado solo cuando las condiciones se cumplían.
  *
- * Acá vive esa lógica, y salvo `applyAutoAdvance` (que necesita escribir) todo es
- * PURO: recibe la orden ya cargada y devuelve datos. Por eso se puede testear sin
- * base y lo pueden consumir el servicio, el controller y el bot por igual.
+ * Acá vive esa lógica, y todo es PURO: recibe la orden ya cargada y devuelve datos.
+ * Por eso se puede testear sin base y lo pueden consumir el servicio, el controller
+ * y el bot por igual.
  */
 
 /**
@@ -332,16 +332,6 @@ function receiptCount(order) {
 function collectBlockers(order, payment) {
   const blockers = [];
 
-  // Toda orden cargada por el cliente (bot o storefront) necesita el OK de un
-  // humano. Las ADMIN las carga alguien de la casa: nacen validadas.
-  if (order.origin !== "ADMIN" && order.reviewedById == null) {
-    blockers.push({
-      code: "ORDER_NOT_REVIEWED",
-      message:
-        "La orden debe ser revisada por un administrador antes de producir",
-    });
-  }
-
   const dinero = moneyBlocker(order, payment);
   if (dinero?.code === "DEPOSIT_NOT_CONFIRMED") blockers.push(dinero);
 
@@ -376,11 +366,15 @@ function collectBlockers(order, payment) {
  *
  * @param {object} order
  * @param {Array}  [payments] filas del libro de cobros; por defecto `order.payments`
+ * Pasar a producir es siempre una decisión de una persona: `canProduce: true`
+ * habilita el botón "Preparar" del panel, pero nada mueve `status` solo. Un avance
+ * automático competía con la revisión por bloques del panel, que confirma de a una
+ * parte por vez y necesita que la orden siga en `NEW` mientras tanto.
+ *
  * @returns {{
  *   payment: object,        // resumen de dinero (ver paymentSummary)
  *   blockers: Array,        // qué falta para producir; vacío = nada
  *   canProduce: boolean,
- *   nextStatus: null        // ver nota abajo: el avance ya no se automatiza
  * }}
  */
 export function evaluateOrder(order, payments = order?.payments) {
@@ -389,22 +383,30 @@ export function evaluateOrder(order, payments = order?.payments) {
   const blockers = terminal ? [] : collectBlockers(order, payment);
   const canProduce = !terminal && blockers.length === 0;
 
-  return {
-    payment,
-    blockers,
-    canProduce,
-    // Pasar a producción ya NO se automatiza. Antes, la última condición que
-    // se cumplía (revisar, cobrar la seña o la transferencia) empujaba la
-    // orden sola a PROCESSING en la misma transacción — y eso rompe la
-    // revisión POR BLOQUE del panel: si confirmar «Entrega» dejaba la orden
-    // sin blockers, saltaba a PROCESSING antes de que se pudiera confirmar
-    // «Pedido», y el segundo POST /review moría con ORDER_NOT_NEW (409).
-    // Pasar a producir es ahora una decisión humana: con `canProduce: true`
-    // el botón "Preparar" del panel se habilita, y alguien lo aprieta.
-    // `applyAutoAdvance` (más abajo) queda como no-op — no se borra: si algún
-    // día se quiere un avance automático opcional por tenant, es la pieza.
-    nextStatus: null,
-  };
+  return { payment, blockers, canProduce };
+}
+
+/**
+ * La orden la cargó un cliente (tienda o bot) y nadie de la casa la aceptó todavía.
+ *
+ * No es un blocker: aceptarla ES apretar "Preparar". Si fuera un blocker, el panel
+ * necesitaría un click de "revisar" antes del de "preparar" para decir dos veces lo
+ * mismo. Por eso `updateOrderStatus` sella la aceptación cuando una persona mueve la
+ * orden, y solo rechaza cuando el que la mueve no es una persona (el webhook de
+ * MercadoPago): un pago aprobado no es alguien de la casa diciendo "lo hacemos".
+ */
+export function needsAcceptance(order) {
+  return order.origin !== "ADMIN" && order.reviewedById == null;
+}
+
+export function assertAccepted(order) {
+  if (!needsAcceptance(order)) return;
+
+  throw createError(
+    "Una persona de la casa tiene que aceptar la orden antes de producirla",
+    "ORDER_NOT_REVIEWED",
+    409
+  );
 }
 
 /**
@@ -449,48 +451,4 @@ export function assertCanProduce(order, evaluation = evaluateOrder(order)) {
   const error = createError(blocker.message, blocker.code, 409);
   if (blocker.details) error.details = blocker.details;
   throw error;
-}
-
-/**
- * Única función del módulo que escribe. Avanza la orden sola si sus condiciones
- * quedaron cumplidas — se llama al final de toda mutación que pueda cambiarlas
- * (revisión, confirmación de cobro, edición de entrega/pago).
- *
- * **Hoy es un no-op siempre**: `evaluateOrder` devuelve `nextStatus: null` a
- * propósito (ver su docblock) desde que el panel pasó a confirmar la revisión
- * POR BLOQUE — el avance automático competía con eso, sacando la orden de
- * `NEW` antes de que se pudieran confirmar todos los bloques. Se deja la
- * función en pie, sin llamadores efectivos, para el día que se quiera un
- * avance automático opcional por tenant: la mecánica (transacción + historial
- * con `trigger: AUTO`) ya está resuelta acá.
- *
- * Corre DENTRO de la transacción del caller: el avance y el cambio que lo
- * habilitó entran o no entran juntos.
- *
- * @param {object} tx       cliente de transacción de Prisma
- * @param {object} order    la orden DESPUÉS del cambio que dispara la evaluación
- * @param {number|null} [actorId] quién hizo el cambio que la destrabó
- * @returns {Promise<{ order: object, advancedTo: string|null }>}
- */
-export async function applyAutoAdvance(tx, order, { actorId = null } = {}) {
-  const { nextStatus } = evaluateOrder(order);
-  if (!nextStatus) return { order, advancedTo: null };
-
-  const updated = await tx.order.update({
-    where: { id: order.id },
-    data: { status: nextStatus },
-  });
-
-  await tx.orderStatusHistory.create({
-    data: {
-      orderId: order.id,
-      fromStatus: order.status,
-      toStatus: nextStatus,
-      note: "Pasó a preparación automáticamente: el pedido quedó completo",
-      changedById: actorId,
-      trigger: "AUTO",
-    },
-  });
-
-  return { order: { ...order, ...updated }, advancedTo: nextStatus };
 }

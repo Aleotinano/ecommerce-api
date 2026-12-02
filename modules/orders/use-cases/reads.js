@@ -133,10 +133,9 @@ export async function getOrderById({ tenantId, orderId }) {
  * al estado actual: de ahí sale el `statusChangedAt` con el que el panel mide el
  * semáforo de tiempo. El timeline entero sigue siendo del detalle.
  *
- * Que la última fila SEA la transición vigente lo garantiza que las únicas dos
- * escrituras de `Order.status` —`updateStatus` en use-cases/update-status.js y
- * `applyAutoAdvance` en modules/orders/lib/state.js— crean la fila en la misma
- * transacción que el update.
+ * Que la última fila SEA la transición vigente lo garantiza que las escrituras de
+ * `Order.status` —`updateOrderStatus` y `completeOrderInTx`— crean la fila en la
+ * misma transacción que el update.
  */
 export async function getUserOrders({
   tenantId,

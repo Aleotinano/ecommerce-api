@@ -468,7 +468,8 @@ Juan"*— y **no** como un paso del semáforo de estados.
 
 Reusa las mismas precondiciones que pasar a `PROCESSING`/`READY`: si la orden no está lista para
 producirse, el despacho devuelve el mismo `409` que te daría el cambio de estado
-(`ORDER_NOT_REVIEWED`, `DEPOSIT_NOT_CONFIRMED`, `TRANSFER_NOT_CONFIRMED`, `ADDRESS_MISSING`…). O
+(`DEPOSIT_NOT_CONFIRMED`, `TRANSFER_NOT_CONFIRMED`, `ADDRESS_MISSING`…). Además exige que la orden
+ya esté aceptada (`409 ORDER_NOT_REVIEWED` si es de la tienda y nadie la pasó a preparación). O
 sea que el botón *Despachar* se habilita bajo las mismas condiciones que ya usás para *Marcar como
 listo*.
 

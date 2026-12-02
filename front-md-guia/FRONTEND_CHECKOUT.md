@@ -204,30 +204,32 @@ Shape estándar: `{ "error": { "message", "code", "details"? } }`.
 
 ---
 
-## 3. Revisión del pedido (panel admin)
+## 3. Aceptar el pedido (panel admin)
 
-Las órdenes que entran por `/store/orders` nacen con **`origin: "STORE"`** y **sin revisar**. No
-pasan a `PROCESSING` ni `COMPLETED` hasta que un admin/staff las valide:
+Las órdenes que entran por `/store/orders` nacen con **`origin: "STORE"`** y **sin aceptar**.
+**Aceptarlas es apretar "Preparar"** (2026-12-02): no hay un paso de revisión obligatorio antes.
 
 ```
-POST /orders/:id/review     → sella reviewedById/reviewedAt
+PATCH /orders/:id  { "status": "PROCESSING" }   → la pasa a preparación y sella reviewedById/reviewedAt
 ```
 
-**Desde 2026-07-29 no hace falta el `PATCH` después.** Si al revisar no queda nada pendiente, el
-backend deja la orden en `PROCESSING` sola y la respuesta del review ya viene con
-`status: "PROCESSING"` (ver [FRONTEND_ORDER_TRACKING.md](FRONTEND_ORDER_TRACKING.md) §1.1). El
-`PATCH` manual sigue existiendo para `READY` y `COMPLETED`.
+Lo mismo vale si se la pasa directo a `READY` o `COMPLETED`. El ciclo de una orden de la tienda es:
 
-Sin ese review, cualquier intento de producir devuelve **409 `ORDER_NOT_REVIEWED`**. Aplica igual a
-las órdenes del bot de WhatsApp (`origin: "BOT"`). Las que carga un admin desde el panel
-(`POST /orders`) quedan `origin: "ADMIN"` y no necesitan revisión.
+> [confirmar seña o transferencia, si `blockers` lo pide] → **Preparar** → (Lista) → **Entregada**
+
+`POST /orders/:id/review` sigue existiendo, pero como **herramienta para corregir** la orden mientras
+está en `NEW` (cantidades, entrega, pago, envío). No mueve `status`. Si se usa, también deja la orden
+aceptada.
+
+Las órdenes del bot de WhatsApp (`origin: "BOT"`) nacen sin entrega ni pago, así que `blockers`
+las frena con `FULFILLMENT_INCOMPLETE` hasta que alguien las complete con `review`. Las que carga un
+admin desde el panel (`POST /orders`) quedan `origin: "ADMIN"` y nacen aceptadas.
 
 Otros guards que el panel tiene que poder resolver antes de producir — y que ahora podés leer sin
 intentar la transición, en el campo `blockers` de cualquier respuesta de orden del panel:
 
 | Código | Cómo se destraba |
 |---|---|
-| `ORDER_NOT_REVIEWED` | `POST /orders/:id/review` |
 | `FULFILLMENT_INCOMPLETE` | completar entrega/pago vía `review` (típico en órdenes BOT) |
 | `ADDRESS_MISSING` | cargar `addressText` o `addressMapsUrl` vía `review` |
 | `TRANSFER_NOT_CONFIRMED` | `POST /orders/:id/confirm-transfer` (solo `TRANSFER`/`MIXED`, y solo si la orden **no** lleva seña) |

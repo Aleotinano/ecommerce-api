@@ -21,7 +21,7 @@ import {
  * Acción admin: confirma la seña (el dueño verificó la transferencia a ojo).
  * Registra la seña en el libro de cobros y sella quién/cuándo; `paymentStatus`
  * queda en DEPOSIT_PAID como consecuencia de esa fila, no por escritura directa.
- * No mueve `status` por sí misma, pero puede destrabar el avance automático.
+ * No mueve `status`: puede dejar la orden lista para producir, nada más.
  * Es independiente de `reviewOrder` (la seña suele confirmarse días después).
  * Solo opera si la orden requiere seña y el pago sigue en PENDING, así no pisa
  * un APPROVED/PAID_IN_FULL escrito por el webhook de MercadoPago.
@@ -89,7 +89,7 @@ export async function confirmDeposit({ tenantId, orderId, confirmedById, channel
  * Acción admin: confirma que la transferencia del pago llegó (la revisa un
  * asistente a mano, no hay verificación automática — el software no
  * gestiona el dinero). Solo aplica al método de pago TRANSFER/MIXED de esta
- * orden. Como las otras dos confirmaciones, puede destrabar el avance automático.
+ * orden. Como las otras dos confirmaciones, no mueve `status`.
  *
  * Registra en el libro **lo que falta por transferencia**, no el total: sobre una
  * orden con seña ya cobrada anota solo el remanente. Si lo que entró fue otra
@@ -156,9 +156,7 @@ export async function confirmTransfer({ tenantId, orderId, confirmedById, amount
 /**
  * Acción admin: da por cobrado el total de la orden. Registra en el libro **lo
  * que falte** para llegar al total, por vía, y sella quién/cuándo; `PAID_IN_FULL`
- * sale de esas filas. No mueve `status` por sí misma; los dos ejes siguen siendo
- * independientes, con la única conexión del avance automático cuando el cobro
- * era lo último que faltaba.
+ * sale de esas filas. No mueve `status`: cobrar y producir son ejes independientes.
  *
  * Es la contraparte manual del webhook de [[MercadoPago]] para los tenants que
  * cobran en efectivo o por transferencia: sin esto `PAID_IN_FULL` no lo escribía

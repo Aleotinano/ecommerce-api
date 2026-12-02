@@ -433,10 +433,6 @@ export class OrderController {
         message: "Orden revisada exitosamente",
         order: {
           id: order.id,
-          // Ojo: la revisión puede haber destrabado la orden y dejarla ya en
-          // PROCESSING (avance automático, ver modules/orders/lib/state.js). El
-          // panel tiene que pintar lo que viene acá, no asumir que sigue en
-          // PENDING.
           status: order.status,
           paymentStatus: order.paymentStatus,
           ...fulfillmentOf(order),

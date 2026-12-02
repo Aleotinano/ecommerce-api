@@ -8,7 +8,7 @@
  */
 import prisma from "../../../shared/infra/prisma.js";
 import { createError } from "../../../shared/utils/error.js";
-import { assertCanProduce } from "../lib/state.js";
+import { assertAccepted, assertCanProduce } from "../lib/state.js";
 import { assertDeliveryAction } from "../lib/delivery-state.js";
 import { orderItemsInclude } from "../lib/query.js";
 import {
@@ -75,6 +75,7 @@ export async function dispatchOrder({ tenantId, orderId, courierId, actorId = nu
   // Mismo guard que exige `PATCH → PROCESSING/READY/COMPLETED`: despachar un
   // pedido que ni fue revisado, o cuya seña no entró, es peor que producirlo.
   // Se reusa el motor en vez de escribir condiciones nuevas.
+  assertAccepted(order);
   assertCanProduce(order);
 
   // Lo entregado ya no se reasigna: la plata la tiene quien lo entregó.

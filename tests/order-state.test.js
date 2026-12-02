@@ -1,11 +1,13 @@
 import { describe, it, expect } from "vitest";
 import {
   ORDER_TRANSITIONS,
+  assertAccepted,
   assertCanProduce,
   assertTransition,
   derivePaymentStatus,
   evaluateOrder,
   expectedByChannel,
+  needsAcceptance,
   paymentSummary,
   pendingByChannel,
 } from "../modules/orders/lib/state.js";
@@ -40,26 +42,16 @@ const codes = (order) => evaluateOrder(order).blockers.map((b) => b.code);
 
 describe("evaluateOrder — qué le falta a la orden", () => {
   it("una orden ADMIN completa no tiene blockers y puede producir", () => {
-    const { blockers, canProduce, nextStatus } = evaluateOrder(orderReady());
+    const { blockers, canProduce } = evaluateOrder(orderReady());
 
     expect(blockers).toEqual([]);
     expect(canProduce).toBe(true);
-    // El avance a producción ya no se automatiza (modules/orders/lib/state.js,
-    // docblock de evaluateOrder): `canProduce: true` habilita el botón del
-    // panel, pero nadie mueve `status` sin que una persona lo pida.
-    expect(nextStatus).toBe(null);
   });
 
-  it("una orden del cliente sin revisar queda trabada", () => {
-    expect(codes(orderReady({ origin: "STORE" }))).toContain(
-      "ORDER_NOT_REVIEWED"
-    );
-  });
-
-  it("una orden ADMIN no necesita revisión (la cargó alguien de la casa)", () => {
-    expect(codes(orderReady({ origin: "ADMIN" }))).not.toContain(
-      "ORDER_NOT_REVIEWED"
-    );
+  it("una orden de la tienda completa puede producir sin un paso de revisión", () => {
+    // Aceptarla es apretar "Preparar": no aparece como algo que le falta.
+    expect(codes(orderReady({ origin: "STORE" }))).toEqual([]);
+    expect(evaluateOrder(orderReady({ origin: "STORE" })).canProduce).toBe(true);
   });
 
   it("sin método de entrega o de pago: FULFILLMENT_INCOMPLETE", () => {
@@ -111,19 +103,13 @@ describe("evaluateOrder — qué le falta a la orden", () => {
     });
 
     expect(codes(order)).toEqual([
-      "ORDER_NOT_REVIEWED",
       "DEPOSIT_NOT_CONFIRMED",
       "FULFILLMENT_INCOMPLETE",
     ]);
   });
 
-  it("una orden ya en producción no propone avance automático", () => {
-    const { canProduce, nextStatus } = evaluateOrder(
-      orderReady({ status: "PROCESSING" })
-    );
-
-    expect(canProduce).toBe(true);
-    expect(nextStatus).toBeNull();
+  it("una orden ya en producción sigue pudiendo avanzar", () => {
+    expect(evaluateOrder(orderReady({ status: "PROCESSING" })).canProduce).toBe(true);
   });
 
   it("una orden terminal no tiene blockers ni avanza", () => {
@@ -131,7 +117,6 @@ describe("evaluateOrder — qué le falta a la orden", () => {
       const evaluation = evaluateOrder(orderReady({ status, origin: "BOT" }));
       expect(evaluation.blockers).toEqual([]);
       expect(evaluation.canProduce).toBe(false);
-      expect(evaluation.nextStatus).toBeNull();
     }
   });
 });
@@ -449,15 +434,34 @@ describe("assertTransition", () => {
 describe("assertCanProduce", () => {
   it("lanza el primer blocker como 409", () => {
     try {
-      assertCanProduce(orderReady({ origin: "BOT" }));
+      assertCanProduce(orderReady({ origin: "BOT", paymentMethod: null }));
       throw new Error("debería haber lanzado");
     } catch (error) {
-      expect(error.code).toBe("ORDER_NOT_REVIEWED");
+      expect(error.code).toBe("FULFILLMENT_INCOMPLETE");
       expect(error.statusCode ?? error.status).toBe(409);
     }
   });
 
   it("no lanza si la orden está completa", () => {
     expect(() => assertCanProduce(orderReady())).not.toThrow();
+  });
+});
+
+describe("aceptación de una orden del cliente", () => {
+  it("las del cliente la necesitan hasta que alguien de la casa las acepta", () => {
+    expect(needsAcceptance(orderReady({ origin: "STORE" }))).toBe(true);
+    expect(needsAcceptance(orderReady({ origin: "BOT" }))).toBe(true);
+    expect(needsAcceptance(orderReady({ origin: "STORE", reviewedById: 7 }))).toBe(false);
+  });
+
+  it("las ADMIN nacen aceptadas: las cargó alguien de la casa", () => {
+    expect(needsAcceptance(orderReady({ origin: "ADMIN" }))).toBe(false);
+  });
+
+  it("assertAccepted rebota con 409 ORDER_NOT_REVIEWED si nadie la aceptó", () => {
+    expect(() => assertAccepted(orderReady({ origin: "STORE" }))).toThrow(
+      expect.objectContaining({ code: "ORDER_NOT_REVIEWED", statusCode: 409 })
+    );
+    expect(() => assertAccepted(orderReady({ origin: "STORE", reviewedById: 7 }))).not.toThrow();
   });
 });

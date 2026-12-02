@@ -41,19 +41,13 @@ Referencia de API para integrar lo nuevo del servicio de órdenes:
 - Desde cualquier estado no terminal se puede pasar a `CANCELLED`.
 - Pasar a `COMPLETED` valida y descuenta stock; si falta stock devuelve 409 `INSUFFICIENT_STOCK`.
 
-### 1.1 La orden puede avanzar sola
+### 1.1 Nada avanza solo
 
-Desde 2026-07-29 el backend mueve `NEW → PROCESSING` **automáticamente** cuando la orden queda
-sin nada pendiente (se la revisó, tiene entrega y pago completos, y el cobro que hacía falta está
-confirmado). Pasa al revisar (`POST /orders/:id/review`) y al confirmar un cobro
-(`confirm-deposit`, `confirm-transfer`, `confirm-payment`).
-
-**Qué implica para el front:** la respuesta de esas acciones puede venir con `status: "PROCESSING"`
-aunque vos no lo hayas pedido. Pintá el `status` que trae la respuesta, no asumas que sigue en
-`NEW`.
-
-Lo que **no** se automatiza: crear una orden (nace `NEW` aunque esté completa), `READY` y
-`COMPLETED` — esos los sigue apretando una persona.
+El `status` solo lo mueve una persona con `PATCH /orders/:id`. Revisar y confirmar cobros
+(`confirm-deposit`, `confirm-transfer`, `confirm-payment`) dejan la orden en el estado en que
+estaba, con `canProduce: true` cuando ya no le falta nada: ese es el momento de habilitar
+"Preparar". Pasar a preparación una orden de la tienda la acepta (ver
+[FRONTEND_CHECKOUT.md](FRONTEND_CHECKOUT.md) §3).
 
 ### 1.2 `blockers` — qué le falta a la orden
 
@@ -75,8 +69,7 @@ Las respuestas de órdenes del **panel** (no las del storefront) traen tres camp
 
 Con esto el botón de "pasar a preparación" se puede deshabilitar **con el motivo a la vista**, en vez
 de dejar que la persona apriete y se coma un 409. Los `code` son los mismos que ya devolvía el error:
-`ORDER_NOT_REVIEWED`, `DEPOSIT_NOT_CONFIRMED`, `FULFILLMENT_INCOMPLETE`, `ADDRESS_MISSING`,
-`TRANSFER_NOT_CONFIRMED`. `blockers: []` + `canProduce: true` = no le falta nada.
+`DEPOSIT_NOT_CONFIRMED`, `FULFILLMENT_INCOMPLETE`, `ADDRESS_MISSING`, `TRANSFER_NOT_CONFIRMED`. `blockers: []` + `canProduce: true` = no le falta nada.
 
 `payment.paid` es la **suma real de lo cobrado** (ver §1.3), no una estimación.
 

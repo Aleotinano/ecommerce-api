@@ -3,10 +3,8 @@
  * transacción: la orden ya quedó confirmada en DB, así que un problema mandando el
  * mail no puede tumbar la operación.
  */
-import prisma from "../../../shared/infra/prisma.js";
 import { sendMail, buildOrderStatusEmail } from "../../../shared/infra/mailer.js";
 import { logger } from "../../../shared/infra/logger.js";
-import { TENANT_NAME_SELECT, tenantDisplayName } from "../../tenants/lib/tenant-name.js";
 
 const log = logger.child({ module: "orders" });
 
@@ -31,27 +29,4 @@ export async function sendStatusEmail({ orderId, status, email, tenantName }) {
       "no se pudo enviar el email de cambio de estado"
     );
   }
-}
-
-/**
- * Notifica un avance AUTOMÁTICO (ver `applyAutoAdvance`). Las acciones que lo
- * disparan —revisión, confirmación de cobro— no cargan al usuario ni al tenant,
- * así que se traen acá y solo cuando la orden efectivamente avanzó: para el
- * cliente es el mismo mail de siempre, no importa quién movió el estado.
- */
-export async function notifyAutoAdvance(orderId, status) {
-  const info = await prisma.order.findFirst({
-    where: { id: orderId },
-    select: {
-      user: { select: { email: true } },
-      tenant: { select: TENANT_NAME_SELECT },
-    },
-  });
-
-  await sendStatusEmail({
-    orderId,
-    status,
-    email: info?.user?.email,
-    tenantName: tenantDisplayName(info?.tenant),
-  });
 }

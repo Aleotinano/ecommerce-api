@@ -9,24 +9,23 @@ import { createError } from "../../../shared/utils/error.js";
 import { roundMoney } from "../../../shared/domain/price.js";
 import { recordOrderPayments } from "../../_frozen/cash-register/order-payments.js";
 import {
-  applyAutoAdvance,
   derivePaymentStatus,
   paymentSummary,
   pendingByChannel,
 } from "./state.js";
 import { orderItemsInclude } from "./query.js";
-import { notifyAutoAdvance } from "./notify.js";
 
 /**
  * Corazón del cobro: anota filas en el libro (`OrderPayment`), deja la orden
- * consistente y la avanza si corresponde. **Todo en una sola transacción**, que es
+ * consistente. **Todo en una sola transacción**, que es
  * lo que hace que no exista el estado intermedio "cobré pero no lo registré".
  *
- * Los tres pasos van juntos a propósito:
+ * Los dos pasos van juntos a propósito:
  *   1. las filas del cobro,
  *   2. `paymentStatus` recalculado DESDE esas filas (la columna es un cache, ver
- *      `derivePaymentStatus`) más los sellos que traiga el caller,
- *   3. el avance automático, si el cobro era lo último que faltaba.
+ *      `derivePaymentStatus`) más los sellos que traiga el caller.
+ *
+ * Cobrar no mueve `status`: con el cobro hecho, el panel habilita "Preparar".
  *
  * @param {Array}  p.entries  filas a crear `[{ kind, channel, amount, note? }]`.
  *                            Puede venir vacío: confirmar algo ya cobrado no crea
@@ -53,7 +52,7 @@ export async function applyPayments({
 }) {
   const orderId = order.id;
 
-  const { order: result, advancedTo } = await prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx) => {
     // `createManyAndReturn` y no `createMany` porque la caja necesita el `id` de
     // cada fila: es lo que hace que un cobro no pueda anotarse dos veces en el
     // arqueo (ver `recordOrderPayments`).
@@ -93,18 +92,12 @@ export async function applyPayments({
 
     const payments = await tx.orderPayment.findMany({ where: { orderId } });
 
-    const updated = await tx.order.update({
+    return tx.order.update({
       where: { id: orderId },
       data: { ...extraData, paymentStatus: derivePaymentStatus(order, payments) },
       ...orderItemsInclude,
     });
-
-    return applyAutoAdvance(tx, updated, { actorId });
   });
-
-  if (advancedTo) await notifyAutoAdvance(orderId, advancedTo);
-
-  return result;
 }
 
 /**

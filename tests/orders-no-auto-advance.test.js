@@ -9,9 +9,9 @@ const { evaluateOrder } = await import("../modules/orders/lib/state.js");
 const { seedTenants, seedTenantConfig, loginAs } = await import("./helpers.js");
 
 // Antes ("orders-auto-advance.test.js"), una orden entraba sola a PROCESSING
-// en cuanto se cumplían sus condiciones. Eso se apagó: `evaluateOrder` ahora
-// devuelve `nextStatus: null` siempre (modules/orders/lib/state.js), porque
-// competía con la revisión POR BLOQUE del panel — si confirmar «Entrega»
+// en cuanto se cumplían sus condiciones. Eso se apagó y después se borró
+// (modules/orders/lib/state.js), porque competía con la revisión POR BLOQUE del
+// panel — si confirmar «Entrega»
 // dejaba la orden sin blockers, saltaba a PROCESSING antes de poder confirmar
 // «Pedido», y el segundo POST /review moría con ORDER_NOT_NEW (409).
 //

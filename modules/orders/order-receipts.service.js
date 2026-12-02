@@ -23,8 +23,8 @@ const log = logger.child({ module: "order-receipts" });
  *
  * 1. **No confirma nada.** Subir un comprobante es cargar evidencia; la
  *    confirmación la sigue haciendo una persona que mira la cuenta bancaria. Un
- *    comprobante se falsifica en dos minutos, y además confirmar dispara el avance
- *    automático de la orden (`applyAutoAdvance`).
+ *    comprobante se falsifica en dos minutos, y confirmar es lo que destraba que la
+ *    orden se pueda producir.
  * 2. **No exige que la orden sea TRANSFER/MIXED.** El método de pago puede cambiar
  *    después (por `review`), y trabar la carga de la evidencia por eso sería
  *    molestar al admin sin proteger nada.

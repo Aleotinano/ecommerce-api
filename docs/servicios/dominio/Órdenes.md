@@ -68,7 +68,8 @@ lado: backend
 > un módulo puro que declara las transiciones y responde "¿qué le falta a esta orden?". Con eso:
 > las respuestas del backoffice traen `blockers`/`canProduce`/`payment`, la orden **entra sola a
 > `PROCESSING`** cuando se cumplen sus condiciones (revisión o confirmación de cobro), el historial
-> distingue el avance automático (`trigger`) y se sumó el estado **`READY`**. Nada de esto rompe el
+> distingue el avance automático (`trigger`) y se sumó el estado **`READY`**. *(El avance automático
+> se apagó después y se borró el 2026-12-02: ver "Nada avanza solo".)* Nada de esto rompe el
 > contrato anterior: mismos endpoints, mismos códigos de error, campos agregados y no cambiados.
 
 > [!note] Rediseño de tipos de producto (ver [[Productos]] y [[Combos]])
@@ -124,7 +125,8 @@ lado: backend
 >
 > Y como consecuencia: **las órdenes del storefront ahora exigen revisión**. Nace `OrderOrigin.STORE`
 > y el guard `ORDER_NOT_REVIEWED` pasó de `origin === "BOT"` a `origin !== "ADMIN"`. Ninguna orden
-> cargada por un cliente entra a producción sin el OK de un humano.
+> cargada por un cliente entra a producción sin el OK de un humano. *(Desde 2026-12-02 ese OK es
+> pasarla a producción, no un paso de revisión aparte: ver "Aceptación" en la máquina de estados.)*
 
 ## Propósito
 Convierte el carrito de un usuario en una orden inmutable de ítems con precio congelado, y gestiona
@@ -304,9 +306,8 @@ Fuente: `prisma/schema.prisma` (modelos `Order`, `OrderItem`, `OrderStatusHistor
 - **Cada transición queda auditada** en `OrderStatusHistory` con `fromStatus`, `toStatus`, `note`,
   `changedById` y `trigger` (`MANUAL` | `AUTO` | `GATEWAY`, 2026-07-29). El timeline se expone
   en `GET /:id` (`controllers/orders.js:getById`) y marca cada entrada con `automatico`.
-- **`status` y `paymentStatus` son ejes independientes**, pero desde 2026-07-29 se hablan: confirmar
-  un cobro puede **avanzar solo** el estado logístico si con eso la orden queda sin blockers (ver
-  "Avance automático"). El estado de pago (`PaymentStatus`) lo mueve [[MercadoPago]] vía el parámetro
+- **`status` y `paymentStatus` son ejes independientes**: confirmar un cobro puede dejar la orden
+  lista para producir (`canProduce`), pero no mueve `status` (ver "Nada avanza solo"). El estado de pago (`PaymentStatus`) lo mueve [[MercadoPago]] vía el parámetro
   `extraData` de `updateOrderStatus` (no lo toca el controller de órdenes) **y, a mano, las dos
   acciones admin que sellan cobro**: `confirmDeposit` (→ `DEPOSIT_PAID`) y `confirmPayment`
   (→ `PAID_IN_FULL`, 2026-07-28). Ninguna de las dos mueve `status`.
@@ -318,8 +319,8 @@ Fuente: `prisma/schema.prisma` (modelos `Order`, `OrderItem`, `OrderStatusHistor
 
 Fuente: **`services/orders/state.js`** (2026-07-29). Las transiciones y las precondiciones ya no viven
 adentro de `updateOrderStatus`: se sacaron a un módulo aparte, **puro**, que responde tres cosas
-—¿esta transición es válida?, ¿qué le falta a la orden?, ¿corresponde avanzarla sola?— y que consumen
-por igual el servicio, el controller y el avance automático. Enum: `prisma/schema.prisma`
+—¿esta transición es válida?, ¿qué le falta a la orden?, ¿hace falta que alguien la acepte?— y que
+consumen por igual el servicio y el controller. Enum: `prisma/schema.prisma`
 `OrderStatus`.
 
 ```
@@ -344,9 +345,8 @@ por igual el servicio, el controller y el avance automático. Enum: `prisma/sche
 - **No-op:** si el estado destino es igual al actual, devuelve la orden sin cambios y sin registrar
   nada. Es un doble click, no un error.
 - **Quién dispara:** la creación (`null → NEW`) la dispara el cliente al hacer checkout o el bot
-  al crear un borrador; `NEW → PROCESSING` la puede disparar **el motor** (ver "Avance
-  automático"); `READY` y `COMPLETED` los mueve siempre **admin/staff** (`PATCH /:id`), porque son
-  hechos físicos que solo una persona conoce.
+  al crear un borrador; el resto lo mueve siempre **una persona** (`PATCH /:id`). La única excepción
+  es el webhook de [[MercadoPago]], que intenta `COMPLETED` al aprobarse un pago.
 - **Efecto colateral por destino:** `COMPLETED` re-valida y descuenta stock, **y salda el libro de
   cobros**. El resto no toca ninguna de las dos cosas.
   *(El stock reservado en `NEW`/`PROCESSING`/`READY` no se descuenta hasta `COMPLETED`, y una
@@ -379,7 +379,6 @@ que sale como error 409:
 
 | Código | Cuándo |
 |---|---|
-| `ORDER_NOT_REVIEWED` | `origin !== "ADMIN"` y `reviewedById == null`. Todo lo que carga un cliente (`BOT`, `STORE`) pasa por revisión; las `ADMIN` las carga un humano y ya están validadas de origen |
 | `DEPOSIT_NOT_CONFIRMED` | el tenant cobra seña y lo cobrado todavía no llega a `depositAmount` |
 | `FULFILLMENT_INCOMPLETE` | falta `fulfillmentMethod` o `paymentMethod`. Cubre sobre todo las órdenes BOT, que nacen sin esto |
 | `ADDRESS_MISSING` | `DELIVERY` sin `addressText` **ni** `addressMapsUrl`. Alcanza con uno: hay clientes que solo mandan el link de Maps |
@@ -399,20 +398,31 @@ entrega/pago completos, no hay ningún blocker → comportamiento idéntico al f
 > confirmaciones, y la segunda terminaba sellando "cobré todo" cuando lo que había entrado era solo
 > la seña. Hoy la seña destraba la producción sola.
 
-### Avance automático
+### Aceptación (2026-12-02)
 
-`applyAutoAdvance` corre **dentro de la transacción** de toda mutación que pueda cambiar las
-condiciones —`reviewOrder`, `confirmDeposit`, `confirmTransfer`, `confirmPayment`— y, si la orden
-quedó sin blockers, la pasa de `NEW` a `PROCESSING` sola, con una entrada de historial
-`trigger: AUTO`. El aviso al cliente sale igual que en cualquier cambio de estado.
+Una orden del cliente (`STORE`, `BOT`) necesita que alguien de la casa la acepte antes de
+producirse (`needsAcceptance`: `origin !== "ADMIN"` y `reviewedById == null`). **Aceptarla es
+pasarla a producción**: cuando una persona la mueve a `PROCESSING`, `READY` o `COMPLETED`,
+`updateOrderStatus` sella `reviewedById`/`reviewedAt` en el mismo update. Si ya la había aceptado
+alguien (con `review`), no se pisa.
 
-Lo que **no** se automatiza, a propósito:
+No es un blocker a propósito: si lo fuera, el panel necesitaría un click de "revisar" antes del de
+"preparar" para decir dos veces lo mismo. Antes lo era, y no molestaba porque la revisión pasaba la
+orden sola a `PROCESSING`; al apagar ese avance (ver abajo) quedaron dos clicks seguidos.
 
-- **La creación.** Una orden `ADMIN` completa nace `NEW` aunque no le falte nada: cargar un
-  pedido en el mostrador no significa ponerse a hacerlo.
-- **`READY` y `COMPLETED`.** Nadie más que quien produce sabe cuándo el pedido está listo o
-  entregado, y `COMPLETED` además descuenta stock.
-- **Retroceder.** El motor nunca revierte un estado ni salta pasos.
+Lo que sigue rebotando con `409 ORDER_NOT_REVIEWED` (`assertAccepted`):
+
+- Un cambio **sin persona detrás** (`changedById == null`): el webhook de [[MercadoPago]]. Un pago
+  aprobado no es alguien de la casa diciendo "lo hacemos".
+- **Despachar** una orden de la tienda que nadie aceptó.
+
+### Nada avanza solo
+
+El `status` lo mueve siempre una persona. Hasta 2026-07 existía un avance automático
+(`applyAutoAdvance`) que pasaba la orden a `PROCESSING` en cuanto la revisión o un cobro dejaban
+todo cumplido. Se apagó porque competía con la revisión **por bloques** del panel: confirmar
+«Entrega» dejaba la orden sin blockers, saltaba a `PROCESSING`, y el `POST /review` de «Pedido»
+moría con `ORDER_NOT_NEW`. El 2026-12-02 se borró el código que había quedado como no-op.
 
 ## Flujo de seña, entrega y pago / pedidos del bot
 
@@ -445,13 +455,12 @@ cantidades vía review, no agregar/quitar componentes del combo. **También acep
 `fulfillment`** (`fulfillmentMethod`, `addressText/Lat/Lng/Details`, `paymentMethod`, `paymentNote`)
 — es el mecanismo pensado para que un admin **complete** estos datos en una orden BOT (que nace sin
 ellos) al revisarla; solo se tocan las claves que vienen (`undefined` no pisa lo existente). No
-mueve `paymentStatus`, y `status` solo si la revisión fue lo último que faltaba: ahí el motor la
-avanza sola a `PROCESSING` (ver "Avance automático").
+mueve `paymentStatus` ni `status`. **No es un paso obligatorio** (2026-12-02): es la herramienta
+para corregir mientras la orden está en `NEW`; si se usa, la deja aceptada (ver "Aceptación").
 
 **Confirmación de la seña (`confirmDeposit` → `POST /:id/confirm-deposit`).** El
 dueño verifica la transferencia "a ojo" y confirma: mueve `paymentStatus → DEPOSIT_PAID` y sella
-`depositConfirmedById`/`At`. No mueve `status` por sí misma (sí puede destrabar el avance
-automático). Solo opera si `requiresDeposit`
+`depositConfirmedById`/`At`. No mueve `status`. Solo opera si `requiresDeposit`
 (`DEPOSIT_NOT_REQUIRED`) y `paymentStatus === "PENDING"` (`DEPOSIT_NOT_CONFIRMABLE`), para no pisar
 un `APPROVED`/`PAID_IN_FULL` escrito por el webhook de [[MercadoPago]]. Es **independiente** de
 `reviewOrder` (la seña suele confirmarse días después).
@@ -460,7 +469,7 @@ un `APPROVED`/`PAID_IN_FULL` escrito por el webhook de [[MercadoPago]]. Es **ind
 2026-07-23).** Mismo patrón que `confirmDeposit`, pero para `paymentMethod ∈ {TRANSFER, MIXED}`: un
 asistente revisa a mano que la transferencia llegó y confirma, sellando
 `transferConfirmedById`/`At`. No mueve `paymentStatus` — es un eje independiente de la seña y de
-[[MercadoPago]] —, y `status` solo vía el avance automático. Rechaza con `TRANSFER_NOT_APPLICABLE` si el
+[[MercadoPago]] — ni `status`. Rechaza con `TRANSFER_NOT_APPLICABLE` si el
 `paymentMethod` de la orden es `CASH`, y con `TRANSFER_ALREADY_CONFIRMED` si ya estaba confirmada.
 El software **no gestiona el dinero**: no hay verificación automática, solo el sello de quién/cuándo
 revisó. Desde 2026-07-30 puede además quedar el **comprobante** de lo que se miró, adjunto en el
@@ -501,12 +510,16 @@ el efectivo en la puerta y la transferencia sigue sin comprobante—. Dos detall
   que cobrar" — nunca cobrar el remanente de la OTRA vía por el canal equivocado, que sería plata
   bien cobrada y mal anotada, y un arqueo que no cierra.
 
+Camino típico de una orden de la tienda (2026-12-02):
+`checkout (NEW, STORE, con entrega y pago)` → [`confirmDeposit` o `confirmTransfer`, si `blockers`
+lo pide] → **Preparar** (`PATCH` → `PROCESSING`, la acepta) → (`READY`) → `COMPLETED`, que cobra
+lo que falte.
+
 Camino típico de una orden del bot con seña y pago por transferencia:
-`createDraft (NEW, BOT, requiresDeposit, sin fulfillment/payment)` → `review` (humano valida,
-completa `fulfillmentMethod`/`addressText`/`paymentMethod`, opcional corrige cantidades) →
-`confirmDeposit` (registra la seña en el libro → paymentStatus = DEPOSIT_PAID) → **la orden pasa
-sola a `PROCESSING`**; el saldo se cobra al entregar con `confirmPayment`, y desde `PROCESSING` se
-va a `READY`/`COMPLETED` con `PATCH /:id` a mano.
+`createDraft (NEW, BOT, requiresDeposit, sin fulfillment/payment)` → `review` (completa
+`fulfillmentMethod`/`addressText`/`paymentMethod`, opcional corrige cantidades) → `confirmDeposit`
+(registra la seña en el libro → paymentStatus = DEPOSIT_PAID) → **Preparar** a mano; el saldo se
+cobra al entregar, y desde `PROCESSING` se va a `READY`/`COMPLETED` con `PATCH /:id`.
 
 ## Catálogo de estados (2026-07-31)
 
@@ -605,7 +618,7 @@ Los tres endpoints siguen existiendo, con sus mismos guards y sellos; lo que cam
 | `confirmPayment` | las filas que falten para llegar al total, **una por vía**. Acepta `channel`: en una orden `MIXED` cobra SOLO esa vía (el botón "Confirmar" que el panel tiene abajo de cada método); en el resto es la vía para las órdenes sin método definido |
 
 Todo pasa por `applyPayments`, que en **una sola transacción** anota las filas, recalcula
-`paymentStatus` y corre el avance automático. No existe el estado intermedio "cobré pero no lo
+`paymentStatus`. No existe el estado intermedio "cobré pero no lo
 registré".
 
 ### Lo que el libro habilita
@@ -643,9 +656,9 @@ comprobante sin tocar nada de Caja: `CashMovement.orderPaymentId` → `OrderPaym
 ### Invariantes
 
 1. **Subir NO confirma.** Los comprobantes se falsifican en dos minutos; la confirmación la sigue
-   haciendo una persona que mira la cuenta. Hay además una razón dura: confirmar dispara
-   `applyAutoAdvance`, así que auto-confirmar significaría que un archivo puede empujar una orden a
-   producción sola — inaceptable el día que el que suba sea el cliente (ver "Preguntas abiertas").
+   haciendo una persona que mira la cuenta. Hay además una razón dura: confirmar es lo que destraba
+   producir, así que auto-confirmar significaría que un archivo habilita una orden para producción —
+   inaceptable el día que el que suba sea el cliente (ver "Preguntas abiertas").
 2. **No se guarda ninguna URL usable.** Un comprobante lleva CBU, nombre y a veces el saldo de la
    cuenta. Se persisten `publicId` + `cloudName` + `resourceType`/`deliveryType`/`format`, y la URL
    se **emite firmada y con vencimiento (10 min) en cada respuesta**. Los assets se suben como
@@ -778,8 +791,8 @@ montos nuevos en el mismo review. Al salir de `MIXED` el desglose se limpia solo
   [[WhatsApp]], que es el bot *entrante* (Graph API) — otro camino, otro módulo.
 
 Del otro lado, un admin ve el mensaje, encuentra la orden ya creada en `NEW` y la revisa
-(`POST /orders/:id/review`); si con eso no le queda nada pendiente, la orden entra sola a
-`PROCESSING`.
+y, si no le falta nada, la pasa a preparación (`PATCH` → `PROCESSING`), que es lo que la acepta.
+`POST /orders/:id/review` queda para corregirla antes, si hace falta.
 
 ## Seguimiento del pedido sin cuenta (2026-08-19)
 
@@ -947,8 +960,8 @@ Existe porque ninguno de los dos timestamps que ya había sirve para eso:
   orden que hace rato que espera.
 
 Sale de la **última fila de `OrderStatusHistory`**, que es la entrada al estado vigente. Que eso sea
-cierto lo garantiza que las únicas dos escrituras de `Order.status` —`OrderModel.updateStatus` y
-`applyAutoAdvance` (`services/orders/state.js`)— crean la fila en la misma transacción que el update.
+cierto lo garantiza que las escrituras de `Order.status` —`updateOrderStatus` y `completeOrderInTx`—
+crean la fila en la misma transacción que el update.
 
 El listado se trae **solo esa fila** (`take: 1`, `select: { createdAt: true }`), no el timeline: el
 timeline entero sigue siendo del detalle (`GET /:id`). El `include` va en `getUserOrders` y no en

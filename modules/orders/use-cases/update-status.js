@@ -1,12 +1,18 @@
 /**
  * Cambio de estado pedido a mano (o por el webhook de MercadoPago). Fuera de acá,
- * `Order.status` solo lo escriben el avance automático de `state.js` y la
- * rendición de un cadete, que completa con la misma `completeOrderInTx`.
+ * `Order.status` solo lo escribe la rendición de un cadete, que completa con la
+ * misma `completeOrderInTx`.
  */
 import prisma from "../../../shared/infra/prisma.js";
 import { createError } from "../../../shared/utils/error.js";
 import { invalidateProductsCache } from "../../catalog/products/products.service.js";
-import { assertCanProduce, assertTransition, PRODUCTION_STATUSES } from "../lib/state.js";
+import {
+  assertAccepted,
+  assertCanProduce,
+  assertTransition,
+  needsAcceptance,
+  PRODUCTION_STATUSES,
+} from "../lib/state.js";
 import { getStatusMeta } from "../lib/statuses.js";
 import { orderItemsInclude } from "../lib/query.js";
 import { completeOrderInTx } from "../lib/complete.js";
@@ -16,12 +22,15 @@ import { TENANT_NAME_SELECT, tenantDisplayName } from "../../tenants/lib/tenant-
 /**
  * Cambio de estado PEDIDO A MANO (o por el webhook de MercadoPago). Las
  * precondiciones ya no viven acá: las resuelve `modules/orders/lib/state.js`, que
- * es el mismo módulo que usa el avance automático. Esta función solo valida la
- * transición, aplica los efectos (stock, cache, mail) y registra el historial.
+ * es el mismo módulo que consulta el panel. Esta función valida la transición,
+ * aplica los efectos (stock, cache, mail) y registra el historial.
+ *
+ * Mover una orden del cliente a producción la ACEPTA: si `changedById` es una
+ * persona, se sellan `reviewedById`/`reviewedAt` en el mismo update (ver
+ * `needsAcceptance`). Sin persona (el webhook) y sin aceptación previa, rebota.
  *
  * @param {string} [p.trigger="MANUAL"] quién lo pidió, para el historial:
- *   MANUAL (una persona) o GATEWAY (el webhook de MercadoPago). El avance
- *   automático no pasa por acá, escribe AUTO desde `applyAutoAdvance`.
+ *   MANUAL (una persona) o GATEWAY (el webhook de MercadoPago).
  */
 export async function updateOrderStatus({
   tenantId,
@@ -57,9 +66,15 @@ export async function updateOrderStatus({
   // cancelar. El detalle de qué se exige está en `modules/orders/lib/state.js`,
   // que es la misma fuente que consulta el panel para saber qué falta ANTES de
   // apretar el botón.
+  let acceptance = {};
   if (PRODUCTION_STATUSES.includes(status)) {
+    if (changedById == null) assertAccepted(order);
     assertCanProduce(order);
+    if (needsAcceptance(order)) {
+      acceptance = { reviewedById: changedById, reviewedAt: new Date() };
+    }
   }
+  extraData = { ...extraData, ...acceptance };
 
   // La plata de una orden en reparto entra por la rendición del cadete, que es la
   // que sabe cuánto trajo en la mano. Completarla desde acá la metería en la caja
