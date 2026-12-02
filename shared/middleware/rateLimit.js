@@ -329,7 +329,7 @@ export const webhookLimiter = rateLimit({
 });
 
 // Chatbot publico (POST /store/chat/message): rate limit por IP. Complementa el
-// cost guard por tenant (services/chat/cost-guard.js): este frena ráfagas de una
+// cost guard por tenant (modules/_beta/chat/cost-guard.js): este frena ráfagas de una
 // misma IP, aquel frena el consumo total de LLM por tienda.
 export const chatLimiter = rateLimit({
   windowMs: 60 * 1000,

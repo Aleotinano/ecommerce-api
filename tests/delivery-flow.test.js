@@ -3,7 +3,7 @@ import request from "supertest";
 import prisma from "../shared/prisma.js";
 import { app } from "../app.js";
 import { OrderModel } from "../modules/orders/index.js";
-import { CashRegisterModel } from "../services/cash-register/index.js";
+import { CashRegisterModel } from "../modules/_frozen/cash-register/index.js";
 import { seedTenants, seedTenantConfig, cookieFor } from "./helpers.js";
 
 // El despacho por vueltas de punta a punta, por HTTP: asignar, salir, lo que pasa

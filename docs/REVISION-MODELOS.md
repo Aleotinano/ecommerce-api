@@ -55,7 +55,7 @@ inicio: 2026-12-01
 | Editar config | `PATCH /tenant-config/:tenantId` (permiso `configuracion`) | `modules/tenants/tenant-config.service.js:134` |
 | Logo | `PATCH`/`DELETE /tenant-config/:tenantId/logo` | `modules/tenants/tenant-config.service.js:252`, `:304` |
 | Reglas de venta (solo nosotros) | `node prisma/set-tenant-profile.js`, `set-cash-register.js`, `set-delivery-pricing.js` | `modules/tenants/tenant-profiles.js` |
-| Guards que leen la config **sin cache** | carrito/órdenes en modo carta, caja | `modules/storefront/store-mode.middleware.js:21`, `services/cash-register/order-payments.js:24` |
+| Guards que leen la config **sin cache** | carrito/órdenes en modo carta, caja | `modules/storefront/store-mode.middleware.js:21`, `modules/_frozen/cash-register/order-payments.js:24` |
 
 ### Cómo está pensada (y está bien)
 
@@ -87,7 +87,7 @@ Cruzado contra backend y los dos fronts. [V]
 | `themeSections` | — | edita | lee | ✅ en uso |
 | **`allowCartGuest`** | **nada** | toggle | **nada** | ❌ sin efecto: el carrito de invitado anda siempre |
 | **`productVariantsEnabled`** | **nada** | toggle + guía | **nada** | ❌ sin efecto en ningún lado |
-| **`showOutOfStock`** | solo el chat LLM (`services/chat/tools.js:153`) | toggle | **nada** | ⚠️ el catálogo de la tienda lo ignora |
+| **`showOutOfStock`** | solo el chat LLM (`modules/_beta/chat/tools.js:153`) | toggle | **nada** | ⚠️ el catálogo de la tienda lo ignora |
 | **`seoTitle/Description/Keywords`** | — | edita | **nada** | ❌ la tienda no los usa |
 | **`shippingPolicy`, `returnsPolicy`, `privacyPolicy`** | — | edita | **nada** | ❌ la tienda no los usa |
 | **`socialTwitter`, `socialPinterest`** | — | edita | **nada** | ❌ la tienda no los usa |
@@ -258,7 +258,7 @@ nada.
 |---|---|---|
 | Panel | `GET /products`, `/options`, `/:id`, `/:id/combo-options` (solo login); escrituras con permiso `catalogo`. `/variants`: todo con `catalogo` | `modules/catalog/products/products.routes.js`, `modules/catalog/products/variants.routes.js` → `modules/catalog/products/products.service.js`, `modules/catalog/products/variants.service.js` |
 | Tienda | `GET /store/products` (filtros, `?angle=` para destacados), `/options`, `/:id`, `/:id/combo-options` | `modules/catalog/products/store-products.routes.js` |
-| Chat de la tienda | `searchProducts`, `getProductDetail`, `checkAvailability`, `createDraftOrder` | `services/chat/tools.js` |
+| Chat de la tienda | `searchProducts`, `getProductDetail`, `checkAvailability`, `createDraftOrder` | `modules/_beta/chat/tools.js` |
 
 ### Disponible en la tienda (regla nueva)
 

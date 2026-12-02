@@ -585,7 +585,7 @@ credenciales en `.env` y listo.**
 > key va igual, y las sugerencias quedan disponibles aunque no las uses. No es un
 > problema de seguridad —son endpoints del panel, detrás de auth— pero sí de costo:
 > las dos consumen del mismo presupuesto de LLM. El cost-guard por tenant
-> (`services/chat/cost-guard.js`) y `CHAT_DAILY_LIMIT` son lo que pone el techo.
+> (`modules/_beta/chat/cost-guard.js`) y `CHAT_DAILY_LIMIT` son lo que pone el techo.
 
 No hay nada que registrar en Meta ni en MercadoPago, y **el catálogo, las órdenes,
 la caja y el storefront no dependen de ninguno de los dos**: el modelo de datos ya

@@ -11,7 +11,7 @@ import { addDays, startOfDay } from "../../stats/utils.js";
 import {
   ANGLE_PREDICATES,
   WINDOW_DAYS,
-} from "../../../services/content-suggestions/angles.js";
+} from "../../_beta/content-suggestions/angles.js";
 
 const PRODUCTS_LIST_TTL = 180;
 const PRODUCT_DETAIL_TTL = 300;

@@ -4,11 +4,11 @@ import request from "supertest";
 const prisma = (await import("../shared/prisma.js")).default;
 const { Prisma } = await import("../generated/prisma/index.js");
 const { app } = await import("../app.js");
-const { CashRegisterModel } = await import("../services/cash-register/index.js");
+const { CashRegisterModel } = await import("../modules/_frozen/cash-register/index.js");
 const { STALE_SESSION_HOURS } = await import(
-  "../services/cash-register/internal/constants.js"
+  "../modules/_frozen/cash-register/internal/constants.js"
 );
-const { shiftAt } = await import("../services/cash-register/shifts.js");
+const { shiftAt } = await import("../modules/_frozen/cash-register/shifts.js");
 const { seedTenants, seedTenantConfig, cookieFor } = await import("./helpers.js");
 
 // La caja es MANUAL: la abre una persona y la cierra una persona. Lo que se prueba

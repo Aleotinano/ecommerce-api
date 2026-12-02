@@ -12,7 +12,7 @@ stock **usando tools** (nunca inventa datos) y puede registrar pedidos borrador.
 punta a punta** salvo una única tool de escritura (`createDraftOrder`).
 
 > [!important] Es el **motor compartido**, no solo el chat web
-> `ChatModel` (`services/chat/index.js`) es el cerebro del bot. Lo consumen **dos canales**:
+> `ChatModel` (`modules/_beta/chat/index.js`) es el cerebro del bot. Lo consumen **dos canales**:
 > - el endpoint web `POST /store/chat/message` ([[App|storefront]]), y
 > - [[WhatsApp]] (`WhatsappModel.processInbound` llama a `ChatModel.sendMessage`).
 >
@@ -29,7 +29,7 @@ cliente). El asistente habla en español rioplatense con la marca del tenant iny
 ## Modelo de datos
 
 **No tiene modelo propio.** El chat es **stateless**: el `history` llega del cliente y **no se
-persiste** (ver `services/chat/index.js`, hay un `TODO(persistencia)` que dejaría guardar el turno
+persiste** (ver `modules/_beta/chat/index.js`, hay un `TODO(persistencia)` que dejaría guardar el turno
 sin cambiar el contrato). El único estado conversacional persistido existe del lado de [[WhatsApp]]
 (history corto en Redis, porque ese canal no reenvía el historial en cada webhook).
 
@@ -46,7 +46,7 @@ ChatModel.sendMessage({ tenantId, user, message, history, channel, now }) -> { r
 ## Reglas de negocio / invariantes
 
 > [!warning] Invariante de seguridad: **fail-closed** en el cost-guard
-> `consumeChatQuota` (`services/chat/cost-guard.js`) degrada **CERRADO**: si Redis no está o falla,
+> `consumeChatQuota` (`modules/_beta/chat/cost-guard.js`) degrada **CERRADO**: si Redis no está o falla,
 > lanza **503** y **no** llama al LLM. Es un endpoint anónimo/público: no exponemos la API key a
 > abuso si Redis se cae. Es la **excepción** al "degradar-abierto" general de [[Redis y cache]];
 > contrastar con el cost-guard de [[Sugerencias de contenido]] (admin, degrada abierto) y con el
@@ -109,7 +109,7 @@ loguea y devuelve `FALLBACK_REPLY` en vez de un 500 crudo.
 
 - Montado en `modules/storefront/store.routes.js` → hereda `storeCors()` + `resolveTenantFromSlug` (tenant por slug).
 - `optionalStoreAuth`: el bot funciona anónimo; con Bearer válido trae el `user`.
-- Body (`schemas/chat.schema.js`): `message` (≤ 1000 chars), `history` (≤ 20 mensajes, content ≤ 2000).
+- Body (`modules/_beta/chat/chat.schema.js`): `message` (≤ 1000 chars), `history` (≤ 20 mensajes, content ≤ 2000).
 - Respuesta: `{ reply: string }`.
 - El canal WhatsApp **no** pasa por este endpoint: entra por el webhook (ver [[WhatsApp]]).
 

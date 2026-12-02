@@ -32,27 +32,27 @@ de `req.tenantId`, nunca del cliente. Ver [[Multi-tenancy]].
 
 - **Modelo push: una sugerencia automática por día.** `getToday` busca primero la fila
   `(tenantId, date, source: AUTO)`; si existe la devuelve, si no selecciona producto + ángulo, genera
-  y persiste con `source: AUTO` ([services/content-suggestions/index.js:86-156](services/content-suggestions/index.js#L86-L156)).
+  y persiste con `source: AUTO` ([modules/_beta/content-suggestions/index.js:86-156](modules/_beta/content-suggestions/index.js#L86-L156)).
   La unicidad efectiva del día se apoya en: (1) el `findFirst` previo, (2) que `selectProduct` es
   **determinista** dado el mismo estado, y (3) el unique compuesto, que ante una carrera (`P2002`)
   hace re-leer la existente en vez de duplicar.
 - **La selección rota los ángulos.** Arranca en el siguiente ángulo al último usado
   (`ANGLE_ORDER`, cualquier `source`, por `date` desc) y toma el **primer ángulo con candidato**; si
   ninguno aplica, lanza `NO_SUGGESTION_CANDIDATE` (422)
-  ([services/content-suggestions/selection.js:42-73](services/content-suggestions/selection.js#L42-L73)).
+  ([modules/_beta/content-suggestions/selection.js:42-73](modules/_beta/content-suggestions/selection.js#L42-L73)).
 - **Una sola fuente de verdad para "qué ángulo aplica".** `ANGLE_PREDICATES` decide elegibilidad y se
   reusa en dos lugares: la selección del día y el tab de producto (`anglesForProduct`). Reglas:
   `BEST_SELLER` = activo y con ventas; `NEW_ARRIVAL` = activo y creado dentro de 30 días;
   `LOW_STOCK` = activo y stock agregado entre 1 y 5; `NO_RECENT_SALES` = activo, sin ventas en la
-  ventana y con stock disponible ([services/content-suggestions/angles.js:52-59](services/content-suggestions/angles.js#L52-L59)).
+  ventana y con stock disponible ([modules/_beta/content-suggestions/angles.js:52-59](modules/_beta/content-suggestions/angles.js#L52-L59)).
 - **Ventana de ventas = 30 días, sobre órdenes `COMPLETED`.** `loadSelectionData` suma unidades
   recorriendo `orderItems → variant → product` solo de órdenes completadas
-  ([services/content-suggestions/queries.js:10-48](services/content-suggestions/queries.js#L10-L48)).
+  ([modules/_beta/content-suggestions/queries.js:10-48](modules/_beta/content-suggestions/queries.js#L10-L48)).
   Acopla esta feature al estado `COMPLETED` de [[Órdenes]] y reusa utilidades de [[Estadísticas]]
   (`startOfDay`, `addDays`).
 - **Generar manual valida el ángulo antes de gastar LLM.** `generateForProduct` rechaza con
   `ANGLE_NOT_APPLICABLE` (422) si el ángulo no aplica al producto, **antes** de consumir cuota
-  ([services/content-suggestions/index.js:193-205](services/content-suggestions/index.js#L193-L205)).
+  ([modules/_beta/content-suggestions/index.js:193-205](modules/_beta/content-suggestions/index.js#L193-L205)).
 - **La generación nunca rompe la feature.** `generateCopy` es best-effort: si el LLM falla, no hay API
   key o el JSON es inválido, devuelve un copy de fallback por template con `model: null`, y la
   sugerencia se persiste igual ([shared/llm/index.js:26-60](shared/llm/index.js#L26-L60)). Ver [[Cliente LLM]].
@@ -87,7 +87,7 @@ Fuente: `shared/llm/prompt.js:buildPrompt`
 | `getProductAngles` / `getRange` | No escribe | — | No |
 
 `refineProductCopy` devuelve la variación sin guardarla: es una exploración que el front decide si usa
-([services/content-suggestions/index.js:250-275](services/content-suggestions/index.js#L250-L275)).
+([modules/_beta/content-suggestions/index.js:250-275](modules/_beta/content-suggestions/index.js#L250-L275)).
 
 ## Máquina de estados
 `SuggestionStatus` (`SUGGESTED | USED | DISMISSED`) existe en el modelo, **pero ningún endpoint del
@@ -103,12 +103,12 @@ máquina de estados implementada hoy. *(Ver Preguntas abiertas.)*
 - **Cost-guard por tenant/día, degrada abierto.** `consumeLlmQuota` incrementa un contador en Redis
   (`DAILY_LLM_LIMIT = 15`) y lanza `429 LLM_DAILY_LIMIT` al superarlo. Si Redis no está, **deja pasar**
   (best-effort, no bloquea la feature de admin)
-  ([services/content-suggestions/cost-guard.js](services/content-suggestions/cost-guard.js)).
+  ([modules/_beta/content-suggestions/cost-guard.js](modules/_beta/content-suggestions/cost-guard.js)).
   > [!note] Esta guarda degrada **abierto** porque es una feature de admin de bajo volumen. Contrastar
   > con el cost-guard **fail-closed** del chatbot público en [[Chat de tienda]].
 
 ## Endpoints
-`routes/content-suggestions.js` (montado en `/content-suggestions`). Todos: `verifyToken` +
+`modules/_beta/content-suggestions/content-suggestions.routes.js` (montado en `/content-suggestions`). Todos: `verifyToken` +
 `requireRole(["ADMIN","STAFF"])`.
 
 | Método | Ruta | Qué hace | Auth / rol |
@@ -119,7 +119,7 @@ máquina de estados implementada hoy. *(Ver Preguntas abiertas.)*
 | POST | `/products/:productId/generate` | Genera (o sirve cacheado) el copy para un ángulo | `ADMIN` / `STAFF` |
 | POST | `/refine` | Variación efímera de un copy ya generado | `ADMIN` / `STAFF` |
 
-Validación: `schemas/content-suggestion.schema.js` (`generateBody`, `refineBody`,
+Validación: `modules/_beta/content-suggestions/content-suggestions.schema.js` (`generateBody`, `refineBody`,
 `suggestionRangeQuery`). `refine` con `mode: "custom"` exige `instruction`.
 
 ## Dependencias
@@ -140,7 +140,7 @@ Etiquetas por tipo de acción — ver convención en [[App]].
 
 - `[comentario-miente]` **El comentario del unique contradice el schema.** `index.js` dice *"El unique
   (tenantId, date) asegura una sola por dia"*
-  ([services/content-suggestions/index.js:83-84](services/content-suggestions/index.js#L83-L84)), pero
+  ([modules/_beta/content-suggestions/index.js:83-84](modules/_beta/content-suggestions/index.js#L83-L84)), pero
   el unique real es el compuesto de 4 campos `(tenantId, date, productId, angle)`. La unicidad "una
   AUTO por día" la garantiza la lógica (`findFirst` + `selectProduct` determinista), no esa
   constraint. El código funciona; el comentario miente. Acción = corregir el comentario (trivial).
@@ -153,7 +153,7 @@ Etiquetas por tipo de acción — ver convención en [[App]].
   **cablear** (decisión en "Preguntas abiertas"; candidato directo a quitar).
 - `[riesgo]` **Ventana de ventas atada a `createdAt` de la orden**, no a la fecha de completado:
   `loadSelectionData` filtra `status: COMPLETED` pero acota por `createdAt`
-  ([services/content-suggestions/queries.js:12-26](services/content-suggestions/queries.js#L12-L26)).
+  ([modules/_beta/content-suggestions/queries.js:12-26](modules/_beta/content-suggestions/queries.js#L12-L26)).
   Una orden creada fuera de la ventana pero completada dentro no cuenta. Acción = decidir el eje
   temporal correcto.
 

@@ -4,7 +4,7 @@ const prisma = (await import("../shared/prisma.js")).default;
 await import("../app.js");
 const { OrderModel } = await import("../modules/orders/index.js");
 const { CartModel } = await import("../modules/cart/cart.service.js");
-const { CashRegisterModel } = await import("../services/cash-register/index.js");
+const { CashRegisterModel } = await import("../modules/_frozen/cash-register/index.js");
 const { seedTenants, seedTenantConfig } = await import("./helpers.js");
 
 // Fase 2: el enganche entre el libro de cobros de una orden y el turno de caja.
@@ -453,7 +453,7 @@ describe("idempotencia del enganche", () => {
 
     // Se reintenta el mismo cobro a mano, como si un retry hubiera pasado dos
     // veces por el mismo camino: el UNIQUE de `orderPaymentId` lo absorbe.
-    const { recordOrderPayments } = await import("../services/cash-register/order-payments.js");
+    const { recordOrderPayments } = await import("../modules/_frozen/cash-register/order-payments.js");
     await prisma.$transaction((tx) =>
       recordOrderPayments(tx, {
         tenantId: acme.id,

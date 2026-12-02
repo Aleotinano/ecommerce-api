@@ -10,7 +10,7 @@ const { runTurnMock, quotaMock } = vi.hoisted(() => ({
 vi.mock("../shared/llm/providers/gemini.js", () => ({
   geminiProvider: { model: "test-model", generate: vi.fn(), runTurn: runTurnMock },
 }));
-vi.mock("../services/chat/cost-guard.js", () => ({
+vi.mock("../modules/_beta/chat/cost-guard.js", () => ({
   consumeChatQuota: quotaMock,
   DAILY_CHAT_LIMIT: 500,
 }));

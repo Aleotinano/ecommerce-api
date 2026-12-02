@@ -83,7 +83,7 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
 > —y la octava que se agregue— lo traigan sin que nadie se acuerde. **Dos cosas que no cubre**: un
 > `select` explícito es una lista cerrada y hay que pedirle los dos campos a mano (ver
 > `modules/catalog/products/variants.service.js`), y los payloads que se arman campo por campo usan `saleUnitLabel()` del
-> helper (`modules/orders/orders.controller.js`, `modules/cart/cart.controller.js`, `services/chat/tools.js`,
+> helper (`modules/orders/orders.controller.js`, `modules/cart/cart.controller.js`, `modules/_beta/chat/tools.js`,
 > `shared/whatsapp-link.js`). **Una regla nueva**: un producto leído por Prisma no se puede reusar como
 > `data` de un write — `update({ data: { ...product } })` explota con "Unknown arg saleUnitLabel".
 

@@ -272,7 +272,7 @@ versión convierte un módulo de gestión en una migración del núcleo de venta
 `TenantConfig.suppliesEnabled` **[nuevo]**, calcado de `cashRegisterEnabled` **[hoy]**. Con
 el flag apagado los endpoints devuelven 404 y el `COMPLETED` no toca nada — no hay
 comportamiento nuevo para ningún tenant existente. El servicio abre cada método con un
-`assertEnabled()`, como `services/cash-register/internal/session.js` **[hoy]**.
+`assertEnabled()`, como `modules/_frozen/cash-register/internal/session.js` **[hoy]**.
 
 Se prende con un script manual, `prisma/set-supplies.js <slug> on|off`, siguiendo
 `prisma/set-cash-register.js` **[hoy]**. **No es parte de un perfil de venta**

@@ -106,7 +106,7 @@ tiene `despacho`: el tablero elige a quién asignarle.
 
 ## «Mis envíos» (`/me`, permiso `mis-envios` = solo Repartidor)
 
-Lo que ve y hace el repartidor logueado, **limitado a SUS pedidos**. El router (`routes/me.js`) resuelve
+Lo que ve y hace el repartidor logueado, **limitado a SUS pedidos**. El router (`modules/_frozen/dispatch/my-deliveries.routes.js`) resuelve
 una sola vez la ficha del cadete por `Courier.userId` = usuario del token (`CourierModel.getForUser`) y
 todo lo de abajo filtra con ese id, nunca con uno que venga en el request.
 
@@ -129,7 +129,7 @@ todo lo de abajo filtra con ese id, nunca con uno que venga en el request.
   que no existe: un 403 confirmaría que el pedido está ahí.
 - `delivered.total` sale de `collectionOf` sobre el mismo `where` que la rendición (`unsettledWhere`):
   lo que el cadete ve que debe es lo que el admin le va a pedir.
-- Cada pedido viene en una vista propia (`controllers/my-deliveries.js`): contacto, dirección, `mapsUrl`,
+- Cada pedido viene en una vista propia (`modules/_frozen/dispatch/my-deliveries.controller.js`): contacto, dirección, `mapsUrl`,
   `total`, `collect`, `cash {changeFor, change}` (con cuánto paga y el vuelto), los sellos del intento
   fallido y de la entrega. Sin el libro de cobros, sin blockers y sin quién del local hizo qué.
 - Errores propios: cuenta sin ficha ligada → 409 `COURIER_NOT_LINKED` (en vez de una lista vacía que

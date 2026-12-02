@@ -15,7 +15,7 @@ import { storeOrdersRouter } from "../orders/store-orders.routes.js";
 import { storeAddressesRouter } from "../addresses/store-addresses.routes.js";
 import { storeConfigRouter } from "../tenants/store-config.routes.js";
 import { storeMercadopagoRouter } from "../payments/store-mercadopago.routes.js";
-import { storeChatRouter } from "../../routes/store/chat.js";
+import { storeChatRouter } from "../_beta/chat/store-chat.routes.js";
 import { storePageRouter } from "./store-page.routes.js";
 import { storeDeliveryRouter } from "../shipping/store-shipping.routes.js";
 

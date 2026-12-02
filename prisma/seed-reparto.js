@@ -30,7 +30,7 @@ import { pathToFileURL } from "node:url";
 import prisma from "../shared/prisma.js";
 import { haversineKm, sortByDistanceFrom } from "../shared/geo.js";
 import { formatPhoneDisplay } from "../shared/phone.js";
-import { CourierModel } from "../services/couriers.js";
+import { CourierModel } from "../modules/_frozen/dispatch/couriers.service.js";
 import { elegirVariantes, seedOrdersForUser } from "./lib/seed-helpers.js";
 
 const DEFAULT_SLUG = "mesa-dulce";
@@ -584,7 +584,7 @@ if (isDirectRun) {
       process.exitCode = 1;
     })
     // Sin `closeRedis()` a propósito: el único service que se importa es
-    // services/couriers.js, que es prisma + lib/phone + lib/geo y no toca Redis.
+    // modules/_frozen/dispatch/couriers.service.js, que es prisma + lib/phone + lib/geo y no toca Redis.
     // Si algún día entra modules/orders/index.js, hay que agregarlo o el proceso
     // queda colgado.
     .finally(() => prisma.$disconnect());

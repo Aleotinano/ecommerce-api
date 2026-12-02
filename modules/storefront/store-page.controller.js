@@ -1,4 +1,4 @@
-import { PageSpecModel } from "../../services/page-spec.js";
+import { PageSpecModel } from "../_beta/page-spec/page-spec.service.js";
 
 export class StorePageController {
   /** Spec publicado del tenant (resuelto por slug). Shape estable aunque no haya spec. */

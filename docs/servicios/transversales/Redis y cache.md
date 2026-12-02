@@ -22,7 +22,7 @@ lado: backend
 > importante.
 >
 > **Falta un tercer caso, ya documentado en [[WhatsApp]] (2026-07-22):** el dedup por `wamid`
-> (`services/whatsapp/dedup.js:37-48`, `isFirstDelivery`) es **mixto** — sin Redis degrada abierto
+> (`modules/_beta/whatsapp/dedup.js:37-48`, `isFirstDelivery`) es **mixto** — sin Redis degrada abierto
 > (línea 39: `if (!redis) return true;`), pero con Redis disponible y un error en el comando degrada
 > cerrado (línea 44-47). No es ni "abierto" puro ni "cerrado" puro como los otros dos casos; al
 > redactar el doc completo, sumar esta tercera categoría.

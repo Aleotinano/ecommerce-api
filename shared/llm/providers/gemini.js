@@ -27,7 +27,7 @@ const toGeminiSchema = (schema) => {
   if (!schema || typeof schema !== "object") return undefined;
   // Gemini rechaza un OBJECT sin properties tambien anidado (ej: el mapa libre
   // `attributes` de las tools de variantes): ese caso viaja como STRING con el
-  // JSON serializado — los handlers (services/chat/tools.js) lo parsean defensivo.
+  // JSON serializado — los handlers (modules/_beta/chat/tools.js) lo parsean defensivo.
   if (
     schema.type === "object" &&
     (!schema.properties || !Object.keys(schema.properties).length)

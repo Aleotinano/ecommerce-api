@@ -5,7 +5,7 @@ const { getRedisMock } = vi.hoisted(() => ({ getRedisMock: vi.fn() }));
 vi.mock("../shared/redis.js", () => ({ getRedis: getRedisMock }));
 
 const { consumeLlmQuota, DAILY_LLM_LIMIT } = await import(
-  "../services/content-suggestions/cost-guard.js"
+  "../modules/_beta/content-suggestions/cost-guard.js"
 );
 
 const fakeRedis = (overrides = {}) => ({

@@ -10,7 +10,7 @@ import {
   shiftAt,
   shiftLabel,
   toMinutes,
-} from "../services/cash-register/shifts.js";
+} from "../modules/_frozen/cash-register/shifts.js";
 
 // El módulo es puro: no toca DB, así que este archivo corre sin base.
 

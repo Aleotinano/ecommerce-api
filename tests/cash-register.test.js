@@ -5,7 +5,7 @@ import ExcelJS from "exceljs";
 const prisma = (await import("../shared/prisma.js")).default;
 const { app } = await import("../app.js");
 const { CashRegisterModel, DEFAULT_CASH_CATEGORIES } = await import(
-  "../services/cash-register/index.js"
+  "../modules/_frozen/cash-register/index.js"
 );
 const { seedTenants, seedTenantConfig, cookieFor } = await import("./helpers.js");
 

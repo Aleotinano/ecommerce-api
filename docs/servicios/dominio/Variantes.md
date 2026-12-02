@@ -113,7 +113,7 @@ Etiquetas por tipo de acción — ver convención en [[App]].
   storefront. Preexistente al rediseño de atributos (pasaba igual con color/size).
 - `[nota]` El match del filtro JSON (`attributes: { path: [key], equals: value }`) es
   **case-sensitive** sobre el valor — mismo contrato que tenían las columnas. El bot en cambio
-  matchea case-insensitive (`attributesMatch` en `services/chat/tools.js`).
+  matchea case-insensitive (`attributesMatch` en `modules/_beta/chat/tools.js`).
 
 ## Preguntas abiertas / mejoras candidatas
 - ¿Permitir editar `label` (cosmético) del catálogo post-setup, manteniendo inmutables `key`/`type`?

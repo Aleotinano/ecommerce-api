@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { createVariant } from "./variants.schema.js";
-import { SUGGESTION_ANGLES } from "../../../schemas/content-suggestion.schema.js";
+import { SUGGESTION_ANGLES } from "../../_beta/content-suggestions/content-suggestions.schema.js";
 // Módulo PURO (sin DB ni red): importarlo desde un schema no arrastra nada.
 import { SALE_UNITS } from "../../../shared/sale-unit.js";
 

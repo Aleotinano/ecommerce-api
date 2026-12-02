@@ -15,7 +15,7 @@ vi.mock("../shared/prisma.js", () => ({
 
 const { encryptSecret } = await import("../shared/crypto.js");
 const { resolveTenantByPhoneNumberId } = await import(
-  "../services/whatsapp/tenant-resolver.js"
+  "../modules/_beta/whatsapp/tenant-resolver.js"
 );
 
 beforeEach(() => {

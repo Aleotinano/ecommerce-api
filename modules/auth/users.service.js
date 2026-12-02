@@ -13,7 +13,7 @@ import {
   DEFAULT_TENANT_PROFILE,
   resolveProfile,
 } from "../tenants/tenant-profiles.js";
-import { CashRegisterModel } from "../../services/cash-register/index.js";
+import { CashRegisterModel } from "../_frozen/cash-register/index.js";
 import { logger } from "../../shared/logger.js";
 import jwt from "jsonwebtoken";
 import { DEFAULTS } from "../../config.js";

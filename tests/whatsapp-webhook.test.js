@@ -14,7 +14,7 @@ process.env.WHATSAPP_PHONE_NUMBER_ID = "111222333";
 // Mock del motor: el procesamiento real (tenant + LLM + Redis + red) no se ejerce
 // aca; solo verificamos el comportamiento del webhook (firma, 200, parseo).
 const { processInboundMock } = vi.hoisted(() => ({ processInboundMock: vi.fn() }));
-vi.mock("../services/whatsapp/index.js", () => ({
+vi.mock("../modules/_beta/whatsapp/index.js", () => ({
   WhatsappModel: { processInbound: processInboundMock },
 }));
 

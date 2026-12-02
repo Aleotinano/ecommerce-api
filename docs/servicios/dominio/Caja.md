@@ -12,7 +12,7 @@ lado: backend
 > `dd3d46b` (exportación a Excel), `5fadd1a` (cruce con estadísticas).
 > Módulo: `services/cash-register/` (fachada `index.js` + `internal/` + `use-cases/`, igual que
 > `services/orders/`) — `math.js` (puro), `shifts.js` (puro), `export.js`, `order-payments.js`.
-> `controllers/cash-register.js`, `routes/cash-register.js`, `schemas/cash-register.schema.js`.
+> `modules/_frozen/cash-register/cash-register.controller.js`, `modules/_frozen/cash-register/cash-register.routes.js`, `modules/_frozen/cash-register/cash-register.schema.js`.
 > Migraciones `20260729223044_add_cash_register`, `20260904120000_cash_register_simplify` y
 > `20260905120000_cash_shift_label`.
 > Operación: `node prisma/set-cash-register.js <slug> on|off`. Tests:
@@ -127,7 +127,7 @@ primer turno de un local puede salir `#487`. Y la gente no nombra los turnos por
 turno de la tarde".
 
 Es un enum cerrado y no texto libre: el nombre entra en reportes, y "Tarde" / "tarde" / "TARDE"
-tipeados a mano no agrupan. `SHIFT_LABELS` (`services/cash-register/shifts.js`) es el **único** lugar
+tipeados a mano no agrupan. `SHIFT_LABELS` (`modules/_frozen/cash-register/shifts.js`) es el **único** lugar
 donde el enum se vuelve palabra —el Excel lo usa y la guía del front lo copia—, con un test que
 verifica que cubra todo el enum leyendo `schema.prisma`.
 
@@ -149,7 +149,7 @@ inventar en qué franja se abrieron. El Excel de uno de esos cae a mostrar solo 
 > último inicio fue el nocturno de las 20:00 de ayer. Lo único que se rechaza es que dos turnos
 > arranquen a la misma hora, porque ahí "¿en qué turno estamos?" no tiene respuesta.
 >
-> `services/cash-register/shifts.js` son ~50 líneas puras contra las 188 del `schedule.js` que se
+> `modules/_frozen/cash-register/shifts.js` son ~50 líneas puras contra las 188 del `schedule.js` que se
 > borró, y `parseShiftStarts` **nunca lanza**: ante un dato roto cae a los defaults en vez de tumbar
 > la pantalla de caja. Lo que rechaza un horario mal formado es Zod, al escribir la config.
 
@@ -157,7 +157,7 @@ inventar en qué franja se abrieron. El Excel de uno de esos cae a mostrar solo 
 
 Lo único que el automatismo daba de valor era avisar. Eso quedó, como **aviso y no como acción**:
 `GET /current` devuelve `abiertaHaceHoras` y `olvidada` en el turno abierto, y `olvidada` se prende a
-partir de `STALE_SESSION_HOURS` (16 h, `services/cash-register/internal/constants.js`). 16 cubre la
+partir de `STALE_SESSION_HOURS` (16 h, `modules/_frozen/cash-register/internal/constants.js`). 16 cubre la
 jornada más larga sin falso positivo —abrir a las 9 y cerrar a medianoche son 15— y hace que una caja
 de ayer aparezca marcada apenas alguien entra al panel a la mañana.
 
@@ -499,7 +499,7 @@ configurar el catálogo. Con el flag apagado, todos responden 404 `CASH_REGISTER
 ## Exportación a Excel
 
 `GET /cash-register/:id/export` → `.xlsx` con tres hojas
-(`services/cash-register/export.js`, `exceljs@4.4.0`):
+(`modules/_frozen/cash-register/export.js`, `exceljs@4.4.0`):
 
 | Hoja | Qué tiene |
 | --- | --- |

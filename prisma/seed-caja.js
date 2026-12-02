@@ -28,7 +28,7 @@ import { closeRedis } from "../shared/redis.js";
 import { roundMoney } from "../shared/price.js";
 import { CartModel } from "../modules/cart/cart.service.js";
 import { OrderModel } from "../modules/orders/index.js";
-import { CashRegisterModel } from "../services/cash-register/index.js";
+import { CashRegisterModel } from "../modules/_frozen/cash-register/index.js";
 import { elegirVariantes } from "./lib/seed-helpers.js";
 
 const DEFAULT_SLUG = "mesa-dulce";

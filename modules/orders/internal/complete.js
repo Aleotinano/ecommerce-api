@@ -4,7 +4,7 @@
  * anota su diferencia en la caja en UNA transacción, y `$transaction` no se anida.
  */
 import { roundMoney } from "../../../shared/price.js";
-import { recordOrderPayments } from "../../../services/cash-register/order-payments.js";
+import { recordOrderPayments } from "../../_frozen/cash-register/order-payments.js";
 import { derivePaymentStatus } from "../state.js";
 import { getStatusMeta } from "../statuses.js";
 import { orderItemsInclude } from "./query.js";

@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
 const prisma = (await import("../shared/prisma.js")).default;
 await import("../app.js");
 const { OrderModel } = await import("../modules/orders/index.js");
-const { CashRegisterModel } = await import("../services/cash-register/index.js");
+const { CashRegisterModel } = await import("../modules/_frozen/cash-register/index.js");
 const { archiveOrder, summarizeArchivable } = await import(
   "../modules/orders/archive.js"
 );

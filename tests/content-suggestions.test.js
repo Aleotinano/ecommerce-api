@@ -11,7 +11,7 @@ const { generateMock, quotaMock } = vi.hoisted(() => ({
 vi.mock("../shared/llm/providers/gemini.js", () => ({
   geminiProvider: { model: "test-model", generate: generateMock },
 }));
-vi.mock("../services/content-suggestions/cost-guard.js", () => ({
+vi.mock("../modules/_beta/content-suggestions/cost-guard.js", () => ({
   consumeLlmQuota: quotaMock,
   DAILY_LLM_LIMIT: 15,
 }));

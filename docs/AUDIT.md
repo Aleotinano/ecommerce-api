@@ -84,7 +84,7 @@ Sin uso en ningún lado, ni en tests:
 | `generateSkuSequential` | `shared/sku.js:39` |
 | `buildCourierWhatsappMessage`, `buildCourierRouteMessage` | `shared/whatsapp-link.js:263`, `:361` |
 | `buildOrdersWorkbook` | `modules/orders/export.js:89` |
-| `buildSessionWorkbook`, `buildPeriodWorkbook` | `services/cash-register/export.js:63`, `:240` |
+| `buildSessionWorkbook`, `buildPeriodWorkbook` | `modules/_frozen/cash-register/export.js:63`, `:240` |
 | `isMercadopagoConfigured` | `config/mercadopago.js:20` |
 | `tenantSlugSchema` | `modules/auth/auth.schema.js:3` |
 | `comboOption`, `comboCategoryOption`, `SERVICE_RECIPIENTS`, `productId` | `modules/catalog/products/products.schema.js:25`, `:49`, `:105`, `:460` |
@@ -145,12 +145,12 @@ el `export` es seguro y no cambia comportamiento.
 | b1 ✅ | **El precio del carrito se calcula dos veces** (resuelto 2026-12-01). `GET /store/cart` reimplementa el descuento por promo en el controller y no devuelve total; el checkout lo calcula en `priceItems`. Si las dos fórmulas se separan, el cliente ve un precio y paga otro | `modules/cart/cart.controller.js:28-80` vs `modules/orders/internal/pricing.js:61-150`. Ya existe `previewCartTotal` (`modules/orders/use-cases/preview.js`) que reusa `priceItems` | Medio | [L] |
 | b2 | El front tiene que **sumar el total a mano** (`front-md-guia/FRONTEND_CHECKOUT.md:114`): tercera copia de la fórmula, en otro repo | front | Medio | [L] |
 | b3 ✅ | **Carrito del panel (`/cart`) huérfano** (borrado 2026-12-01). El mostrador pasa `items` explícitos y "el carrito del admin no tiene nada que ver" (`modules/orders/use-cases/create.js:46-49`), pero `routes/cart.js` sigue montado (`app.js:91`) | `routes/cart.js`, `modules/cart/cart.controller.js` (compartido con `/store/cart`) | Bajo | [L]; uso desde el panel *no verificado* |
-| b4 ✅ | (Resuelto 2026-12-01: sin caja, el tablero corta lo terminado por día, `buildAdminOrdersWhere({ terminalSince })`.) `modules/orders/archive.js` solo se dispara al **cerrar caja** (`services/cash-register/use-cases/session.js:173`). Con caja apagada, las órdenes terminadas no se archivan nunca y el tablero crece sin límite | `modules/orders/archive.js:62` | Medio para el MVP | [L] |
+| b4 ✅ | (Resuelto 2026-12-01: sin caja, el tablero corta lo terminado por día, `buildAdminOrdersWhere({ terminalSince })`.) `modules/orders/archive.js` solo se dispara al **cerrar caja** (`modules/_frozen/cash-register/use-cases/session.js:173`). Con caja apagada, las órdenes terminadas no se archivan nunca y el tablero crece sin límite | `modules/orders/archive.js:62` | Medio para el MVP | [L] |
 | b5 | `modules/orders/orders.controller.js` (1079 l.) arma 5 vistas distintas de una orden (cliente, staff, lista, mostrador, tracking) con helpers locales (`fulfillmentOf`, `comboOf`, `serviceBookingOf`, …). Es lógica de presentación en el controller, no duplicada, pero difícil de seguir | `modules/orders/orders.controller.js:1-275` | Bajo | [L] |
 | b6 | El webhook de MercadoPago no es idempotente: un reintento con la orden todavía no `COMPLETED` registra el cobro de nuevo [R#5] | `modules/payments/mercadopago.service.js:110-160` | Bajo (MP apagado) | [L] |
 | b7 | Textos rotos por encoding (`"Pago no aprobado todav�a"`, `"inv�lida"`) y `console.log` en vez del logger | `modules/payments/mercadopago.service.js:117`, `:124`, `:145` | Cosmético | [V] (salida de `sed`) |
 | b8 | 9 archivos con BOM UTF-8 (`app.js`, `modules/stats/stats.routes.js`, `modules/stats/stats.controller.js`, `services/stats*.js`, `modules/stats/stats.schema.js`) | — | Cosmético | [V standard `unicode-bom`] |
-| b9 | `import` duplicado de `express` | `routes/webhooks/whatsapp.js:1-2` | Cosmético | [V standard] |
+| b9 | `import` duplicado de `express` | `modules/_beta/whatsapp/whatsapp.routes.js:1-2` | Cosmético | [V standard] |
 
 No encontré funciones de negocio viejas compitiendo con las nuevas en el núcleo: el
 colapso de tipos de producto, el cálculo de precio y la máquina de estados tienen una
@@ -223,7 +223,7 @@ staff de `getById` solo por la ruta del panel. Total ≈ 1 día con tests.
 
 No hay extensión de Prisma ni RLS. El patrón "leer con `tenantId`, escribir por `id`" se
 respeta en todo lo que revisé (`modules/cart/cart.service.js`, `modules/catalog/categories/categories.service.js:256`,
-`services/cash-register/use-cases/categories.js:66`, `services/orders/*`), pero d1 muestra
+`modules/_frozen/cash-register/use-cases/categories.js:66`, `services/orders/*`), pero d1 muestra
 que el riesgo está en los **controllers** que eligen de dónde sacar el tenant. Para el MVP
 alcanza con: regla escrita ("el tenant sale de `req.tenantId`, nunca de params/body") +
 grep en CI de `req.params.tenantId` + extender `isolation-mutations.test.js`.
@@ -256,11 +256,11 @@ si el proyecto sigue (despacho → tabla `OrderDelivery`).
 
 | Enganche fuera de `services/cash-register/` | Archivo | Comportamiento con `cashRegisterEnabled=false` |
 |---|---|---|
-| Registrar cobros de órdenes en el arqueo | `services/cash-register/order-payments.js:15`, llamado desde `modules/orders/internal/complete.js:72` y `modules/orders/internal/payment-ledger.js` | **No hace nada**: corta en `:24-29` si el flag está apagado |
+| Registrar cobros de órdenes en el arqueo | `modules/_frozen/cash-register/order-payments.js:15`, llamado desde `modules/orders/internal/complete.js:72` y `modules/orders/internal/payment-ledger.js` | **No hace nada**: corta en `:24-29` si el flag está apagado |
 | Diferencias de rendición del cadete | `modules/orders/use-cases/settlement.js:13` | Solo se usa en delivery (también congelado) |
 | Stats de "Caja" y cobros | `modules/stats/money.js:2` (`summarizeMovements`) | Devuelve vacío; el panel de stats muestra la sección en cero |
 | Alta de tenant siembra etiquetas de caja si el perfil la prende | `modules/auth/users.service.js:16`, `:155-157` | No corre si el perfil no la prende |
-| **Archivado de órdenes** | `services/cash-register/use-cases/session.js:173` → `modules/orders/archive.js:62` | **Nunca corre** (b4) |
+| **Archivado de órdenes** | `modules/_frozen/cash-register/use-cases/session.js:173` → `modules/orders/archive.js:62` | **Nunca corre** (b4) |
 | Rutas | `app.js:95` (`/cash-register`) | Siguen montadas |
 
 ### Delivery / despacho

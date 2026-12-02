@@ -7,7 +7,7 @@ import { isHttpUrl } from "../../shared/url.js";
 import { ORDER_STATUS_CODES } from "../orders/statuses.js";
 // Ídem: `shifts.js` es puro. Es la misma fuente de la que sale el turno al abrir la
 // caja, así que el horario que se guarda acá y el que se lee allá no pueden diferir.
-import { CASH_SHIFTS, toMinutes } from "../../services/cash-register/shifts.js";
+import { CASH_SHIFTS, toMinutes } from "../_frozen/cash-register/shifts.js";
 
 // Hora del día en 24 h. El error sale por campo, así que el formulario del panel
 // puede marcar cuál de las tres horas está mal.

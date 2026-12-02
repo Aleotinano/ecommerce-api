@@ -111,7 +111,7 @@ Saliente: `POST https://graph.facebook.com/{version}/{phoneNumberId}/messages` c
 - [[Redis y cache]] — history, rate-limit y dedup (`tenantNs`).
 - [[Órdenes]] — destino de `createDraftOrder` (`OrderModel.createDraft`, origen BOT).
 - [[Multi-tenancy]] — resolución por número (no por slug/host, a diferencia del resto del storefront).
-- `config.js` (`DEFAULTS.WHATSAPP.*`), `schemas/whatsapp.schema.js` (parseo defensivo del payload).
+- `config.js` (`DEFAULTS.WHATSAPP.*`), `modules/_beta/whatsapp/whatsapp.schema.js` (parseo defensivo del payload).
 
 ## Integraciones externas
 

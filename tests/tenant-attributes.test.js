@@ -230,7 +230,7 @@ describe("storefront: filtro y opciones por attributes", () => {
 
 describe("bot: desambiguación con los labels del catálogo", () => {
   it("createDraftOrder ambiguo pide los atributos del tenant (sabor/tamaño)", async () => {
-    const { buildToolContext } = await import("../services/chat/tools.js");
+    const { buildToolContext } = await import("../modules/_beta/chat/tools.js");
 
     const alfajores = await ProductModel.create({
       tenantId: dulce.id,

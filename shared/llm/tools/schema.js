@@ -8,7 +8,7 @@
  * handlers y el rate limit no dependen del provider.
  *
  * SEGURIDAD: ninguna tool declara `tenantId`. El scope de tenant se inyecta
- * server-side en los handlers (services/chat/tools.js), nunca lo provee el LLM.
+ * server-side en los handlers (modules/_beta/chat/tools.js), nunca lo provee el LLM.
  */
 
 /**

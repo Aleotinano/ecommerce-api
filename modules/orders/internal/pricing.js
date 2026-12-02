@@ -203,7 +203,7 @@ export async function priceItems(
     await assertStockForWholeOrder(tx, tenantId, pricedItems, productMap);
   }
 
-  // Redondeo por paso, igual que el arqueo de caja (services/cash-register/math.js):
+  // Redondeo por paso, igual que el arqueo de caja (modules/_frozen/cash-register/math.js):
   // cada línea se cierra a dos decimales antes de entrar al acumulador, y el acumulador
   // se cierra en cada vuelta. Este es EL lugar donde se decide cuánto sale una orden.
   const total = pricedItems.reduce(

@@ -129,7 +129,7 @@ la seña). La usan la rendición, el `collect` de cada orden, la hoja de ruta y 
    usuario.
 5. La **Diferencia de rendición** entra como movimiento propio del turno: `INCOME` o `EXPENSE` en
    efectivo con la etiqueta reservada `diferencia-rendicion`
-   (`services/cash-register/settlement-difference.js`). Sin él, el cajón tendría otra cosa que lo
+   (`modules/_frozen/cash-register/settlement-difference.js`). Sin él, el cajón tendría otra cosa que lo
    esperado y el arqueo lo mostraría como faltante. «Diferencia de rendición», nunca
    faltante/sobrante: esas palabras son del arqueo.
 

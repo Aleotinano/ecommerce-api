@@ -5,7 +5,7 @@ import {
   ANGLE_ORDER,
   LOW_STOCK_THRESHOLD,
   NEW_ARRIVAL_DAYS,
-} from "../services/content-suggestions/angles.js";
+} from "../modules/_beta/content-suggestions/angles.js";
 
 // Logica pura de Fase 1 (sin DB ni LLM): predicados y selectores por angulo.
 // Es la unica fuente de verdad de "que producto destacar y bajo que motivo".

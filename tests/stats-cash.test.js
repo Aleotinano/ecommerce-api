@@ -5,7 +5,7 @@ const prisma = (await import("../shared/prisma.js")).default;
 const { app } = await import("../app.js");
 const { OrderModel } = await import("../modules/orders/index.js");
 const { CartModel } = await import("../modules/cart/cart.service.js");
-const { CashRegisterModel } = await import("../services/cash-register/index.js");
+const { CashRegisterModel } = await import("../modules/_frozen/cash-register/index.js");
 const { seedTenants, seedTenantConfig, cookieFor } = await import("./helpers.js");
 
 // El cruce del dashboard con el libro de cobros y con la caja: facturado vs

@@ -7,7 +7,7 @@ import { CategoryModel } from "../modules/catalog/categories/categories.service.
 import { CartModel } from "../modules/cart/cart.service.js";
 import { validateComboSelection } from "../modules/catalog/combos/combos.service.js";
 import { OrderModel } from "../modules/orders/index.js";
-import { buildToolContext } from "../services/chat/tools.js";
+import { buildToolContext } from "../modules/_beta/chat/tools.js";
 import { seedTenants, cookieFor, bearerFor } from "./helpers.js";
 
 let acme;

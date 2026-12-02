@@ -10,7 +10,7 @@ import { invalidateProductsCache } from "../../catalog/products/products.service
 import {
   recordSettlementDifference,
   settlementSession,
-} from "../../../services/cash-register/settlement-difference.js";
+} from "../../_frozen/cash-register/settlement-difference.js";
 import { MONEY_EPS } from "../state.js";
 import { collectionOf } from "../delivery-state.js";
 import { orderItemsInclude } from "../internal/query.js";

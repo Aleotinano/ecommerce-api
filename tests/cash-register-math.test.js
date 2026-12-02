@@ -10,8 +10,8 @@ import {
   isStaleSession,
   signedAmount,
   summarizeMovements,
-} from "../services/cash-register/math.js";
-import { STALE_SESSION_HOURS } from "../services/cash-register/internal/constants.js";
+} from "../modules/_frozen/cash-register/math.js";
+import { STALE_SESSION_HOURS } from "../modules/_frozen/cash-register/internal/constants.js";
 
 // El módulo es puro: no toca DB, así que este archivo corre sin base.
 

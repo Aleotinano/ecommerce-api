@@ -55,7 +55,7 @@ vive en `services/`.
 | `services/` | Lógica de negocio. Objetos `XxxModel` con métodos (`ProductModel`, `CartModel`, `OrderModel`, …) |
 | `services/orders/` | El núcleo: `use-cases/` (casos de uso), `internal/` (piezas compartidas: precio, stock, cobros), `state.js` (reglas de estado), `statuses.js` (catálogo de estados) |
 | `services/cash-register/` | **Caja (POS)** — congelado |
-| `services/delivery/`, `services/couriers.js`, `services/orders/use-cases/{dispatch,delivery,courier-deliveries,settlement}.js` | **Delivery / despacho** — congelado |
+| `services/delivery/`, `modules/_frozen/dispatch/couriers.service.js`, `services/orders/use-cases/{dispatch,delivery,courier-deliveries,settlement}.js` | **Delivery / despacho** — congelado |
 | `services/whatsapp/`, `services/chat/`, `services/content-suggestions/`, `lib/llm/` | Bot de WhatsApp, chat con LLM, sugerencias de contenido. Fuera del MVP |
 | `services/movements/` | Importa transferencias de MP y las vincula a órdenes. Fuera del MVP |
 | `modules/stats/stats.service.js` + `services/stats/` | Dashboard de estadísticas (fachada + builders) |
@@ -173,7 +173,7 @@ mano.
 |---|---|---|
 | Panel admin (`/orders`, `/products`, …) | Claim `tenantId` del **JWT** de la cookie `access_token` | `modules/auth/auth.middleware.js:12-39` (`verifyToken` → `req.tenantId`) |
 | Storefront (`/store/*`) | **Slug**: subdominio del host o header `X-Tenant-Slug`; se busca el `Tenant` en DB | `modules/tenants/tenant.middleware.js:66-107` (`resolveTenantFromSlug`), montado en `modules/storefront/store.routes.js:26` |
-| Webhooks | Del payload (WhatsApp: `phone_number_id` → `TenantConfig.whatsappPhoneNumberId`; MP: `external_reference` = id de orden) | `routes/webhooks/whatsapp.js`, `modules/payments/mercadopago.service.js:131` |
+| Webhooks | Del payload (WhatsApp: `phone_number_id` → `TenantConfig.whatsappPhoneNumberId`; MP: `external_reference` = id de orden) | `modules/_beta/whatsapp/whatsapp.routes.js`, `modules/payments/mercadopago.service.js:131` |
 
 Reglas del slug (`modules/tenants/tenant.middleware.js:29-49`): el subdominio gana sobre el header; se
 ignoran hosts locales, `www`/`api`/`app` y el host propio de la API (derivado de

@@ -118,7 +118,7 @@ todos los tenants sin cuenta propia.
 la cuenta global; el segundo **cree que está usando la suya**. Degradar ahí sería mandarle los
 archivos del cliente a nuestra cuenta sin que nadie se entere, que es exactamente lo que la cuenta
 por cliente viene a evitar — y no se deshace solo: hay que encontrar los assets y moverlos. Es un
-criterio distinto al de `resolveAccessToken` en `services/whatsapp/tenant-resolver.js`, que sí
+criterio distinto al de `resolveAccessToken` en `modules/_beta/whatsapp/tenant-resolver.js`, que sí
 degrada, y la diferencia es que allá el fallback manda el mensaje igual.
 
 Lo que **no** falla es leer un asset que ya está en la cuenta global: `credentialsForCloudName`

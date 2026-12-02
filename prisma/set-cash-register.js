@@ -20,7 +20,7 @@ import "dotenv/config";
 import { pathToFileURL } from "node:url";
 
 import prisma from "../shared/prisma.js";
-import { CashRegisterModel } from "../services/cash-register/index.js";
+import { CashRegisterModel } from "../modules/_frozen/cash-register/index.js";
 
 async function listAndExit() {
   const tenants = await prisma.tenant.findMany({
