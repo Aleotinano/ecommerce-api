@@ -5,8 +5,8 @@
  * revisión admin (`reviewOrder`), que son las dos puertas por las que se elige
  * método de pago/entrega.
  */
-import { createError } from "../../../shared/error.js";
-import { normalizeCustomerPhone } from "../../../shared/phone.js";
+import { createError } from "../../../shared/utils/error.js";
+import { normalizeCustomerPhone } from "../../../shared/utils/phone.js";
 
 /**
  * Valida que el método pedido esté HABILITADO para el tenant.

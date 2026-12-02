@@ -14,7 +14,7 @@
  * loguea y devuelve un texto amable de error en vez de propagar un 500 crudo.
  */
 import { DEFAULTS } from "../../config.js";
-import { logger } from "../logger.js";
+import { logger } from "../infra/logger.js";
 import { anthropicProvider } from "./providers/anthropic.js";
 import { geminiProvider } from "./providers/gemini.js";
 

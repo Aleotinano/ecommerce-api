@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { errorHandler, notFoundHandler } from "../shared/middleware/errorHandler.js";
-import { createError } from "../shared/error.js";
+import { createError } from "../shared/utils/error.js";
 
 // El hostname público recibe escaneo automatizado constante (`/.env`,
 // `/.git/config`, `/wp-login.php`) y cada 404 escribía el stack completo: ocho

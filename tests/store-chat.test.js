@@ -15,10 +15,10 @@ vi.mock("../modules/_beta/chat/cost-guard.js", () => ({
   DAILY_CHAT_LIMIT: 500,
 }));
 
-const prisma = (await import("../shared/prisma.js")).default;
+const prisma = (await import("../shared/infra/prisma.js")).default;
 const { app } = await import("../app.js");
 const { seedTenants, bearerFor } = await import("./helpers.js");
-const { createError } = await import("../shared/error.js");
+const { createError } = await import("../shared/utils/error.js");
 
 let acme;
 

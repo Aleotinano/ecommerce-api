@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { haversineKm, sortByDistanceFrom } from "../shared/geo.js";
+import { haversineKm, sortByDistanceFrom } from "../shared/utils/geo.js";
 
 // Plaza de Mayo (CABA) y Aeroparque: distancia real conocida, ~7.4 km en
 // línea recta. Sirve de control contra un error de fórmula (radianes,

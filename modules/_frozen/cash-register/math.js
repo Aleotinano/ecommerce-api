@@ -1,5 +1,5 @@
-import { createError } from "../../../shared/error.js";
-import { roundMoney } from "../../../shared/price.js";
+import { createError } from "../../../shared/utils/error.js";
+import { roundMoney } from "../../../shared/domain/price.js";
 import { STALE_SESSION_HOURS } from "./internal/constants.js";
 
 /** Aritmética pura de la caja: recibe movimientos cargados y devuelve números, sin

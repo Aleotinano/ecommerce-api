@@ -122,7 +122,7 @@ loguea y devuelve `FALLBACK_REPLY` en vez de un 500 crudo.
 - [[Redis y cache]] — backend del cost-guard (`consumeChatQuota`).
 - [[Multi-tenancy]] — `req.tenantId` resuelto por slug.
 - [[Rate limiting]] — `chatLimiter` (por IP) además del cost-guard por tenant.
-- `shared/price.js` (`getProductPrice`), `shared/error.js` (`createError`).
+- `shared/domain/price.js` (`getProductPrice`), `shared/utils/error.js` (`createError`).
 
 ## Integraciones externas
 

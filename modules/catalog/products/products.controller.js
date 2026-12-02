@@ -3,7 +3,7 @@ import { can, PERMISSIONS } from "../../auth/permissions.js";
 import {
   deleteCloudinaryImage,
   uploadImageToCloudinary,
-} from "../../../shared/imageManager.js";
+} from "../../../shared/storage/images.js";
 import {
   cleanupUploadedImage,
   getUploadedImageFile,
@@ -11,7 +11,7 @@ import {
 
 const PRODUCT_IMAGE_ENTITY = "products";
 
-export class productsController {
+export class ProductController {
   static async getAll(req, res, next) {
     try {
       const {

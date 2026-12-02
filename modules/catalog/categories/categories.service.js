@@ -1,6 +1,6 @@
-import prisma from "../../../shared/prisma.js";
-import { createError } from "../../../shared/error.js";
-import { wrap, delPattern, tenantNs } from "../../../shared/cache.js";
+import prisma from "../../../shared/infra/prisma.js";
+import { createError } from "../../../shared/utils/error.js";
+import { wrap, delPattern, tenantNs } from "../../../shared/infra/cache.js";
 import { invalidateProductsCache } from "../products/products.service.js";
 
 const CATEGORIES_TREE_TTL = 300;

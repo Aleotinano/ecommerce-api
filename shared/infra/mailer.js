@@ -1,7 +1,7 @@
 import nodemailer from "nodemailer";
-import { DEFAULTS } from "../config.js";
+import { DEFAULTS } from "../../config.js";
 import { logger } from "./logger.js";
-import { getStatusMeta } from "../modules/orders/statuses.js";
+import { getStatusMeta } from "../../modules/orders/statuses.js";
 
 const log = logger.child({ module: "mailer" });
 

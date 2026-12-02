@@ -147,7 +147,7 @@ existen, que el tenant no los escribe, y que el default (`estandar`) coincide ex
   (vuelve al token / la cuenta global de `env`); no confundir con "no enviar el campo" (que lo deja
   como está).
 - **El token de Mercado Pago se valida contra MP al guardarlo** (`GET /users/me`,
-  `shared/mercadopago-account.js`). Si MP lo rechaza, da `400 MERCADOPAGO_TOKEN_INVALID`; esa es la Public
+  `shared/infra/mercadopago-account.js`). Si MP lo rechaza, da `400 MERCADOPAGO_TOKEN_INVALID`; esa es la Public
   Key pegada en lugar del Access Token. Si es de un usuario de prueba, da `400 MERCADOPAGO_TEST_ACCOUNT`:
   esas cuentas no ven plata real y la bandeja quedaría vacía sin explicación. Si sale bien, se guarda
   el `id` de la cuenta en `mercadoPagoUserId`.

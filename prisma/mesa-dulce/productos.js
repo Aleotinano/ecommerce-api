@@ -8,8 +8,8 @@
 import "dotenv/config";
 import { pathToFileURL } from "node:url";
 
-import prisma from "../../shared/prisma.js";
-import { closeRedis } from "../../shared/redis.js";
+import prisma from "../../shared/infra/prisma.js";
+import { closeRedis } from "../../shared/infra/redis.js";
 import { ProductModel, invalidateProductsCache } from "../../modules/catalog/products/products.service.js";
 import { DiscountModel } from "../../modules/catalog/discounts/discounts.service.js";
 import { cld } from "../lib/seed-helpers.js";

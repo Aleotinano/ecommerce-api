@@ -1,9 +1,9 @@
-import { createError } from "../../../shared/error.js";
-import { roundMoney } from "../../../shared/price.js";
+import { createError } from "../../../shared/utils/error.js";
+import { roundMoney } from "../../../shared/domain/price.js";
 import { ORDER_KIND_TO_TYPE, ORDER_TYPE_TO_CATEGORY } from "./internal/constants.js";
 import { ensureSystemCategories } from "./internal/categories.js";
 import { requireOpenSession } from "./internal/session.js";
-import { isCashRegisterOn } from "../../../shared/cash-register.js";
+import { isCashRegisterOn } from "../../../shared/domain/cash-register.js";
 
 /**
  * Un movimiento de caja por fila del libro de cobros. Usa el `tx` del caller y no

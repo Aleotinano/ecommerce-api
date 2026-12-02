@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { isHttpUrl } from "../../shared/url.js";
+import { isHttpUrl } from "../../shared/utils/url.js";
 // El catálogo de estados es un módulo PURO (sin DB ni red), así que importarlo
 // desde un schema no arrastra nada. Es la misma fuente que sirve
 // `GET /order-statuses`, que es contra lo que el panel arma el formulario de SLA.
@@ -15,7 +15,7 @@ const HHMM_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 // Los links de redes terminan en un `href` del storefront, que es público. `.url()`
 // sola NO alcanza: zod 4 valida con `new URL()` y eso acepta `javascript:` y
-// `data:` (ver shared/url.js). Sin este refine se puede guardar un XSS almacenado que
+// `data:` (ver shared/utils/url.js). Sin este refine se puede guardar un XSS almacenado que
 // se dispara en el navegador de cualquier cliente de la tienda.
 const HTTP_URL_MESSAGE = "El link tiene que empezar con http:// o https://";
 
@@ -83,7 +83,7 @@ export const CLOUDINARY_CREDENTIAL_FIELDS = [
 ];
 
 /**
- * Campos que se guardan **cifrados** (shared/crypto.js) y que **nunca** salen por la
+ * Campos que se guardan **cifrados** (shared/infra/crypto.js) y que **nunca** salen por la
  * API. Los consume `modules/tenants/tenant-config.service.js` para dos cosas: cifrar al escribir y
  * excluirlos de la proyección pública. Un campo secreto nuevo se agrega acá y queda
  * cubierto en los dos lados — que es justo lo que evita el bug de estrenar un

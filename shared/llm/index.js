@@ -7,7 +7,7 @@
  * model: null, para que la sugerencia se persista igual.
  */
 import { DEFAULTS } from "../../config.js";
-import { logger } from "../logger.js";
+import { logger } from "../infra/logger.js";
 import { anthropicProvider } from "./providers/anthropic.js";
 import { geminiProvider } from "./providers/gemini.js";
 import { buildPrompt } from "./prompt.js";

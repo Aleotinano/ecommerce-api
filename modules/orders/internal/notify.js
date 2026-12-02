@@ -3,10 +3,10 @@
  * transacción: la orden ya quedó confirmada en DB, así que un problema mandando el
  * mail no puede tumbar la operación.
  */
-import prisma from "../../../shared/prisma.js";
-import { sendMail, buildOrderStatusEmail } from "../../../shared/mailer.js";
-import { logger } from "../../../shared/logger.js";
-import { TENANT_NAME_SELECT, tenantDisplayName } from "../../../shared/tenant-name.js";
+import prisma from "../../../shared/infra/prisma.js";
+import { sendMail, buildOrderStatusEmail } from "../../../shared/infra/mailer.js";
+import { logger } from "../../../shared/infra/logger.js";
+import { TENANT_NAME_SELECT, tenantDisplayName } from "../../tenants/tenant-name.js";
 
 const log = logger.child({ module: "orders" });
 

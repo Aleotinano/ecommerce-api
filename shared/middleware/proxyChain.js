@@ -1,5 +1,5 @@
 import { DEFAULTS } from "../../config.js";
-import { logger } from "../logger.js";
+import { logger } from "../infra/logger.js";
 
 /**
  * Loguea UNA vez, en el primer request real, la cadena de proxies tal como llega.

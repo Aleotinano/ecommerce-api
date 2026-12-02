@@ -1,6 +1,6 @@
 import { DEFAULTS } from "../../config.js";
-import { createError } from "../../shared/error.js";
-import { isSmtpConfigured } from "../../shared/mailer.js";
+import { createError } from "../../shared/utils/error.js";
+import { isSmtpConfigured } from "../../shared/infra/mailer.js";
 
 /**
  * Las tiendas se dan de alta a mano (`prisma/create-tenant.js`): los clientes se

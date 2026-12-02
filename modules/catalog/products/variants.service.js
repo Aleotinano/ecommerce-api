@@ -1,8 +1,8 @@
-import prisma from "../../../shared/prisma.js";
-import { createError } from "../../../shared/error.js";
-import { generateUniqueVariantSku } from "../../../shared/sku.js";
+import prisma from "../../../shared/infra/prisma.js";
+import { createError } from "../../../shared/utils/error.js";
+import { generateUniqueVariantSku } from "./sku.js";
 import { TenantAttributeModel } from "../../tenants/tenant-attributes.service.js";
-import { delPattern, tenantNs } from "../../../shared/cache.js";
+import { delPattern, tenantNs } from "../../../shared/infra/cache.js";
 
 // Una variante respalda precio/stock/atributos del producto en el storefront, así
 // que cualquier alta/edición/baja debe invalidar el mismo namespace `prod:*` que
@@ -77,7 +77,7 @@ export const VariantModel = {
     return prisma.productVariant.findMany({
       where,
       include: {
-        // `saleUnitLabel` es un campo computado (ver shared/prisma.js) y un `select` es una
+        // `saleUnitLabel` es un campo computado (ver shared/infra/prisma.js) y un `select` es una
         // lista cerrada: no lo hereda, hay que pedirlo. Va con `saleUnit` porque este
         // tabulado lista el precio de cada variante, y sin la unidad ese número dice
         // otra cosa ("18000" no es lo mismo si es por kilo).

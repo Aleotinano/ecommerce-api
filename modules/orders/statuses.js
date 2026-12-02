@@ -4,7 +4,7 @@ import { ORDER_TRANSITIONS } from "./state.js";
  * Catálogo de estados de una orden: **el único lugar donde un estado tiene nombre**.
  *
  * Hasta acá la misma tabla estaba escrita cinco veces —el copy de los emails
- * (`shared/mailer.js`), los mensajes del panel (`modules/orders/orders.controller.js`), las
+ * (`shared/infra/mailer.js`), los mensajes del panel (`modules/orders/orders.controller.js`), las
  * etiquetas de estadísticas (`modules/stats/builders.js`), y una tabla propia en
  * cada uno de los dos frontends—, así que agregar `READY` obligó a tocar cinco
  * archivos y el panel terminaba traduciendo "el código dice PENDING pero mostralo

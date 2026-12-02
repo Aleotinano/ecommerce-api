@@ -1,6 +1,6 @@
 import { ChatModel } from "../chat/index.js";
 import { DEFAULTS } from "../../../config.js";
-import { logger } from "../../../shared/logger.js";
+import { logger } from "../../../shared/infra/logger.js";
 import { MAX_MESSAGE_LENGTH } from "../chat/chat.schema.js";
 import { resolveTenantByPhoneNumberId } from "./tenant-resolver.js";
 import { consumeWaQuota } from "./rate-limit.js";

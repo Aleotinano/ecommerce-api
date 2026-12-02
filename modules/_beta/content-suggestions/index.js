@@ -1,6 +1,6 @@
-import prisma from "../../../shared/prisma.js";
-import { get, set, tenantNs } from "../../../shared/cache.js";
-import { createError } from "../../../shared/error.js";
+import prisma from "../../../shared/infra/prisma.js";
+import { get, set, tenantNs } from "../../../shared/infra/cache.js";
+import { createError } from "../../../shared/utils/error.js";
 import { startOfDay, addDays } from "../../stats/utils.js";
 import { TenantConfigModel } from "../../tenants/tenant-config.service.js";
 import { generateCopy, refineCopy } from "../../../shared/llm/index.js";

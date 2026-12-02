@@ -17,9 +17,9 @@
  *   costo por mensaje preferimos perder un mensaje ocasional antes que duplicar
  *   cobro y respuesta.
  */
-import { getRedis } from "../../../shared/redis.js";
-import { tenantNs } from "../../../shared/cache.js";
-import { logger } from "../../../shared/logger.js";
+import { getRedis } from "../../../shared/infra/redis.js";
+import { tenantNs } from "../../../shared/infra/cache.js";
+import { logger } from "../../../shared/infra/logger.js";
 
 const log = logger.child({ module: "whatsapp:dedup" });
 

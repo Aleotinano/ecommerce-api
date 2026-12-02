@@ -1,6 +1,6 @@
 import { MercadoPagoConfig, Preference, Payment } from "mercadopago";
 import { DEFAULTS } from "../config.js";
-import { createError } from "../shared/error.js";
+import { createError } from "../shared/utils/error.js";
 
 // El cliente se arma LAZY, no al importar el módulo. Antes esto era un
 // `throw new Error("ACCESS_TOKEN no configurado")` en el cuerpo del módulo, y
@@ -10,7 +10,7 @@ import { createError } from "../shared/error.js";
 // en cualquier tenant que cobre solo en efectivo o por transferencia — que son
 // todos los de hoy.
 //
-// Mismo criterio que shared/cloudinary.js (`CLOUDINARY_NOT_CONFIGURED`) y que el
+// Mismo criterio que shared/storage/credentials.js (`CLOUDINARY_NOT_CONFIGURED`) y que el
 // módulo de WhatsApp: sin credenciales el módulo queda inactivo y la app arranca
 // igual; el que falla es el request que de verdad necesitaba el gateway, con un
 // error legible en vez de un 500.

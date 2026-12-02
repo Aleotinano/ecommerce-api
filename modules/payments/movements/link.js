@@ -7,9 +7,9 @@
  * movimiento, y lo que decide la persona es solo DE QUÉ ORDEN es. Por eso el monto
  * no se elige: es el del movimiento.
  */
-import prisma from "../../../shared/prisma.js";
-import { createError } from "../../../shared/error.js";
-import { roundMoney } from "../../../shared/price.js";
+import prisma from "../../../shared/infra/prisma.js";
+import { createError } from "../../../shared/utils/error.js";
+import { roundMoney } from "../../../shared/domain/price.js";
 import { MONEY_EPS, paymentSummary } from "../../orders/state.js";
 import { applyPayments } from "../../orders/internal/payment-ledger.js";
 

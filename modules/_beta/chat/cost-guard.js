@@ -9,10 +9,10 @@
  * verificar la cuota, NO llamamos al LLM (devolvemos 503). No dejamos la API key
  * expuesta a abuso si Redis se cae.
  */
-import { getRedis } from "../../../shared/redis.js";
-import { tenantNs } from "../../../shared/cache.js";
-import { logger } from "../../../shared/logger.js";
-import { createError } from "../../../shared/error.js";
+import { getRedis } from "../../../shared/infra/redis.js";
+import { tenantNs } from "../../../shared/infra/cache.js";
+import { logger } from "../../../shared/infra/logger.js";
+import { createError } from "../../../shared/utils/error.js";
 import { DEFAULTS } from "../../../config.js";
 
 /** Tope diario de mensajes por tenant (configurable por env CHAT_DAILY_LIMIT). */

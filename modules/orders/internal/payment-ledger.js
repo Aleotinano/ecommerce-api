@@ -4,9 +4,9 @@
  * `applyPayments`; acá está la única escritura de `OrderPayment` del dominio
  * (la otra vive en `updateOrderStatus`, para el cobro al completar).
  */
-import prisma from "../../../shared/prisma.js";
-import { createError } from "../../../shared/error.js";
-import { roundMoney } from "../../../shared/price.js";
+import prisma from "../../../shared/infra/prisma.js";
+import { createError } from "../../../shared/utils/error.js";
+import { roundMoney } from "../../../shared/domain/price.js";
 import { recordOrderPayments } from "../../_frozen/cash-register/order-payments.js";
 import {
   applyAutoAdvance,

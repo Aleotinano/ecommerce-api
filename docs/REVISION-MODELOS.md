@@ -81,7 +81,7 @@ Cruzado contra backend y los dos fronts. [V]
 | Campo(s) | Backend | Panel | Tienda | Veredicto |
 |---|---|---|---|---|
 | `storeName`, `storeTagline`, `storeDescription`, `contactAddress`, `socialInstagram/Tiktok/Facebook/Youtube` | — | edita | muestra | ✅ en uso |
-| `socialWhatsapp`, `contactPhone` | arma el link de WhatsApp del checkout (`shared/whatsapp-link.js:227`) | edita | muestra | ✅ en uso |
+| `socialWhatsapp`, `contactPhone` | arma el link de WhatsApp del checkout (`modules/orders/whatsapp-link.js:227`) | edita | muestra | ✅ en uso |
 | `customerPhoneMode/Country/Area`, `currency`, `locale` | valida y formatea | edita | — | ✅ en uso |
 | `storeMode`, `paymentMethodsEnabled`, `fulfillmentMethodsEnabled`, `deposit*` | gobiernan el checkout | lee | lee | ✅ en uso |
 | `themeSections` | — | edita | lee | ✅ en uso |
@@ -132,7 +132,7 @@ nada.
 | T2 | ✅ | `/store/config` devuelve solo `STOREFRONT_FIELDS` (`modules/tenants/tenant-config.service.js`); `GET /tenant-config/:id` pide login y que sea la tienda propia. Tests en `tests/tenant-config.test.js` («quién lee qué de la config») |
 | T3 | ✅ backend | Borrados `productVariantsEnabled` (el selector se decide por cantidad de variantes), `allowCartGuest` y `seoKeywords` (migración `20261201120000_tenant_config_drop_unused`). Las 7 columnas `theme*` **se quedan**: la tienda las lee y pisan al tema de la page-spec (`apps/storefront/lib/tenant-theme.ts`); estaban mal marcadas como sin efecto. Para la tarea 12 (front): sacar los toggles y el campo de keywords del panel, implementar `showOutOfStock`, SEO y páginas de políticas en la tienda, y ocultar Twitter/Pinterest del formulario |
 | T4 | ✅ tarea 8 | El perfil sigue naciendo con caja, pero con `CASH_DELIVERY_MODULES` apagado la caja no cuenta (`isCashRegisterOn`): no exige turno para cobrar. Al descongelar vuelve sola |
-| T5 | ✅ | `shared/tenant-name.js` (`storeName` y si no, `name`) en notify, update-status, settlement y los mails de users. Test: `tests/tenant-name.test.js` |
+| T5 | ✅ | `modules/tenants/tenant-name.js` (`storeName` y si no, `name`) en notify, update-status, settlement y los mails de users. Test: `tests/tenant-name.test.js` |
 | T6 | Abierto | Sin cambios (limpieza final) |
 | T7 | ✅ | Sacadas las 3 queries de existencia del tenant |
 | T8 | Se queda | Los tests crean tiendas sin config y usan esa rama; no es un bug |
@@ -397,7 +397,7 @@ Solo la tienda: `GET/DELETE /store/cart`, `POST /store/cart/:productId` (suma 1)
 | # | Severidad | Problema | Dónde | Evidencia |
 |---|---|---|---|---|
 | O1 | **Alta** | **Dos «Confirmar» seguidos creaban dos pedidos.** El carrito se leía fuera de la transacción y se vaciaba al final: los dos requests convertían el mismo carrito | `use-cases/create.js` | [V] test que fallaba |
-| O2 | Media | **Turnos vencidos en el checkout** (tarea 11): el checkout no validaba la fecha, y la validación del carrito comparaba solo el día (un turno de hoy a las 10 se reservaba a las 18) | `shared/service-booking.js`, `internal/pricing.js` | [V] test que fallaba |
+| O2 | Media | **Turnos vencidos en el checkout** (tarea 11): el checkout no validaba la fecha, y la validación del carrito comparaba solo el día (un turno de hoy a las 10 se reservaba a las 18) | `shared/domain/service-booking.js`, `internal/pricing.js` | [V] test que fallaba |
 | O3 | Baja | El historial que ve el cliente (`timeline`) incluye las notas que escribe el equipo al cambiar de estado | `modules/orders/orders.controller.js` (`customerOrderView`) | [L] — ¿son para el cliente? |
 | O4 | Baja | Plata en `Float` (`total`, `deliveryFee`, montos): se redondea en cada paso (`roundMoney`), pero sigue siendo `Float` | `prisma/schema.prisma` | Fuera del MVP |
 | O5 | — | Columnas de caja y delivery en `Order` | — | Tarea 8 (congelar) |

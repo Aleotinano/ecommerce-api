@@ -6,7 +6,7 @@ const { destroyMock, CREDS } = vi.hoisted(() => ({
   destroyMock: vi.fn(),
   CREDS: { cloud_name: "cuenta-test", api_key: "key", api_secret: "secret" },
 }));
-vi.mock("../shared/cloudinary.js", () => ({
+vi.mock("../shared/storage/credentials.js", () => ({
   default: { uploader: { upload: vi.fn(), destroy: destroyMock } },
   ENV_CREDENTIALS: CREDS,
   credentialsFor: vi.fn(async () => CREDS),
@@ -15,7 +15,7 @@ vi.mock("../shared/cloudinary.js", () => ({
   platformAccountConfigured: () => true,
 }));
 
-const prisma = (await import("../shared/prisma.js")).default;
+const prisma = (await import("../shared/infra/prisma.js")).default;
 const { ProductModel } = await import("../modules/catalog/products/products.service.js");
 const { seedTenants } = await import("./helpers.js");
 

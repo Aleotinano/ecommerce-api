@@ -19,10 +19,10 @@
  */
 import { v2 as cloudinary } from "cloudinary";
 
-import prisma from "./prisma.js";
-import { createError } from "./error.js";
-import { decryptSecret } from "./crypto.js";
-import { logger } from "./logger.js";
+import prisma from "../infra/prisma.js";
+import { createError } from "../utils/error.js";
+import { decryptSecret } from "../infra/crypto.js";
+import { logger } from "../infra/logger.js";
 
 const log = logger.child({ module: "cloudinary" });
 

@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { DEFAULTS } from "../../config.js";
-import { isDevCrossSiteOrigin } from "../../shared/origin.js";
+import { isDevCrossSiteOrigin } from "../../shared/utils/origin.js";
 
 export const GUEST_CART_COOKIE = "guest_cart_id";
 
@@ -52,7 +52,7 @@ function guestCartCookieOptions(req) {
  * Corre después de `optionalStoreAuth`. Si hay usuario logueado, el dueño del
  * carrito es el user (no se toca la cookie de guest). Si no, resuelve/emite un
  * guestId persistente vía cookie httpOnly y lo expone en `req.cartOwner`, consumido
- * por cartController/CartModel en vez de `req.user.id`.
+ * por CartController/CartModel en vez de `req.user.id`.
  */
 export function resolveCartOwner(req, res, next) {
   if (req.user?.id != null) {

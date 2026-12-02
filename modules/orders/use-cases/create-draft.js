@@ -4,9 +4,9 @@
  * pago/entrega elegidos — solo items ya resueltos y todo lo monetario decidido
  * server-side.
  */
-import prisma from "../../../shared/prisma.js";
-import { createError } from "../../../shared/error.js";
-import { roundMoney } from "../../../shared/price.js";
+import prisma from "../../../shared/infra/prisma.js";
+import { createError } from "../../../shared/utils/error.js";
+import { roundMoney } from "../../../shared/domain/price.js";
 import { orderItemsInclude } from "../internal/query.js";
 import { priceItems, insertOrderItems } from "../internal/pricing.js";
 

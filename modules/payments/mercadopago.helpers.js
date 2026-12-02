@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { DEFAULTS } from "../config.js";
+import { DEFAULTS } from "../../config.js";
 
 export function validateWebhookSignature({
   signature,

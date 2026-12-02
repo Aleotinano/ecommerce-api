@@ -1,4 +1,4 @@
-import { createError } from "../error.js";
+import { createError } from "../utils/error.js";
 import * as cloudinaryAdapter from "./cloudinary.js";
 import { DEFAULT_STORAGE_PROVIDER, SIGNED_URL_TTL_SECONDS } from "./constants.js";
 
@@ -6,7 +6,7 @@ import { DEFAULT_STORAGE_PROVIDER, SIGNED_URL_TTL_SECONDS } from "./constants.js
  * Puerto de almacenamiento de archivos **privados** (hoy: los comprobantes de
  * transferencia). Tres operaciones y un adaptador detrás.
  *
- * Por qué existe teniendo `shared/imageManager.js`: aquel sube imágenes públicas de
+ * Por qué existe teniendo `shared/storage/images.js`: aquel sube imágenes públicas de
  * catálogo y está bien así. Esto guarda documentos con CBU, nombre y a veces el
  * saldo de una cuenta, y el día que haya que mudarlos —a S3, a R2— no quiero
  * buscar llamadas a Cloudinary desparramadas por el servicio. Acá se cambia un
@@ -14,7 +14,7 @@ import { DEFAULT_STORAGE_PROVIDER, SIGNED_URL_TTL_SECONDS } from "./constants.js
  *
  * **`tenantId` viaja en la firma desde el día uno**: el modelo de negocio es una
  * cuenta de Cloudinary por cliente, así que el adaptador resuelve credenciales por
- * tenant (ver shared/cloudinary.js). En `putFile` viene en las opciones; en
+ * tenant (ver shared/storage/credentials.js). En `putFile` viene en las opciones; en
  * `signedUrl`/`deleteFile` sale de la fila del asset, junto con el `cloudName` que
  * dice en qué cuenta quedó.
  */

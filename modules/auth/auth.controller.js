@@ -1,7 +1,7 @@
 import { UserModel } from "./users.service.js";
 import { DEFAULTS } from "../../config.js";
 import jwt from "jsonwebtoken";
-import { isDevCrossSiteOrigin } from "../../shared/origin.js";
+import { isDevCrossSiteOrigin } from "../../shared/utils/origin.js";
 import { permissionsOf } from "./permissions.js";
 
 const ACCESS_TOKEN_COOKIE = "access_token";
@@ -52,7 +52,7 @@ const accessTokenCookieAttrs = (req) => {
   };
 };
 
-export class usersController {
+export class AuthController {
   static async register(req, res, next) {
     try {
       const { username, password, email, tenantName } = req.body;

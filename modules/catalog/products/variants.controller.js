@@ -2,7 +2,7 @@ import { VariantModel } from "./variants.service.js";
 import {
   deleteCloudinaryImage,
   uploadImageToCloudinary,
-} from "../../../shared/imageManager.js";
+} from "../../../shared/storage/images.js";
 import {
   cleanupUploadedImage,
   getUploadedImageFile,
@@ -10,7 +10,7 @@ import {
 
 const VARIANT_IMAGE_ENTITY = "variants";
 
-export class variantsController {
+export class VariantController {
   static async getAll(req, res, next) {
     try {
       const { productId } = req.params;

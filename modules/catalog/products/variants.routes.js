@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { variantsController } from "./variants.controller.js";
+import { VariantController } from "./variants.controller.js";
 import { requirePermission } from "../../auth/permission.middleware.js";
 import { PERMISSIONS } from "../../auth/permissions.js";
 import { verifyToken } from "../../auth/auth.middleware.js";
@@ -16,7 +16,7 @@ import {
   variantListQuery,
 } from "./variants.schema.js";
 
-export const variantRouter = Router();
+export const variantsRouter = Router();
 
 
 const validation = {
@@ -27,33 +27,33 @@ const validation = {
   list: validate({ query: variantListQuery }),
 };
 
-variantRouter.get(
+variantsRouter.get(
   "/",
   verifyToken,
   requirePermission(PERMISSIONS.CATALOGO),
   validation.list,
-  variantsController.getAllForTenant
+  VariantController.getAllForTenant
 );
 
-variantRouter.get(
+variantsRouter.get(
   "/:productId",
   verifyToken,
   requirePermission(PERMISSIONS.CATALOGO),
   validation.productId,
-  variantsController.getAll
+  VariantController.getAll
 );
 
-variantRouter.post(
+variantsRouter.post(
   "/:productId",
   verifyToken,
   requirePermission(PERMISSIONS.CATALOGO),
   uploadImage,
   normalizeMultipartBody,
   validation.create,
-  variantsController.create
+  VariantController.create
 );
 
-variantRouter.patch(
+variantsRouter.patch(
   "/:productId/:id",
   verifyToken,
   requirePermission(PERMISSIONS.CATALOGO),
@@ -61,13 +61,13 @@ variantRouter.patch(
   normalizeMultipartBody,
   requireBodyOrImage,
   validation.update,
-  variantsController.edit
+  VariantController.edit
 );
 
-variantRouter.delete(
+variantsRouter.delete(
   "/:productId/:id",
   verifyToken,
   requirePermission(PERMISSIONS.CATALOGO),
   validation.id,
-  variantsController.delete
+  VariantController.delete
 );

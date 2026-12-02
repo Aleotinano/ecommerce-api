@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { usersController } from "./auth.controller.js";
+import { AuthController } from "./auth.controller.js";
 import { validate } from "../../shared/middleware/validate.js";
 import {
   registerSchema,
@@ -11,7 +11,7 @@ import { verifyToken } from "./auth.middleware.js";
 import { loginLimiter, registerLimiter, resendVerificationLimiter } from "../../shared/middleware/rateLimit.js";
 import { requireOpenSignup } from "./signup.middleware.js";
 
-export const usersRouter = Router();
+export const authRouter = Router();
 
 const validation = {
   login: validate({ body: loginSchema }),
@@ -20,30 +20,30 @@ const validation = {
   resendVerification: validate({ body: resendVerificationSchema }),
 };
 
-usersRouter.post(
+authRouter.post(
   "/register",
   requireOpenSignup,
   registerLimiter,
   validation.register,
-  usersController.register,
+  AuthController.register,
 );
-usersRouter.post(
+authRouter.post(
   "/login",
   loginLimiter,
   validation.login,
-  usersController.login,
+  AuthController.login,
 );
-usersRouter.post("/logout", usersController.logout);
-usersRouter.get("/me", verifyToken, usersController.me);
+authRouter.post("/logout", AuthController.logout);
+authRouter.get("/me", verifyToken, AuthController.me);
 
-usersRouter.get(
+authRouter.get(
   "/verify-email",
   validation.verifyEmail,
-  usersController.verifyEmail,
+  AuthController.verifyEmail,
 );
-usersRouter.post(
+authRouter.post(
   "/resend-verification",
   resendVerificationLimiter,
   validation.resendVerification,
-  usersController.resendVerification,
+  AuthController.resendVerification,
 );

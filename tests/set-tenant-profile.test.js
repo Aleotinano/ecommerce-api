@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 
-const prisma = (await import("../shared/prisma.js")).default;
+const prisma = (await import("../shared/infra/prisma.js")).default;
 const { setTenantProfile } = await import("../prisma/set-tenant-profile.js");
 const { seedTenants, seedTenantConfig } = await import("./helpers.js");
 

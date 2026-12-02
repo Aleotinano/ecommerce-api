@@ -8,12 +8,12 @@ lado: backend
 # Redis y cache
 
 > [!todo] Pendiente de documentar
-> Stub generado en Fase 3. Fuentes a leer: `shared/cache.js` (`get`, `set`, `tenantNs`), `shared/redis.js`
+> Stub generado en Fase 3. Fuentes a leer: `shared/infra/cache.js` (`get`, `set`, `tenantNs`), `shared/infra/redis.js`
 > (`getRedis`). Patrón de namespacing por tenant y degradación ante Redis caído. `estado: TBD` (ver [[App]]).
 
 > [!warning] No pintar la degradación como uniforme
 > La política es **MIXTA**, no todo "degradar-abierto":
-> - **Abierto** (disponibilidad > falso negativo): cache (`shared/cache.js`), cost-guard de
+> - **Abierto** (disponibilidad > falso negativo): cache (`shared/infra/cache.js`), cost-guard de
 >   [[Sugerencias de contenido]] (`consumeLlmQuota`), rate-limit por `wa_id` de [[WhatsApp]]
 >   (`consumeWaQuota`).
 > - **Cerrado** (no exponer la API key): el cost-guard del chatbot público en [[Chat de tienda]]

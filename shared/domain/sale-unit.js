@@ -111,7 +111,7 @@ export function isValidQuantity(quantity, unit) {
  * Lanza si la cantidad no aplica a la unidad del producto. Vive acá y no en Zod porque
  * la regla depende del PRODUCTO (su `saleUnit`) y un schema no lo conoce — mismo reparto
  * que ya tenía `variantId` en el carrito. Recibe el `createError` del caller para no
- * arrastrar `shared/error.js` a un módulo que se testea sin nada alrededor.
+ * arrastrar `shared/utils/error.js` a un módulo que se testea sin nada alrededor.
  */
 export function assertValidQuantity(quantity, product, createError) {
   const unit = product?.saleUnit ?? DEFAULT_SALE_UNIT;
@@ -129,7 +129,7 @@ export function assertValidQuantity(quantity, product, createError) {
 }
 
 /**
- * Redondea una cantidad al gramo. Gemelo de `roundMoney` (shared/price.js) y por el
+ * Redondea una cantidad al gramo. Gemelo de `roundMoney` (shared/domain/price.js) y por el
  * mismo motivo: `Float` arrastra error, y una cantidad con 17 decimales se multiplica
  * por un precio y ensucia un total.
  */

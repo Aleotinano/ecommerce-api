@@ -9,7 +9,7 @@ lado: backend
 
 > [!todo] Pendiente de documentar
 > Stub generado en Fase 3. Fuentes a leer: `modules/auth/auth.middleware.js` (`verifyToken`, `verifyStoreToken`),
-> `shared/tokens.js`. Relación con [[Usuarios y Auth]], [[Roles]], [[Multi-tenancy]]. `estado: TBD` (ver
+> `shared/utils/tokens.js`. Relación con [[Usuarios y Auth]], [[Roles]], [[Multi-tenancy]]. `estado: TBD` (ver
 > convención en [[App]]).
 >
 > **Corrección (2026-07-22) al enunciado anterior de este callout**: decía "capturar los dos flujos de

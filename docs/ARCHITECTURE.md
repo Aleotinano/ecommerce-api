@@ -27,11 +27,11 @@ una sola base de datos compartida.
 |---|---|
 | Runtime | Node 24, **JavaScript ESM** (`"type": "module"`), sin build. Entrada: `app.js` |
 | HTTP | Express 5 (`app.js:52`), helmet, compression, cookie-parser, CORS propio (`shared/middleware/cors.js`) |
-| DB | PostgreSQL + **Prisma 7** con `@prisma/adapter-pg`. Cliente generado en `generated/prisma/` (`shared/prisma.js:3`) |
+| DB | PostgreSQL + **Prisma 7** con `@prisma/adapter-pg`. Cliente generado en `generated/prisma/` (`shared/infra/prisma.js:3`) |
 | Validación | Zod 4 (`schemas/*.schema.js`) vía `shared/middleware/validate.js` |
 | Auth | JWT (`jsonwebtoken`) + argon2 para passwords |
-| Cache / rate limit | Redis (`ioredis`, `shared/redis.js`, `shared/cache.js`) + `express-rate-limit` |
-| Imágenes | Cloudinary por tenant (`shared/cloudinary.js`, `lib/storage/`) |
+| Cache / rate limit | Redis (`ioredis`, `shared/infra/redis.js`, `shared/infra/cache.js`) + `express-rate-limit` |
+| Imágenes | Cloudinary por tenant (`shared/storage/credentials.js`, `lib/storage/`) |
 | Pagos | MercadoPago (implementado, **apagado** en producción) |
 | Tests | Vitest + supertest contra una DB real `omise_test` (`vitest.config.js`, `tests/global-setup.js`) |
 | Deploy | Server casero + Tailscale Funnel; fronts en Vercel. Ver [DEPLOY.md](DEPLOY.md) |
@@ -96,7 +96,7 @@ vive en `services/`.
 
 `prisma/schema.prisma` tiene **32 modelos**. Todos los de negocio llevan `tenantId` y
 `@@index([tenantId])`. Plata en `Float` (no `Decimal`); se redondea a 2 decimales con
-`shared/price.js:4` (`roundMoney`).
+`shared/domain/price.js:4` (`roundMoney`).
 
 ### Por dominio
 
@@ -147,7 +147,7 @@ erDiagram
 
 - **Producto siempre con variante default.** Un `PRODUCTO` "simple" igual tiene una
   `ProductVariant` con `isDefault: true`; precio y stock viven en la variante.
-  `Product.price` solo se usa como precio del **COMBO** (`shared/price.js:26-31`).
+  `Product.price` solo se usa como precio del **COMBO** (`shared/domain/price.js:26-31`).
 - **`Product.isCombo` es redundante** con `type === "COMBO"`: se escribe
   (`modules/catalog/products/products.service.js:761`, `:986`) pero nadie lo lee.
 - **`Order` acumula columnas de todos los módulos**: pago (`paymentMethod`, `cashAmount`,
@@ -194,7 +194,7 @@ ignoran hosts locales, `www`/`api`/`app` y el host propio de la API (derivado de
 - **No:** nada impide que un service nuevo olvide el `tenantId`. Es disciplina, no
   mecanismo.
 
-Cache Redis: namespaced por tenant (`shared/cache.js`, `tenantNs(tenantId)`); el storefront
+Cache Redis: namespaced por tenant (`shared/infra/cache.js`, `tenantNs(tenantId)`); el storefront
 responde con `Vary: X-Tenant-Slug` (`modules/storefront/store-cache.middleware.js:23`).
 
 ---
@@ -266,7 +266,7 @@ Los routers de compra (`/cart`, `/orders`, `/delivery`) llevan `requireShopMode`
 | **Precio de cada línea** (variante, combo, promo por cantidad, stock) — único lugar | `modules/orders/internal/pricing.js:52` (`priceItems`) |
 | Crear orden desde el carrito (o desde `items` en mostrador), costo de envío, seña, token de seguimiento, vaciar carrito | `modules/orders/use-cases/create.js:57` |
 | Total del carrito para cotizar envío (reusa `priceItems`) | `modules/orders/use-cases/preview.js` |
-| Validación de carrito al agregar (producto del tenant, variante, combo válido, turno de servicio) | `modules/cart/cart.service.js:57`, `:158`; `modules/catalog/combos/combos.service.js`; `shared/service-booking.js` |
+| Validación de carrito al agregar (producto del tenant, variante, combo válido, turno de servicio) | `modules/cart/cart.service.js:57`, `:158`; `modules/catalog/combos/combos.service.js`; `shared/domain/service-booking.js` |
 | Qué le falta a una orden para producirse (revisión, método de pago/entrega, dirección, seña/transferencia confirmada) | `modules/orders/state.js:279-370` (`moneyBlocker`, `collectBlockers`), `:386` (`evaluateOrder`), `:445` (`assertCanProduce`) |
 | Transiciones de estado permitidas | `modules/orders/state.js:414` (`assertTransition`) |
 | Cambio de estado manual: efectos, historial, mail | `modules/orders/use-cases/update-status.js:25` |

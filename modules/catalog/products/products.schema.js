@@ -2,7 +2,7 @@ import { z } from "zod";
 import { createVariant } from "./variants.schema.js";
 import { SUGGESTION_ANGLES } from "../../_beta/content-suggestions/content-suggestions.schema.js";
 // Módulo PURO (sin DB ni red): importarlo desde un schema no arrastra nada.
-import { SALE_UNITS } from "../../../shared/sale-unit.js";
+import { SALE_UNITS } from "../../../shared/domain/sale-unit.js";
 
 // Tope de la descripción de un producto. 600 y no 400 porque hay cartas que meten la
 // ficha nutricional dentro de la descripción (Punto Healthy: "PROTEÍNA 24G | GRASA 3G
@@ -167,7 +167,7 @@ export const createProduct = z
       .number({ invalid_type_error: "El stock debe ser un número" })
       .min(0, "El stock no puede ser negativo")
       .optional(),
-    // En qué unidad se vende el producto (ver shared/sale-unit.js). Opcional: sin
+    // En qué unidad se vende el producto (ver shared/domain/sale-unit.js). Opcional: sin
     // esto se vende por unidad, que es lo que hacían todos hasta que existió la
     // columna. No es `.nullable()` — la columna es NOT NULL y "sin unidad" no es un
     // estado: un producto que no declara nada se vende por unidad.
@@ -322,7 +322,7 @@ export const updateProduct = z
       .number({ invalid_type_error: "El precio debe ser un número" })
       .positive("El precio debe ser mayor a 0")
       .optional(),
-    // En qué unidad se vende el producto (ver shared/sale-unit.js). Opcional: sin
+    // En qué unidad se vende el producto (ver shared/domain/sale-unit.js). Opcional: sin
     // esto se vende por unidad, que es lo que hacían todos hasta que existió la
     // columna. No es `.nullable()` — la columna es NOT NULL y "sin unidad" no es un
     // estado: un producto que no declara nada se vende por unidad.

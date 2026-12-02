@@ -1,5 +1,5 @@
-import prisma from "../shared/prisma.js";
-import { logger } from "../shared/logger.js";
+import prisma from "../shared/infra/prisma.js";
+import { logger } from "../shared/infra/logger.js";
 import { RECEIPT_RETENTION_MONTHS } from "../shared/storage/index.js";
 import { OrderReceiptModel } from "../modules/orders/receipts.js";
 
@@ -7,9 +7,8 @@ import { OrderReceiptModel } from "../modules/orders/receipts.js";
  * Retención de comprobantes: borra del proveedor los que superaron la ventana
  * (12 meses por defecto) y deja las filas en soft-delete.
  *
- * **Es un script, no un job del proceso.** El proyecto no tiene scheduler y tiene
- * una postura escrita en contra (ver services/cash-register/schedule.js): un job
- * perdido adentro del server es algo que se puede "no ejecutar" sin que nadie se
+ * **Es un script, no un job del proceso.** El proyecto no tiene scheduler a
+ * propósito: un job perdido adentro del server es algo que se puede "no ejecutar" sin que nadie se
  * entere. Esto se engancha al cron del host, donde o está en el crontab o no está.
  *
  * Es idempotente: correrlo dos veces no hace nada la segunda.

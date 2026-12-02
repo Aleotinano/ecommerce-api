@@ -4,7 +4,7 @@
  * porque las reglas de ACÁ son del checkout: quién está obligado a mandar
  * coordenadas depende de `origin` (STORE/ADMIN/BOT), que es un concepto de orden.
  */
-import { createError } from "../../../shared/error.js";
+import { createError } from "../../../shared/utils/error.js";
 import { getDeliveryTiers } from "../../shipping/tiers.js";
 import { quoteDelivery } from "../../shipping/pricing.js";
 

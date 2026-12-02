@@ -1,7 +1,7 @@
-import prisma from "../../../shared/prisma.js";
-import { createError } from "../../../shared/error.js";
-import { roundMoney } from "../../../shared/price.js";
-import { QTY_EPS } from "../../../shared/sale-unit.js";
+import prisma from "../../../shared/infra/prisma.js";
+import { createError } from "../../../shared/utils/error.js";
+import { roundMoney } from "../../../shared/domain/price.js";
+import { QTY_EPS } from "../../../shared/domain/sale-unit.js";
 import { invalidateProductsCache } from "../products/products.service.js";
 
 /**

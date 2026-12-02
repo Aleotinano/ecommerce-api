@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
-const prisma = (await import("../shared/prisma.js")).default;
+const prisma = (await import("../shared/infra/prisma.js")).default;
 const { buildToolContext } = await import("../modules/_beta/chat/tools.js");
 const { seedTenants, seedTenantConfig } = await import("./helpers.js");
 

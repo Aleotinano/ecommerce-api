@@ -16,8 +16,8 @@
 //   node prisma/mesa-dulce/index.js
 import "dotenv/config";
 
-import prisma from "../../shared/prisma.js";
-import { closeRedis } from "../../shared/redis.js";
+import prisma from "../../shared/infra/prisma.js";
+import { closeRedis } from "../../shared/infra/redis.js";
 import { seedMesaDulceCategorias } from "./categorias.js";
 import { seedMesaDulceProductos } from "./productos.js";
 import { seedMesaDulceConfig } from "./config.js";

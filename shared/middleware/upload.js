@@ -3,8 +3,8 @@ import path from "node:path";
 
 import multer from "multer";
 
-import { createError } from "../error.js";
-import { removeLocalFile } from "../imageManager.js";
+import { createError } from "../utils/error.js";
+import { removeLocalFile } from "../storage/images.js";
 
 const TEMP_UPLOAD_DIR = path.resolve(process.cwd(), "tmp", "uploads");
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;

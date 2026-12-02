@@ -11,7 +11,7 @@ import request from "supertest";
 const loadTenant = async (baseUrl) => {
   vi.resetModules();
   vi.stubEnv("BASE_URL", baseUrl);
-  vi.doMock("../shared/prisma.js", () => ({
+  vi.doMock("../shared/infra/prisma.js", () => ({
     default: { tenant: { findUnique: async () => null } },
   }));
 
@@ -38,7 +38,7 @@ const slugPara = async ({ baseUrl, host, header }) => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  vi.doUnmock("../shared/prisma.js");
+  vi.doUnmock("../shared/infra/prisma.js");
 });
 
 describe("resolución del tenant por host", () => {

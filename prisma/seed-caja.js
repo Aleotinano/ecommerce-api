@@ -23,9 +23,9 @@
 import "dotenv/config";
 import { pathToFileURL } from "node:url";
 
-import prisma from "../shared/prisma.js";
-import { closeRedis } from "../shared/redis.js";
-import { roundMoney } from "../shared/price.js";
+import prisma from "../shared/infra/prisma.js";
+import { closeRedis } from "../shared/infra/redis.js";
+import { roundMoney } from "../shared/domain/price.js";
 import { CartModel } from "../modules/cart/cart.service.js";
 import { OrderModel } from "../modules/orders/index.js";
 import { CashRegisterModel } from "../modules/_frozen/cash-register/index.js";

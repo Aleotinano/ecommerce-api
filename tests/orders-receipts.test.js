@@ -10,7 +10,7 @@ const { uploadMock, destroyMock, signMock, CREDS } = vi.hoisted(() => ({
   signMock: vi.fn(),
   CREDS: { cloud_name: "cuenta-test", api_key: "key", api_secret: "secret" },
 }));
-vi.mock("../shared/cloudinary.js", () => ({
+vi.mock("../shared/storage/credentials.js", () => ({
   default: {
     uploader: { upload: uploadMock, destroy: destroyMock },
     utils: { private_download_url: signMock },
@@ -22,7 +22,7 @@ vi.mock("../shared/cloudinary.js", () => ({
   platformAccountConfigured: () => true,
 }));
 
-const prisma = (await import("../shared/prisma.js")).default;
+const prisma = (await import("../shared/infra/prisma.js")).default;
 const { app } = await import("../app.js");
 const { OrderModel } = await import("../modules/orders/index.js");
 const { OrderReceiptModel } = await import("../modules/orders/receipts.js");

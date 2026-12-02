@@ -24,7 +24,7 @@ import {
 } from "./orders.schema.js";
 import { validateId } from "../../shared/schemas/id.schema.js";
 import { uploadReceipt, normalizeMultipartBody } from "../../shared/middleware/upload.js";
-import { createError } from "../../shared/error.js";
+import { createError } from "../../shared/utils/error.js";
 
 export const ordersRouter = Router();
 

@@ -1,9 +1,9 @@
 import crypto from "node:crypto";
 import { rateLimit, ipKeyGenerator } from "express-rate-limit";
 import RedisStore from "rate-limit-redis";
-import { getRedis } from "../redis.js";
+import { getRedis } from "../infra/redis.js";
 import { DEFAULTS } from "../../config.js";
-import { logger } from "../logger.js";
+import { logger } from "../infra/logger.js";
 
 const isProd = DEFAULTS.NODE_ENV === "production";
 

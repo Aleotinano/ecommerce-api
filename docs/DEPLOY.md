@@ -226,7 +226,7 @@ no llega con TLS válido de todos modos.
 > escrito (`*` en el medio, sin punto, sin esquema) — descartarlas en silencio
 > deja el mismo síntoma que no haberlas puesto, con el agravante de que el que las
 > escribió se cree cubierto. La validación corre en todo entorno, no sólo en
-> producción; ver `shared/origin.js`.
+> producción; ver `shared/utils/origin.js`.
 >
 > `https://*.midominio.com` sí es válido: dos labels donde el primero es un
 > dominio registrable.

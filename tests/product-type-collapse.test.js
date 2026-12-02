@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import prisma from "../shared/prisma.js";
+import prisma from "../shared/infra/prisma.js";
 import { ProductModel } from "../modules/catalog/products/products.service.js";
 import { VariantModel } from "../modules/catalog/products/variants.service.js";
 import { CartModel } from "../modules/cart/cart.service.js";

@@ -10,10 +10,10 @@
  * `whatsappAccessToken`, descifrado on-the-fly) y, si no hay, el token global de
  * env. El token NUNCA viene del cliente ni del LLM.
  */
-import prisma from "../../../shared/prisma.js";
+import prisma from "../../../shared/infra/prisma.js";
 import { DEFAULTS } from "../../../config.js";
-import { decryptSecret } from "../../../shared/crypto.js";
-import { logger } from "../../../shared/logger.js";
+import { decryptSecret } from "../../../shared/infra/crypto.js";
+import { logger } from "../../../shared/infra/logger.js";
 
 const log = logger.child({ module: "whatsapp:tenant-resolver" });
 

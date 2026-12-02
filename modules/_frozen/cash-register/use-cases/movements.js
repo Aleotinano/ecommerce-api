@@ -1,5 +1,5 @@
-import prisma from "../../../../shared/prisma.js";
-import { roundMoney } from "../../../../shared/price.js";
+import prisma from "../../../../shared/infra/prisma.js";
+import { roundMoney } from "../../../../shared/domain/price.js";
 import { CASH_MOVEMENT_SIGN } from "../math.js";
 import { CATEGORY_FIELDS, MOVEMENT_INCLUDE } from "../internal/constants.js";
 import { resolveCategory } from "../internal/categories.js";

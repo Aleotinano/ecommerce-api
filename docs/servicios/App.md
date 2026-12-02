@@ -94,7 +94,7 @@ Dentro de "Deuda técnica" cada ítem se etiqueta por **tipo de acción**, para 
   `services/orders/`. Ver también [[mesa dulce demo]].
 - [[Servicios]] — productos que se venden como turno (peluquería canina, peluquería, catering):
   `type = "SERVICIO"`, precio por variante, sin stock, y cada línea del pedido lleva día, hora y para
-  quién. `shared/service-booking.js` (reglas del turno), `modules/cart/cart.service.js`, `services/orders/`.
+  quién. `shared/domain/service-booking.js` (reglas del turno), `modules/cart/cart.service.js`, `services/orders/`.
 - [[Caja]] — turno de caja física: apertura, movimientos, arqueo. Además del cobro de las órdenes
   (que cae solo, un movimiento por fila del libro), es el libro de la plata del local: sueldos,
   insumos y retiros con etiqueta del catálogo del tenant y destinatario. Opt-in por tenant
@@ -132,12 +132,12 @@ Fichas de los clientes que pasaron por acá: qué se cargó, con qué criterio y
 - [[Multi-tenancy]] — resolución de `tenantId` por subdominio o header `X-Tenant-Slug` (ambos
   dominados por el cliente), revalidado contra el `tenantId` del JWT en rutas con sesión; sin scoping
   automático a nivel de Prisma (convención por servicio, no garantía del ORM). `modules/tenants/tenant.middleware.js`.
-- [[Auth y tokens]] — autenticación Bearer y emisión/verificación de tokens. `modules/auth/auth.middleware.js`, `shared/tokens.js`.
+- [[Auth y tokens]] — autenticación Bearer y emisión/verificación de tokens. `modules/auth/auth.middleware.js`, `shared/utils/tokens.js`.
 - [[Cliente LLM]] — cliente provider-agnóstico (Anthropic / Gemini) con fallback y parseo de salida. `lib/llm/*`.
 - [[Agente LLM]] — loop de agente con tool-calling para el chat. `shared/llm/agent.js`, `lib/llm/tools/`.
-- [[Redis y cache]] — cache y contadores con degradación **mixta**: abierta en cache/contadores, cerrada en el cost-guard del chat ([[Chat de tienda]]). `shared/cache.js`, `shared/redis.js`.
-- [[Crypto]] — cifrado AES-256-GCM de los secretos per-tenant en reposo (token de WhatsApp, credenciales de Cloudinary). `shared/crypto.js`.
-- [[Mailer]] — envío de emails transaccionales (verificación, cambios de estado de orden). `shared/mailer.js`.
+- [[Redis y cache]] — cache y contadores con degradación **mixta**: abierta en cache/contadores, cerrada en el cost-guard del chat ([[Chat de tienda]]). `shared/infra/cache.js`, `shared/infra/redis.js`.
+- [[Crypto]] — cifrado AES-256-GCM de los secretos per-tenant en reposo (token de WhatsApp, credenciales de Cloudinary). `shared/infra/crypto.js`.
+- [[Mailer]] — envío de emails transaccionales (verificación, cambios de estado de orden). `shared/infra/mailer.js`.
 - [[Rate limiting]] — límites de tasa por ruta/identidad. `shared/middleware/rateLimit.js`.
-- [[Almacenamiento de imágenes]] — subida/borrado de imágenes en Cloudinary. `shared/cloudinary.js`, `shared/imageManager.js`.
-- [[Cloudinary por tenant]] — cada cliente con su propia cuenta sobre una instancia multi-tenant única; credenciales cifradas en `TenantConfig` y resueltas en runtime, con fallback a la cuenta global. `shared/cloudinary.js`.
+- [[Almacenamiento de imágenes]] — subida/borrado de imágenes en Cloudinary. `shared/storage/credentials.js`, `shared/storage/images.js`.
+- [[Cloudinary por tenant]] — cada cliente con su propia cuenta sobre una instancia multi-tenant única; credenciales cifradas en `TenantConfig` y resueltas en runtime, con fallback a la cuenta global. `shared/storage/credentials.js`.

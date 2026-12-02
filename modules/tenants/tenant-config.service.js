@@ -1,19 +1,19 @@
-import prisma from "../../shared/prisma.js";
+import prisma from "../../shared/infra/prisma.js";
 // `Prisma` (el namespace, no el client) trae `DbNull`. Ver JSON_NULLABLE_FIELDS.
 import { Prisma } from "../../generated/prisma/index.js";
-import { createError } from "../../shared/error.js";
+import { createError } from "../../shared/utils/error.js";
 import {
   uploadImageToCloudinary,
   deleteCloudinaryImage,
-} from "../../shared/imageManager.js";
-import { wrap, del, tenantNs } from "../../shared/cache.js";
-import { logger } from "../../shared/logger.js";
-import { assertEncryptionKey, encryptSecret } from "../../shared/crypto.js";
+} from "../../shared/storage/images.js";
+import { wrap, del, tenantNs } from "../../shared/infra/cache.js";
+import { logger } from "../../shared/infra/logger.js";
+import { assertEncryptionKey, encryptSecret } from "../../shared/infra/crypto.js";
 import {
   invalidateCredentials,
   verifyCredentials,
-} from "../../shared/cloudinary.js";
-import { verifyAccessToken } from "../../shared/mercadopago-account.js";
+} from "../../shared/storage/credentials.js";
+import { verifyAccessToken } from "../../shared/infra/mercadopago-account.js";
 import {
   CLOUDINARY_CREDENTIAL_FIELDS,
   READONLY_TENANT_CONFIG_FIELDS,
@@ -284,7 +284,7 @@ export const TenantConfigModel = {
     });
 
     await invalidateTenantConfigCache(tenantId);
-    // Las credenciales de Cloudinary se cachean en memoria (shared/cloudinary.js): sin
+    // Las credenciales de Cloudinary se cachean en memoria (shared/storage/credentials.js): sin
     // esto, la subida siguiente seguiría yendo a la cuenta vieja hasta que venciera
     // el TTL.
     if (CLOUDINARY_CREDENTIAL_FIELDS.some((field) => field in data)) {

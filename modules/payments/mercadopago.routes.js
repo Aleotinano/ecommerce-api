@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { mercadopagoController } from "./mercadopago.controller.js";
+import { MercadoPagoController } from "./mercadopago.controller.js";
 import { verifyToken } from "../auth/auth.middleware.js";
 import { requirePermission } from "../auth/permission.middleware.js";
 import { PERMISSIONS } from "../auth/permissions.js";
@@ -28,12 +28,12 @@ mercadopagoRouter.get("/pending", (req, res) => {
   return res.status(200).send("Pago pendiente.");
 });
 
-mercadopagoRouter.post("/webhook", webhookLimiter, mercadopagoController.getWebhook);
+mercadopagoRouter.post("/webhook", webhookLimiter, MercadoPagoController.getWebhook);
 
 mercadopagoRouter.post(
   "/:id",
   verifyToken,
   requirePermission(PERMISSIONS.ORDENES),
   validation.id,
-  mercadopagoController.create
+  MercadoPagoController.create
 );

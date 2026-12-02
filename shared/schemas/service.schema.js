@@ -6,10 +6,9 @@ import { z } from "zod";
 // revisión (`orderReview`), modules/orders/orders.schema.js.
 //
 // Acá solo se valida la FORMA. Si el producto es un servicio, si pide destinatario o
-// si la fecha ya pasó lo decide `resolveServiceBooking` (shared/service-booking.js),
+// si la fecha ya pasó lo decide `resolveServiceBooking` (shared/domain/service-booking.js),
 // que es quien conoce el producto.
 
-// Mismo patrón que `cashSchedule` (services/cash-register-schedule.js).
 const HHMM_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 

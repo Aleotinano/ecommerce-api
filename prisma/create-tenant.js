@@ -2,7 +2,7 @@ import "dotenv/config";
 
 import { randomBytes } from "node:crypto";
 
-import prisma from "../shared/prisma.js";
+import prisma from "../shared/infra/prisma.js";
 import { UserModel } from "../modules/auth/users.service.js";
 import { registerSchema } from "../modules/auth/auth.schema.js";
 import { TENANT_PROFILES, DEFAULT_TENANT_PROFILE } from "../modules/tenants/tenant-profiles.js";

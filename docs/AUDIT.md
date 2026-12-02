@@ -76,13 +76,13 @@ Sin uso en ningún lado, ni en tests:
 
 | Export | Lugar |
 |---|---|
-| `childLogger` | `shared/logger.js:34` |
+| `childLogger` | `shared/infra/logger.js:34` |
 | `getTenantAccount` | `modules/payments/movements/import.js:32` |
 | `toPublicReceipt` | `modules/orders/receipts.js:229` |
 | `toPublicStatus` | `modules/orders/statuses.js:148` |
 | `assertPanelEmailAvailable` | `modules/staff/staff.service.js:27` |
-| `generateSkuSequential` | `shared/sku.js:39` |
-| `buildCourierWhatsappMessage`, `buildCourierRouteMessage` | `shared/whatsapp-link.js:263`, `:361` |
+| `generateSkuSequential` | `modules/catalog/products/sku.js:39` |
+| `buildCourierWhatsappMessage`, `buildCourierRouteMessage` | `modules/orders/whatsapp-link.js:263`, `:361` |
 | `buildOrdersWorkbook` | `modules/orders/export.js:89` |
 | `buildSessionWorkbook`, `buildPeriodWorkbook` | `modules/_frozen/cash-register/export.js:63`, `:240` |
 | `isMercadopagoConfigured` | `config/mercadopago.js:20` |
@@ -93,7 +93,7 @@ Sin uso en ningún lado, ni en tests:
 
 Usados **solo** por tests (30 más, ver salida de `--production`). Los relevantes:
 `resolveTenantSlug` (`modules/tenants/tenant.middleware.js:51`, middleware que ya no se monta),
-`archiveOrder` (`modules/orders/archive.js:184`), `generateSku` (`shared/sku.js:33`),
+`archiveOrder` (`modules/orders/archive.js:184`), `generateSku` (`modules/catalog/products/sku.js:33`),
 `pickDeliveryTier` (`modules/shipping/pricing.js:18`).
 
 La mayoría de los exports de `schemas/` son constantes exportadas "por las dudas": quitar
@@ -103,8 +103,8 @@ el `export` es seguro y no cambia comportamiento.
 
 | Lugar | Qué | Relevancia |
 |---|---|---|
-| `shared/cloudinary.js:139` | `requirePlatformAccount(tenantId)` no usa `tenantId` | Baja |
-| `shared/whatsapp-link.js:263` | parámetro `courier` | Baja (función sin uso entera) |
+| `shared/storage/credentials.js:139` | `requirePlatformAccount(tenantId)` no usa `tenantId` | Baja |
+| `modules/orders/whatsapp-link.js:263` | parámetro `courier` | Baja (función sin uso entera) |
 | `modules/payments/movements/candidates.js:99` | `score` calculado y descartado | Revisar: puede ser lógica a medio terminar |
 | `modules/auth/auth.middleware.js:34`, `modules/auth/users.service.js:407` | `catch (error)` sin usar | Cosmético |
 | `shared/middleware/errorHandler.js:4` | `next` | Necesario: Express detecta el error handler por la aridad 4. **No borrar** |
@@ -116,7 +116,7 @@ el `export` es seguro y no cambia comportamiento.
 | `morgan` | **Sin uso** (el logging HTTP es `pino-http`, `shared/middleware/httpLogger.js`). Quitar |
 | `pg` | Lo usa `@prisma/adapter-pg` por dentro; knip no lo ve. Dejar |
 | `@prisma/client-runtime-utils` | Lo importa el cliente generado (`generated/prisma/runtime/client.js`). Falso positivo. Dejar |
-| `pino-pretty` | Se carga por string como transport (`shared/logger.js:24`). Falso positivo |
+| `pino-pretty` | Se carga por string como transport (`shared/infra/logger.js:24`). Falso positivo |
 | `@types/pg`, `tsx` | Sin uso. Quitar |
 | `eslint`, `standard` | Instalados pero el lint no corre (ver arriba). Arreglar la config o quitarlos |
 
@@ -294,7 +294,7 @@ si el proyecto sigue (despacho → tabla `OrderDelivery`).
 > defecto; `.env.test` lo prende): apaga `/cash-register`, `/couriers`, `/delivery-runs`,
 > `/me` y las acciones de despacho de `/orders` (404 `MODULE_DISABLED`), saca sus permisos
 > de `permissionsOf` (login y `/auth/me`) y hace que la caja no cuente aunque el tenant la
-> tenga prendida (`shared/cash-register.js`). Eso reemplaza el paso 1: no hace falta tocar
+> tenga prendida (`shared/domain/cash-register.js`). Eso reemplaza el paso 1: no hace falta tocar
 > datos, y sin ese corte un tenant con caja prendida no podía cobrar (nadie puede abrir
 > turno). La tarifa de envío (`/delivery`, `/store/delivery`) no se congela: la usa el
 > checkout de la tienda. Test: `tests/frozen-modules.test.js`.

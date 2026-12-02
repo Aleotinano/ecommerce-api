@@ -1,5 +1,5 @@
-import { createError } from "../../shared/error.js";
-import prisma from "../../shared/prisma.js";
+import { createError } from "../../shared/utils/error.js";
+import prisma from "../../shared/infra/prisma.js";
 import { DEFAULTS } from "../../config.js";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "0.0.0.0"]);

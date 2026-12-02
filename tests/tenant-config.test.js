@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { randomBytes } from "node:crypto";
 import request from "supertest";
-import prisma from "../shared/prisma.js";
+import prisma from "../shared/infra/prisma.js";
 import { app } from "../app.js";
-import { decryptSecret } from "../shared/crypto.js";
+import { decryptSecret } from "../shared/infra/crypto.js";
 import { seedTenants, seedTenantConfig, cookieFor } from "./helpers.js";
 
 let acme;

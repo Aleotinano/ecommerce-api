@@ -13,7 +13,7 @@ import {
   orderTrackLimiter,
   guestCheckoutLimiter,
 } from "../../shared/middleware/rateLimit.js";
-import { createError } from "../../shared/error.js";
+import { createError } from "../../shared/utils/error.js";
 
 export const storeOrdersRouter = Router();
 

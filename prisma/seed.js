@@ -1,7 +1,7 @@
 import "dotenv/config";
 
-import prisma from "../shared/prisma.js";
-import { hashPassword } from "../shared/password.js";
+import prisma from "../shared/infra/prisma.js";
+import { hashPassword } from "../shared/utils/password.js";
 import { seedTenantConfigs } from "./seed-tenant-config.js";
 import { variantBySku, seedOrdersForUser } from "./lib/seed-helpers.js";
 import { seedMesaDulceCategorias } from "./mesa-dulce/categorias.js";

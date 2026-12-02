@@ -10,18 +10,18 @@ const { verifyMock, searchMock } = vi.hoisted(() => ({
   verifyMock: vi.fn(),
   searchMock: vi.fn(),
 }));
-vi.mock("../shared/mercadopago-account.js", () => ({
+vi.mock("../shared/infra/mercadopago-account.js", () => ({
   verifyAccessToken: verifyMock,
   paymentClientFor: () => ({ search: searchMock }),
 }));
 
-const prisma = (await import("../shared/prisma.js")).default;
+const prisma = (await import("../shared/infra/prisma.js")).default;
 const { app } = await import("../app.js");
 const { OrderModel } = await import("../modules/orders/index.js");
 const { MovementModel } = await import("../modules/payments/movements/index.js");
 const { importMovements } = await import("../modules/payments/movements/import.js");
 const { isIncomingTransfer, toMovement } = await import("../modules/payments/movements/mercadopago.js");
-const { encryptSecret } = await import("../shared/crypto.js");
+const { encryptSecret } = await import("../shared/infra/crypto.js");
 const { seedTenants, seedTenantConfig, cookieFor } = await import("./helpers.js");
 
 const MP_USER = "999000111";

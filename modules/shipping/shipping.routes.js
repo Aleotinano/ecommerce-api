@@ -1,12 +1,12 @@
 import { Router } from "express";
-import { DeliveryController } from "./shipping.controller.js";
+import { ShippingController } from "./shipping.controller.js";
 import { verifyToken } from "../auth/auth.middleware.js";
 import { requirePermission } from "../auth/permission.middleware.js";
 import { PERMISSIONS } from "../auth/permissions.js";
 import { validate } from "../../shared/middleware/validate.js";
 import { deliveryQuote, replaceDeliveryTiers } from "./shipping.schema.js";
 
-export const deliveryRouter = Router();
+export const shippingRouter = Router();
 
 
 const validation = {
@@ -15,23 +15,23 @@ const validation = {
 };
 
 // La tabla se edita en Configuración y la leen el despacho y el mostrador para cotizar.
-deliveryRouter.get(
+shippingRouter.get(
   "/tiers",
   verifyToken,
   requirePermission(PERMISSIONS.CONFIGURACION, PERMISSIONS.DESPACHO, PERMISSIONS.ORDENES),
-  DeliveryController.getTiers
+  ShippingController.getTiers
 );
-deliveryRouter.put(
+shippingRouter.put(
   "/tiers",
   verifyToken,
   requirePermission(PERMISSIONS.CONFIGURACION),
   validation.replaceTiers,
-  DeliveryController.replaceTiers
+  ShippingController.replaceTiers
 );
-deliveryRouter.post(
+shippingRouter.post(
   "/quote",
   verifyToken,
   requirePermission(PERMISSIONS.ORDENES, PERMISSIONS.DESPACHO),
   validation.quote,
-  DeliveryController.quote
+  ShippingController.quote
 );

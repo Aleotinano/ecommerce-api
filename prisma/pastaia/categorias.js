@@ -16,9 +16,9 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import prisma from "../../shared/prisma.js";
+import prisma from "../../shared/infra/prisma.js";
 import { CategoryModel } from "../../modules/catalog/categories/categories.service.js";
-import { closeRedis } from "../../shared/redis.js";
+import { closeRedis } from "../../shared/infra/redis.js";
 
 const TENANT_SLUG = "pastaia";
 

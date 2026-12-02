@@ -42,7 +42,7 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
   `ProductVariant.stock`), pero **solo las unidades continuas** (`KG`, `LITER`, `METER`) admiten
   decimales — las que se cuentan siguen exigiendo entero. Esa regla depende del producto, no de la
   columna, así que no la puede cuidar la base ni Zod: la aplica el service
-  (`assertValidQuantity` en `shared/sale-unit.js`, llamada desde `priceItems` y desde el carrito).
+  (`assertValidQuantity` en `shared/domain/sale-unit.js`, llamada desde `priceItems` y desde el carrito).
   El tope de precisión es el gramo (`QUANTITY_DECIMALS = 3`).
 - **`saleUnitStep`** — de a cuánto suma la UI (1 para lo que se cuenta, 0.25 para `KG`/`LITER`,
   0.1 para `METER`). Es una **pista de UI, no una regla**: el backend NO exige que la cantidad sea
@@ -65,7 +65,7 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
 | **SERVICIO** | por variante, como PRODUCTO | **sin stock** (`resolveProductStock` → `null`; la columna de la variante queda en 0) | ≥1, como PRODUCTO | un turno: cada línea del pedido lleva día, hora y para quién — ver [[Servicios]] |
 
 > [!warning] El subtotal de una línea va SIEMPRE por `lineSubtotal`
-> `shared/price.js` expone `lineSubtotal(price, quantity)` = `roundMoney(price * quantity)`, y hay
+> `shared/domain/price.js` expone `lineSubtotal(price, quantity)` = `roundMoney(price * quantity)`, y hay
 > **nueve** sitios que lo usan: el total de la orden (`modules/orders/internal/pricing.js` — el
 > único lugar donde se decide cuánto sale un pedido), cuatro respuestas de `modules/orders/orders.controller.js`,
 > el Excel, dos acumuladores de estadísticas y el texto de WhatsApp. Mientras `quantity` fue entero
@@ -76,20 +76,20 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
 > (`modules/catalog/discounts/discounts.service.js`).
 
 > [!note] `saleUnitLabel` y `saleUnitStep` son campos COMPUTADOS, no columnas
-> `shared/prisma.js` extiende el cliente (`$extends` → `result`) para que todo producto que salga de
+> `shared/infra/prisma.js` extiende el cliente (`$extends` → `result`) para que todo producto que salga de
 > Prisma traiga `saleUnitLabel` ("kg", "u.") y `saleUnitStep` (1, 0.25) al lado de `saleUnit`,
-> resueltos contra `SALE_UNIT_LABELS` y `SALE_UNIT_STEPS` de `shared/sale-unit.js` — el único lugar donde el enum se vuelve palabra.
+> resueltos contra `SALE_UNIT_LABELS` y `SALE_UNIT_STEPS` de `shared/domain/sale-unit.js` — el único lugar donde el enum se vuelve palabra.
 > Es el primer `$extends` del repo y existe para que las siete consultas que devuelven el catálogo
 > —y la octava que se agregue— lo traigan sin que nadie se acuerde. **Dos cosas que no cubre**: un
 > `select` explícito es una lista cerrada y hay que pedirle los dos campos a mano (ver
 > `modules/catalog/products/variants.service.js`), y los payloads que se arman campo por campo usan `saleUnitLabel()` del
 > helper (`modules/orders/orders.controller.js`, `modules/cart/cart.controller.js`, `modules/_beta/chat/tools.js`,
-> `shared/whatsapp-link.js`). **Una regla nueva**: un producto leído por Prisma no se puede reusar como
+> `modules/orders/whatsapp-link.js`). **Una regla nueva**: un producto leído por Prisma no se puede reusar como
 > `data` de un write — `update({ data: { ...product } })` explota con "Unknown arg saleUnitLabel".
 
 > [!note] Precio/stock efectivo
 > `getProductPrice(variant, product)` y `resolveProductStock(product, variant)`
-> (`shared/price.js`) son la ÚNICA fuente de verdad para resolver precio/stock — branchean por
+> (`shared/domain/price.js`) son la ÚNICA fuente de verdad para resolver precio/stock — branchean por
 > `product.type`. Todo el código (órdenes, carrito, combos, stats, bot) pasa por estas dos funciones.
 > Para PRODUCTO no hay fallback a `product.price`: la variante (default o elegida) siempre tiene
 > precio propio. `resolveVariantForProduct` resuelve la default cuando no se eligió una.
@@ -114,7 +114,7 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
   poder volver); `COMBO → PRODUCTO` reactiva la que era default si existía.
 - **`categoryId` debe existir y pertenecer al tenant** (`ensureCategoryExists`) si se manda; si no,
   `404 CATEGORY_NOT_FOUND`. `null`/ausente deja el producto sin categoría.
-- **SKU único por tenant**, autogenerado (`generateUniqueVariantSku` → `shared/sku.js:generateSku`),
+- **SKU único por tenant**, autogenerado (`generateUniqueVariantSku` → `modules/catalog/products/sku.js:generateSku`),
   reintenta hasta encontrar uno libre.
 - **Filtro de catálogo por atributos** (`buildProductWhere` en `getAll`): el query param `attributes`
   (JSON URL-encodeado, ej. `?attributes={"talle":"M"}`) se traduce a filtros JSON path de Postgres

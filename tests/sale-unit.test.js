@@ -13,7 +13,7 @@ import {
   roundQuantity,
   saleUnitLabel,
   saleUnitStep,
-} from "../shared/sale-unit.js";
+} from "../shared/domain/sale-unit.js";
 
 describe("saleUnitLabel", () => {
   it("traduce el enum", () => {

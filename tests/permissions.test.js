@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { readFileSync } from "node:fs";
 import request from "supertest";
-import prisma from "../shared/prisma.js";
+import prisma from "../shared/infra/prisma.js";
 import { app } from "../app.js";
-import { hashPassword } from "../shared/password.js";
+import { hashPassword } from "../shared/utils/password.js";
 import {
   PANEL_ROLES,
   PERMISSIONS,

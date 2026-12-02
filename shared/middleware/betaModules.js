@@ -1,5 +1,5 @@
 import { DEFAULTS } from "../../config.js";
-import { createError } from "../error.js";
+import { createError } from "../utils/error.js";
 
 export function requireBetaModules(req, res, next) {
   if (DEFAULTS.BETA_MODULES) return next();

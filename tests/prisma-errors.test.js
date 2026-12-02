@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
-import prisma from "../shared/prisma.js";
+import prisma from "../shared/infra/prisma.js";
 import { errorHandler } from "../shared/middleware/errorHandler.js";
 import { seedTenants } from "./helpers.js";
 

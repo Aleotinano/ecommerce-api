@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
-const prisma = (await import("../shared/prisma.js")).default;
+const prisma = (await import("../shared/infra/prisma.js")).default;
 await import("../app.js");
 const { OrderModel } = await import("../modules/orders/index.js");
 const { CartModel } = await import("../modules/cart/cart.service.js");

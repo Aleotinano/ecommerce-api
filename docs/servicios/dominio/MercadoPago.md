@@ -16,7 +16,7 @@ marcarla `COMPLETED`/`APPROVED`. No es dueño del ciclo de vida de la orden — 
 > [!note] No confundir con [[Movimientos]] (2026-10-01)
 > Esto es el **checkout** de la plataforma: token global `ACCESS_TOKEN` y comisión por cobro. Hoy está
 > apagado. Leer las transferencias que entran al alias de MP **de cada tenant**, con el token del
-> tenant y sin comisión, es otro módulo: [[Movimientos]] (`shared/mercadopago-account.js`,
+> tenant y sin comisión, es otro módulo: [[Movimientos]] (`shared/infra/mercadopago-account.js`,
 > `services/movements/`).
 
 ## Modelo de datos
@@ -26,7 +26,7 @@ No tiene modelo propio — persiste sobre campos de `Order` (`prisma/schema.pris
 `channel: GATEWAY`), que es de donde sale `paymentStatus`.
 
 ## Reglas de negocio / invariantes
-- **`mercadopagoModel.create`** (`modules/payments/mercadopago.service.js:16-99`) busca la orden por
+- **`MercadoPagoModel.create`** (`modules/payments/mercadopago.service.js:16-99`) busca la orden por
   `{ id: orderId, userId, tenantId }` — **requiere `userId` no nulo**: una orden creada por el bot
   (`origin: "BOT"`, `userId: null`) no puede generar un link de pago de MercadoPago por esta vía
   (coherente con que esas órdenes usan el flujo de seña manual, ver [[Órdenes]] → "Flujo de seña /

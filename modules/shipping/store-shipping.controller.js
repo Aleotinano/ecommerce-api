@@ -1,7 +1,7 @@
 import { quoteForTenant } from "./quote.js";
 import { OrderModel } from "../orders/index.js";
 
-export class StoreDeliveryController {
+export class StoreShippingController {
   // Sin auth obligatoria: el checkout de invitado tiene que poder cotizar
   // igual que uno logueado (modules/orders/store-orders.routes.js acepta el mismo tipo de checkout).
   //

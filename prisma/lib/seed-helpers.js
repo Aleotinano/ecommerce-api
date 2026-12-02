@@ -1,5 +1,5 @@
-import prisma from "../../shared/prisma.js";
-import { lineSubtotal, roundMoney } from "../../shared/price.js";
+import prisma from "../../shared/infra/prisma.js";
+import { lineSubtotal, roundMoney } from "../../shared/domain/price.js";
 
 // ---------------------------------------------------------------------------
 // Helpers de seeding compartidos entre prisma/seed.js (seed monolítico de los

@@ -5,7 +5,7 @@
  * (`reasons`) es una que el panel puede mostrar sin que nadie tenga que confiar a
  * ciegas.
  */
-import prisma from "../../../shared/prisma.js";
+import prisma from "../../../shared/infra/prisma.js";
 import { MONEY_EPS, paymentSummary } from "../../orders/state.js";
 
 const HOUR_MS = 60 * 60 * 1000;

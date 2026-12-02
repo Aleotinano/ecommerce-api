@@ -1,9 +1,9 @@
-import prisma from "../../shared/prisma.js";
+import prisma from "../../shared/infra/prisma.js";
 import { getPreference, getPayment } from "../../config/mercadopago.js";
-import { getBackUrls, getPaymentMethods } from "../../shared/mercadopago.js";
-import { createError } from "../../shared/error.js";
+import { getBackUrls, getPaymentMethods } from "./mercadopago.helpers.js";
+import { createError } from "../../shared/utils/error.js";
 import { DEFAULTS } from "../../config.js";
-import { logger } from "../../shared/logger.js";
+import { logger } from "../../shared/infra/logger.js";
 import { OrderModel } from "../orders/index.js";
 
 const log = logger.child({ module: "mercadopago" });
@@ -15,7 +15,7 @@ const buildMpItemTitle = ({ productName, attributeValues = [] }) => {
   return descriptors.join(" - ") || "Variante";
 };
 
-export const mercadopagoModel = {
+export const MercadoPagoModel = {
   async create({ tenantId, userId, orderId, payerEmail }) {
     if (!payerEmail) {
       throw createError("Email requerido", "PAYER_EMAIL_REQUIRED", 400);

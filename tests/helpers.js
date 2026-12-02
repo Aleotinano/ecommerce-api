@@ -1,7 +1,7 @@
 import request from "supertest";
 import jwt from "jsonwebtoken";
-import prisma from "../shared/prisma.js";
-import { hashPassword } from "../shared/password.js";
+import prisma from "../shared/infra/prisma.js";
+import { hashPassword } from "../shared/utils/password.js";
 import { DEFAULTS } from "../config.js";
 
 export function cookieFor(user) {

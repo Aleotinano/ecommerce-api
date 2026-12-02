@@ -1,8 +1,8 @@
 import path from "node:path";
 
-import prisma from "../../shared/prisma.js";
-import { createError } from "../../shared/error.js";
-import { logger } from "../../shared/logger.js";
+import prisma from "../../shared/infra/prisma.js";
+import { createError } from "../../shared/utils/error.js";
+import { logger } from "../../shared/infra/logger.js";
 import {
   deleteFile,
   putFile,
@@ -188,8 +188,8 @@ export const OrderReceiptModel = {
    * SU cuenta de cobro, o sea respaldo contable de sus ventas.
    *
    * Si alguna vez se engancha, va por `scripts/purge-receipts.js` desde el cron del
-   * host y no como job del proceso — el proyecto no tiene scheduler y tiene una
-   * postura escrita en contra (ver services/cash-register/schedule.js).
+   * host y no como job del proceso: el proyecto no tiene scheduler a propósito (un
+   * job adentro del server puede dejar de correr sin que nadie se entere).
    *
    * Un fallo del proveedor sobre una fila no corta la corrida: se loguea y sigue,
    * y la próxima pasada la vuelve a agarrar porque quedó sin marcar.

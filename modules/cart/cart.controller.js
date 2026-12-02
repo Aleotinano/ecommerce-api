@@ -1,7 +1,7 @@
 import { CartModel } from "./cart.service.js";
-import { getProductPrice, resolveProductStock } from "../../shared/price.js";
-import { DEFAULT_SALE_UNIT, saleUnitLabel, saleUnitStep } from "../../shared/sale-unit.js";
-import { serviceBookingOf } from "../../shared/service-booking.js";
+import { getProductPrice, resolveProductStock } from "../../shared/domain/price.js";
+import { DEFAULT_SALE_UNIT, saleUnitLabel, saleUnitStep } from "../../shared/domain/sale-unit.js";
+import { serviceBookingOf } from "../../shared/domain/service-booking.js";
 import { priceCartItems } from "../orders/use-cases/preview.js";
 
 // Solo lo monta /store/cart: `resolveCartOwner` deja el dueño (cliente o invitado).
@@ -48,7 +48,7 @@ function saleUnitOf(product) {
   };
 }
 
-export class cartController {
+export class CartController {
   static async getCart(req, res, next) {
     try {
       const { userId, guestId } = resolveOwner(req);
@@ -79,7 +79,7 @@ export class cartController {
                   // En qué unidad está expresado el `quantity` de más abajo, y a qué se
                   // refiere `price`. Sin esto el carrito muestra "3" y "$18.000" para
                   // algo que se vende por kilo, que es otra cosa. `saleUnitLabel` lo
-                  // computa la extensión de shared/prisma.js.
+                  // computa la extensión de shared/infra/prisma.js.
                   saleUnit: item.product.saleUnit,
                   saleUnitLabel: item.product.saleUnitLabel,
                   saleUnitStep: item.product.saleUnitStep,

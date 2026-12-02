@@ -6,38 +6,12 @@ import compression from "compression";
 import cookieParser from "cookie-parser";
 
 import { DEFAULTS } from "./config.js";
-import { logger } from "./shared/logger.js";
+import { logger } from "./shared/infra/logger.js";
 import { httpLogger } from "./shared/middleware/httpLogger.js";
-import prisma from "./shared/prisma.js";
-import { closeRedis } from "./shared/redis.js";
+import prisma from "./shared/infra/prisma.js";
+import { closeRedis } from "./shared/infra/redis.js";
 
-// rutas
-import { ordersRouter } from "./modules/orders/orders.routes.js";
-import { orderStatusesRouter } from "./modules/orders/order-statuses.routes.js";
-import { productosRouter } from "./modules/catalog/products/products.routes.js";
-import { variantRouter } from "./modules/catalog/products/variants.routes.js";
-import { staffRouter } from "./modules/staff/staff.routes.js";
-import { usersRouter } from "./modules/auth/auth.routes.js";
-import { categoriesRouter } from "./modules/catalog/categories/categories.routes.js";
-import { discountsRouter } from "./modules/catalog/discounts/discounts.routes.js";
-import { mercadopagoRouter } from "./modules/payments/mercadopago.routes.js";
-import { statsRouter } from "./modules/stats/stats.routes.js";
-import { cashRegisterRouter } from "./modules/_frozen/cash-register/cash-register.routes.js";
-import { contentSuggestionsRouter } from "./modules/_beta/content-suggestions/content-suggestions.routes.js";
-import { pageSpecRouter } from "./modules/_beta/page-spec/page-spec.routes.js";
-import { deliveryRouter } from "./modules/shipping/shipping.routes.js";
-import { couriersRouter } from "./modules/_frozen/dispatch/couriers.routes.js";
-import { deliveryRunsRouter } from "./modules/_frozen/dispatch/delivery-runs.routes.js";
-import { meRouter } from "./modules/_frozen/dispatch/my-deliveries.routes.js";
-import { movementsRouter } from "./modules/payments/movements/movements.routes.js";
-import {
-  requireBetaModules,
-  requireCashDeliveryModules,
-} from "./shared/middleware/betaModules.js";
-import { storeRouter } from "./modules/storefront/store.routes.js";
-import { whatsappWebhookRouter } from "./modules/_beta/whatsapp/whatsapp.routes.js";
-
-// Middlewares
+// Middlewares globales
 import { errorHandler, notFoundHandler } from "./shared/middleware/errorHandler.js";
 import { middleWare } from "./shared/middleware/cors.js";
 import { logProxyChainOnce } from "./shared/middleware/proxyChain.js";
@@ -46,8 +20,40 @@ import {
   ssrReadLimiter,
   browserReadLimiter,
 } from "./shared/middleware/rateLimit.js";
+import {
+  requireBetaModules,
+  requireCashDeliveryModules,
+} from "./shared/middleware/betaModules.js";
+
+// Módulos del MVP: panel
+import { authRouter } from "./modules/auth/auth.routes.js";
+import { staffRouter } from "./modules/staff/staff.routes.js";
 import { tenantConfigRouter } from "./modules/tenants/tenant-config.routes.js";
 import { tenantAttributesRouter } from "./modules/tenants/tenant-attributes.routes.js";
+import { productsRouter } from "./modules/catalog/products/products.routes.js";
+import { variantsRouter } from "./modules/catalog/products/variants.routes.js";
+import { categoriesRouter } from "./modules/catalog/categories/categories.routes.js";
+import { discountsRouter } from "./modules/catalog/discounts/discounts.routes.js";
+import { ordersRouter } from "./modules/orders/orders.routes.js";
+import { orderStatusesRouter } from "./modules/orders/order-statuses.routes.js";
+import { shippingRouter } from "./modules/shipping/shipping.routes.js";
+import { mercadopagoRouter } from "./modules/payments/mercadopago.routes.js";
+import { movementsRouter } from "./modules/payments/movements/movements.routes.js";
+import { statsRouter } from "./modules/stats/stats.routes.js";
+
+// Módulos del MVP: tienda (monta su propio árbol bajo /store)
+import { storeRouter } from "./modules/storefront/store.routes.js";
+
+// Congelados (CASH_DELIVERY_MODULES)
+import { cashRegisterRouter } from "./modules/_frozen/cash-register/cash-register.routes.js";
+import { couriersRouter } from "./modules/_frozen/dispatch/couriers.routes.js";
+import { deliveryRunsRouter } from "./modules/_frozen/dispatch/delivery-runs.routes.js";
+import { myDeliveriesRouter } from "./modules/_frozen/dispatch/my-deliveries.routes.js";
+
+// Beta (BETA_MODULES) y webhooks
+import { contentSuggestionsRouter } from "./modules/_beta/content-suggestions/content-suggestions.routes.js";
+import { pageSpecRouter } from "./modules/_beta/page-spec/page-spec.routes.js";
+import { whatsappWebhookRouter } from "./modules/_beta/whatsapp/whatsapp.routes.js";
 
 const PORT = DEFAULTS.PORT || 3001;
 const app = express();
@@ -86,8 +92,8 @@ app.use(
   browserReadLimiter,
   orderStatusesRouter,
 );
-app.use("/products", productosRouter);
-app.use("/variants", variantRouter);
+app.use("/products", productsRouter);
+app.use("/variants", variantsRouter);
 app.use("/categories", categoriesRouter);
 // La ruta sigue siendo /promos: es la que llama el panel. Se renombra con el front.
 app.use("/promos", discountsRouter);
@@ -97,15 +103,15 @@ app.use("/stats", statsRouter);
 // Caja y despacho, congelados para el MVP (ver CASH_DELIVERY_MODULES). `/delivery` no:
 // es la tarifa de envío.
 app.use("/cash-register", requireCashDeliveryModules, cashRegisterRouter);
-app.use("/delivery", deliveryRouter);
+app.use("/delivery", shippingRouter);
 app.use("/couriers", requireCashDeliveryModules, couriersRouter);
 app.use("/delivery-runs", requireCashDeliveryModules, deliveryRunsRouter);
-app.use("/me", requireCashDeliveryModules, meRouter);
+app.use("/me", requireCashDeliveryModules, myDeliveriesRouter);
 app.use("/movements", movementsRouter);
 // Módulos beta: terminados, pero todavía no se ofrecen. Con `BETA_MODULES` indefinido
 app.use("/content-suggestions", requireBetaModules, contentSuggestionsRouter);
 app.use("/page-spec", requireBetaModules, pageSpecRouter);
-app.use("/auth", usersRouter);
+app.use("/auth", authRouter);
 app.use("/tenant-config", tenantConfigRouter);
 app.use("/tenant-attributes", tenantAttributesRouter);
 app.use("/store", storeRouter);

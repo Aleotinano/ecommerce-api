@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 // Mock del cliente Redis: controlamos su disponibilidad/respuestas por test.
 const { getRedisMock } = vi.hoisted(() => ({ getRedisMock: vi.fn() }));
-vi.mock("../shared/redis.js", () => ({ getRedis: getRedisMock }));
+vi.mock("../shared/infra/redis.js", () => ({ getRedis: getRedisMock }));
 
 const { consumeChatQuota, DAILY_CHAT_LIMIT } = await import(
   "../modules/_beta/chat/cost-guard.js"

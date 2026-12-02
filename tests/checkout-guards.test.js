@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
-import prisma from "../shared/prisma.js";
+import prisma from "../shared/infra/prisma.js";
 import { app } from "../app.js";
 import { seedTenants, seedTenantConfig, bearerFor } from "./helpers.js";
 import { ProductModel } from "../modules/catalog/products/products.service.js";
-import { resolveServiceBooking } from "../shared/service-booking.js";
+import { resolveServiceBooking } from "../shared/domain/service-booking.js";
 
 let acme;
 let customer;

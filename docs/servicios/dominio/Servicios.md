@@ -9,7 +9,7 @@ lado: backend
 
 > [!note] Implementado (backend), v1
 > Tercer tipo de [[Productos|producto]]: `Product.type = "SERVICIO"`. Migración
-> `20261001140000_product_type_servicio`, reglas del turno en `shared/service-booking.js` (puro) y
+> `20261001140000_product_type_servicio`, reglas del turno en `shared/domain/service-booking.js` (puro) y
 > `shared/schemas/service.schema.js`, y el recorrido completo: alta (`modules/catalog/products/products.service.js`), variantes
 > (`modules/catalog/products/variants.service.js`), [[Carrito]] (`modules/cart/cart.service.js`), [[Órdenes]] (`services/orders/`:
 > `priceItems` en `internal/pricing.js`, revisión, y completar/entregar vía `stockLinesOf` en
@@ -39,7 +39,7 @@ Fuente: `prisma/schema.prisma`.
   `ProductVariant` (la default + las que haya). Es lo que permite "baño perro chico $12.000 / grande
   $18.000" sin inventar nada nuevo: son variantes con atributos del catálogo del tenant (ver
   [[Variantes]]).
-- **Sin stock.** `resolveProductStock` (`shared/price.js`) devuelve `null` para SERVICIO, igual que
+- **Sin stock.** `resolveProductStock` (`shared/domain/price.js`) devuelve `null` para SERVICIO, igual que
   para COMBO: nadie valida ni descuenta stock. La columna `ProductVariant.stock` es NOT NULL y queda en
   `0`, sin significado.
 - **`Product.serviceRecipient: ServiceRecipient?`** — para quién es el servicio (null en
@@ -79,7 +79,7 @@ string | null }`. `serviceBookingOf(row)` convierte una fila a esa forma; `null`
 un servicio.
 
 ## Reglas de negocio / invariantes
-Todas viven en `resolveServiceBooking(product, service, { rejectPast })` (`shared/service-booking.js`),
+Todas viven en `resolveServiceBooking(product, service, { rejectPast })` (`shared/domain/service-booking.js`),
 la única definición de "¿este turno sirve para este servicio?". La usan el carrito, `priceItems`
 (checkout, mostrador, bot) y la revisión.
 

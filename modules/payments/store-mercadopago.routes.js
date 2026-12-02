@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { mercadopagoController } from "./mercadopago.controller.js";
+import { MercadoPagoController } from "./mercadopago.controller.js";
 import { validate } from "../../shared/middleware/validate.js";
 import { validateId } from "../../shared/schemas/id.schema.js";
 import { verifyStoreToken } from "../auth/auth.middleware.js";
@@ -10,5 +10,5 @@ storeMercadopagoRouter.post(
   "/:id",
   verifyStoreToken,
   validate({ params: validateId }),
-  mercadopagoController.create
+  MercadoPagoController.create
 );

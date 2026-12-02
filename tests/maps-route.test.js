@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildMapsRoute, MAX_ROUTE_STOPS } from "../shared/maps-route.js";
+import { buildMapsRoute, MAX_ROUTE_STOPS } from "../modules/_frozen/dispatch/maps-route.js";
 
 const LOCAL = { lat: -31.5372, lng: -68.525 };
 const A = { lat: -31.54, lng: -68.53 };

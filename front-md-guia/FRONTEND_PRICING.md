@@ -28,7 +28,7 @@ precio, **el precio efectivo nunca es `null`** (siempre hay algo que cobrar).
 > El fallback solo ocurre cuando el valor es `null`/`undefined`.
 
 La regla está implementada en el backend en
-[`shared/price.js`](./helpers/price.js) y se aplica en carrito, total de orden y
+[`shared/domain/price.js`](./helpers/price.js) y se aplica en carrito, total de orden y
 `OrderItem.price`. El frontend debe **espejar exactamente** esta misma regla para
 mostrar precios coherentes antes de que el ítem llegue al backend.
 
@@ -38,7 +38,7 @@ mostrar precios coherentes antes de que el ítem llegue al backend.
 
 ```js
 // utils/price.js
-// Espejo de shared/price.js del backend.
+// Espejo de shared/domain/price.js del backend.
 export function getEffectivePrice(variant, product) {
   if (variant?.price != null) return variant.price; // null/undefined -> fallback
   if (product?.price != null) return product.price;
@@ -200,7 +200,7 @@ Al crear la orden, el backend recalcula todo del lado servidor:
   no necesita enviar precios; solo variantes y cantidades.
 
 > El precio nunca se confía desde el cliente: el backend siempre recalcula con
-> [`shared/price.js`](./helpers/price.js).
+> [`shared/domain/price.js`](./helpers/price.js).
 
 ---
 

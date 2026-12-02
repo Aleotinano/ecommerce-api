@@ -1,4 +1,4 @@
-import prisma from "../../../../shared/prisma.js";
+import prisma from "../../../../shared/infra/prisma.js";
 import { buildPeriodXlsx, buildSessionXlsx, periodFileName, sessionFileName } from "../export.js";
 import { MOVEMENT_INCLUDE } from "../internal/constants.js";
 import { resolveUserNames } from "../internal/names.js";

@@ -18,7 +18,7 @@ const TIMEOUT_MS = 5000;
  * vacía para siempre y nadie sabía por qué. La Public Key, que también empieza con
  * `APP_USR-`, es la otra confusión típica: esa la rechaza MP con un 401.
  *
- * Mismo contrato que `verifyCredentials` de shared/cloudinary.js: `rejected` separa
+ * Mismo contrato que `verifyCredentials` de shared/storage/credentials.js: `rejected` separa
  * "MP dijo que no" de "MP no contestó", que son errores distintos para quien carga
  * el token.
  *

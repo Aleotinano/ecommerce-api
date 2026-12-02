@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { productsController } from "./products.controller.js";
+import { ProductController } from "./products.controller.js";
 import { requirePermission } from "../../auth/permission.middleware.js";
 import { PERMISSIONS } from "../../auth/permissions.js";
 import { verifyToken } from "../../auth/auth.middleware.js";
@@ -17,7 +17,7 @@ import {
 } from "./products.schema.js";
 import { validateId } from "../../../shared/schemas/id.schema.js";
 
-export const productosRouter = Router();
+export const productsRouter = Router();
 
 // Lecturas del catálogo: las usa la pantalla de catálogo y el mostrador (el cajero
 // tiene `ordenes`, no `catalogo`).
@@ -35,48 +35,48 @@ const validation = {
   id: validate({ params: validateId }),
 };
 
-productosRouter.get(
+productsRouter.get(
   "/",
   verifyToken,
   readCatalog,
   validation.query,
-  productsController.getAll
+  ProductController.getAll
 );
-productosRouter.get("/options", verifyToken, readCatalog, productsController.getVariantOptions);
-productosRouter.get(
+productsRouter.get("/options", verifyToken, readCatalog, ProductController.getVariantOptions);
+productsRouter.get(
   "/stats",
   verifyToken,
   requirePermission(PERMISSIONS.CATALOGO),
-  productsController.getStats
+  ProductController.getStats
 );
-productosRouter.get("/:id", verifyToken, readCatalog, validation.id, productsController.getById);
-productosRouter.get(
+productsRouter.get("/:id", verifyToken, readCatalog, validation.id, ProductController.getById);
+productsRouter.get(
   "/:id/combo-options",
   verifyToken,
   readCatalog,
   validation.id,
-  productsController.getComboOptions
+  ProductController.getComboOptions
 );
 
-productosRouter.post(
+productsRouter.post(
   "/",
   verifyToken,
   requirePermission(PERMISSIONS.CATALOGO),
   uploadImage,
   normalizeMultipartBody,
   validation.create,
-  productsController.create
+  ProductController.create
 );
 
-productosRouter.patch(
+productsRouter.patch(
   "/:id/category",
   verifyToken,
   requirePermission(PERMISSIONS.CATALOGO),
   validation.assignCategory,
-  productsController.assignCategory
+  ProductController.assignCategory
 );
 
-productosRouter.patch(
+productsRouter.patch(
   "/:id",
   verifyToken,
   requirePermission(PERMISSIONS.CATALOGO),
@@ -84,13 +84,13 @@ productosRouter.patch(
   normalizeMultipartBody,
   requireBodyOrImage,
   validation.update,
-  productsController.edit
+  ProductController.edit
 );
 
-productosRouter.delete(
+productsRouter.delete(
   "/:id",
   verifyToken,
   requirePermission(PERMISSIONS.CATALOGO),
   validation.id,
-  productsController.delete
+  ProductController.delete
 );

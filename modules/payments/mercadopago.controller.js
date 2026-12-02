@@ -1,15 +1,15 @@
-import { mercadopagoModel } from "./mercadopago.service.js";
-import { validateWebhookSignature } from "../../shared/mercadopago.js";
+import { MercadoPagoModel } from "./mercadopago.service.js";
+import { validateWebhookSignature } from "./mercadopago.helpers.js";
 import { DEFAULTS } from "../../config.js";
-import { logger } from "../../shared/logger.js";
+import { logger } from "../../shared/infra/logger.js";
 
-export class mercadopagoController {
+export class MercadoPagoController {
   static async create(req, res, next) {
     try {
       const { id: userId, email: payerEmail } = req.user;
       const { id: orderId } = req.params;
 
-      const mpOrder = await mercadopagoModel.create({
+      const mpOrder = await MercadoPagoModel.create({
         tenantId: req.tenantId,
         userId,
         orderId,
@@ -61,7 +61,7 @@ export class mercadopagoController {
         return res.sendStatus(401);
       }
 
-      const orderStatus = await mercadopagoModel.getWebhook({ paymentId });
+      const orderStatus = await MercadoPagoModel.getWebhook({ paymentId });
       return res.json({ orderStatus });
     } catch (error) {
       next(error);

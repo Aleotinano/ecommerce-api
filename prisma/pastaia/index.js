@@ -11,8 +11,8 @@
 //   node prisma/pastaia/index.js
 import "dotenv/config";
 
-import prisma from "../../shared/prisma.js";
-import { closeRedis } from "../../shared/redis.js";
+import prisma from "../../shared/infra/prisma.js";
+import { closeRedis } from "../../shared/infra/redis.js";
 import { seedPastaiaCategorias } from "./categorias.js";
 import { seedPastaiaAtributos } from "./atributos.js";
 import { seedPastaiaProductos } from "./productos.js";

@@ -1,7 +1,7 @@
-import prisma from "../../../../shared/prisma.js";
-import { createError } from "../../../../shared/error.js";
-import { roundMoney } from "../../../../shared/price.js";
-import { isCashRegisterOn } from "../../../../shared/cash-register.js";
+import prisma from "../../../../shared/infra/prisma.js";
+import { createError } from "../../../../shared/utils/error.js";
+import { roundMoney } from "../../../../shared/domain/price.js";
+import { isCashRegisterOn } from "../../../../shared/domain/cash-register.js";
 
 /** 404 si el tenant no tiene la caja habilitada: para él el módulo no existe. De la
  * base y no del cache de `TenantConfigModel.get` (TTL 600s): de esto depende un guard. */

@@ -86,7 +86,7 @@ export function parseShiftStarts(raw) {
  * un caso especial que haya que tratar aparte.
  *
  * Sobre la hora LOCAL del server, como todo el resto de la caja (ver `toWallClock`
- * en shared/xlsx.js y la deuda de timezone por tenant en [[Estadísticas]]).
+ * en shared/utils/xlsx.js y la deuda de timezone por tenant en [[Estadísticas]]).
  */
 export function shiftAt(date = new Date(), starts = DEFAULT_SHIFT_STARTS) {
   const config = parseShiftStarts(starts);

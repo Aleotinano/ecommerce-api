@@ -5,18 +5,18 @@
  * y cuántos, nunca a cuánto. Lo comparten el checkout de la tienda, la venta de
  * mostrador, el borrador del bot y la revisión admin.
  */
-import { createError } from "../../../shared/error.js";
+import { createError } from "../../../shared/utils/error.js";
 import {
   getProductPrice,
   lineSubtotal,
   resolveProductStock,
   resolveVariantForProduct,
   roundMoney,
-} from "../../../shared/price.js";
+} from "../../../shared/domain/price.js";
 import { validateComboSelection } from "../../catalog/combos/combos.service.js";
 import { hiddenCategoryIds, isInHiddenCategory } from "../../catalog/categories/categories.service.js";
-import { assertValidQuantity, roundQuantity } from "../../../shared/sale-unit.js";
-import { resolveServiceBooking } from "../../../shared/service-booking.js";
+import { assertValidQuantity, roundQuantity } from "../../../shared/domain/sale-unit.js";
+import { resolveServiceBooking } from "../../../shared/domain/service-booking.js";
 import {
   getDiscountTiersByProduct,
   pickDiscountTier,

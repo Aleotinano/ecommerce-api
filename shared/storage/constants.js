@@ -1,7 +1,6 @@
 /**
- * Números del almacenamiento privado. Constantes y no configuración, mismo
- * criterio que `AUTO_CLOSE_GRACE_MINUTES` en services/cash-register/schedule.js:
- * si algún cliente pide otro valor, ahí se discute — no se agrega una perilla que
+ * Números del almacenamiento privado. Constantes y no configuración: si algún
+ * cliente pide otro valor, ahí se discute — no se agrega una perilla que
  * después nadie sabe en cuánto está.
  */
 

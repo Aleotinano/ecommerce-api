@@ -17,9 +17,9 @@
 import "dotenv/config";
 import { pathToFileURL } from "node:url";
 
-import prisma from "../../shared/prisma.js";
-import { closeRedis } from "../../shared/redis.js";
-import { del, delPattern, tenantNs } from "../../shared/cache.js";
+import prisma from "../../shared/infra/prisma.js";
+import { closeRedis } from "../../shared/infra/redis.js";
+import { del, delPattern, tenantNs } from "../../shared/infra/cache.js";
 import { requireTenant } from "./categorias.js";
 
 // El orden es el de display y el de normalización de las keys en las variantes: por

@@ -338,7 +338,7 @@ describe("modo producción", () => {
   // producción y en desarrollo anda perfecto, porque ahí los dos lados son
   // localhost. Ver modules/auth/auth.controller.js.
   describe("cookie de sesión del panel", () => {
-    let usersController;
+    let AuthController;
 
     beforeAll(async () => {
       vi.doMock("../modules/auth/users.service.js", () => ({
@@ -356,7 +356,7 @@ describe("modo producción", () => {
         },
       }));
       vi.resetModules();
-      ({ usersController } = await import("../modules/auth/auth.controller.js"));
+      ({ AuthController } = await import("../modules/auth/auth.controller.js"));
     });
 
     afterAll(() => {
@@ -367,8 +367,8 @@ describe("modo producción", () => {
     const appAuth = () => {
       const app = express();
       app.use(express.json());
-      app.post("/login", usersController.login);
-      app.post("/logout", usersController.logout);
+      app.post("/login", AuthController.login);
+      app.post("/logout", AuthController.logout);
       return app;
     };
 

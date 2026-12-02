@@ -25,9 +25,9 @@ import "dotenv/config";
 
 import { randomBytes } from "node:crypto";
 
-import prisma from "../shared/prisma.js";
-import { hashPassword } from "../shared/password.js";
-import { normalizeCustomerPhone } from "../shared/phone.js";
+import prisma from "../shared/infra/prisma.js";
+import { hashPassword } from "../shared/utils/password.js";
+import { normalizeCustomerPhone } from "../shared/utils/phone.js";
 import { registerSchema } from "../modules/auth/auth.schema.js";
 
 const ROLES = ["ADMIN", "STAFF", "CASHIER", "COURIER", "CUSTOMER"];

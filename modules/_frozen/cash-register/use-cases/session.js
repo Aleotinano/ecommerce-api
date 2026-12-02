@@ -1,6 +1,6 @@
-import prisma from "../../../../shared/prisma.js";
-import { createError } from "../../../../shared/error.js";
-import { roundMoney } from "../../../../shared/price.js";
+import prisma from "../../../../shared/infra/prisma.js";
+import { createError } from "../../../../shared/utils/error.js";
+import { roundMoney } from "../../../../shared/domain/price.js";
 import { archiveTerminalOrders, summarizeArchivable } from "../../../orders/archive.js";
 import {
   buildArqueo,

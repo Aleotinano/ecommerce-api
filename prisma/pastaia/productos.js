@@ -17,8 +17,8 @@
 import "dotenv/config";
 import { pathToFileURL } from "node:url";
 
-import prisma from "../../shared/prisma.js";
-import { closeRedis } from "../../shared/redis.js";
+import prisma from "../../shared/infra/prisma.js";
+import { closeRedis } from "../../shared/infra/redis.js";
 import { invalidateProductsCache } from "../../modules/catalog/products/products.service.js";
 import { loadCatalogo, requireTenant } from "./categorias.js";
 

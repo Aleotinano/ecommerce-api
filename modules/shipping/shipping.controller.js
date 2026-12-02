@@ -1,7 +1,7 @@
 import { DeliveryTierModel } from "./tiers.js";
 import { quoteForTenant } from "./quote.js";
 
-export class DeliveryController {
+export class ShippingController {
   static async getTiers(req, res, next) {
     try {
       const tiers = await DeliveryTierModel.get({ tenantId: req.tenantId });

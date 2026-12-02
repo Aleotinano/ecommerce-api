@@ -109,7 +109,7 @@ No hay scheduler en el proceso (ver [[Caja]]):
 ## Integraciones externas
 Mercado Pago:
 - `GET /v1/payments/search`, con el SDK y el token del tenant.
-- `GET /users/me` al guardar el token (`shared/mercadopago-account.js`). Rechaza los usuarios de prueba
+- `GET /users/me` al guardar el token (`shared/infra/mercadopago-account.js`). Rechaza los usuarios de prueba
   (`MERCADOPAGO_TEST_ACCOUNT`), la trampa en la que se cayó al probarlo.
 
 ## Preguntas abiertas / mejoras candidatas

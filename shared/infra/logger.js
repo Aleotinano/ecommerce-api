@@ -1,5 +1,5 @@
 import { pino } from "pino";
-import { DEFAULTS } from "../config.js";
+import { DEFAULTS } from "../../config.js";
 
 const isProd = DEFAULTS.NODE_ENV === "production";
 

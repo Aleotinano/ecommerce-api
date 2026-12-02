@@ -2,7 +2,7 @@ import { CategoryModel } from "./categories.service.js";
 import {
   deleteCloudinaryImage,
   uploadImageToCloudinary,
-} from "../../../shared/imageManager.js";
+} from "../../../shared/storage/images.js";
 import {
   cleanupUploadedImage,
   getUploadedImageFile,

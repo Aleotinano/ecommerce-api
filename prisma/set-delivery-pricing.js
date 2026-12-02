@@ -19,7 +19,7 @@
 import "dotenv/config";
 import { pathToFileURL } from "node:url";
 
-import prisma from "../shared/prisma.js";
+import prisma from "../shared/infra/prisma.js";
 
 async function listAndExit() {
   const tenants = await prisma.tenant.findMany({

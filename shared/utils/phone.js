@@ -3,7 +3,7 @@
  *
  * Ojo con la confusión de nombres, hay tres teléfonos distintos en el sistema:
  *   - `TenantConfig.contactPhone` / `socialWhatsapp` → el teléfono DEL NEGOCIO,
- *     lo carga el admin y lo normaliza `normalizeWaPhone` en shared/whatsapp-link.js.
+ *     lo carga el admin y lo normaliza `normalizeWaPhone` en modules/orders/whatsapp-link.js.
  *   - `TenantConfig.whatsappPhoneNumberId` → un id de la Graph API, NO un teléfono.
  *   - `Order.contactPhone` → el del cliente, que es lo que normaliza este módulo.
  *
@@ -21,7 +21,7 @@
  * característica del tenant: sin ella, `4123456` es irrecuperable.
  *
  * Módulo puro, sin efectos ni dependencias: mismo espíritu que
- * shared/whatsapp-link.js. La copia en TypeScript para el front vive en
+ * modules/orders/whatsapp-link.js. La copia en TypeScript para el front vive en
  * packages/shared/lib/phone.ts (repos separados) y debe moverse con esta.
  */
 

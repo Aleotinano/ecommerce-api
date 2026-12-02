@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { isHttpUrl } from "../../shared/url.js";
+import { isHttpUrl } from "../../shared/utils/url.js";
 
 import { dayBoundary } from "../../shared/schemas/date.schema.js";
 import { comboSelectionEntry } from "../catalog/combos/combos.schema.js";
@@ -510,7 +510,7 @@ export const orderExportQuery = z.object({
  * El token de seguimiento en la URL (`GET /store/orders/track/:token`).
  *
  * `randomBytes(16).toString("base64url")` da siempre 22 caracteres del alfabeto
- * base64url (ver shared/tokens.js). Se valida la FORMA antes de tocar la base: lo
+ * base64url (ver shared/utils/tokens.js). Se valida la FORMA antes de tocar la base: lo
  * que no tiene forma de token no puede ser ninguno, y así una URL cortada al
  * copiarla se responde sin una query de por medio.
  */

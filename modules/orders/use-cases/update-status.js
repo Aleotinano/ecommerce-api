@@ -3,15 +3,15 @@
  * `Order.status` solo lo escriben el avance automático de `state.js` y la
  * rendición de un cadete, que completa con la misma `completeOrderInTx`.
  */
-import prisma from "../../../shared/prisma.js";
-import { createError } from "../../../shared/error.js";
+import prisma from "../../../shared/infra/prisma.js";
+import { createError } from "../../../shared/utils/error.js";
 import { invalidateProductsCache } from "../../catalog/products/products.service.js";
 import { assertCanProduce, assertTransition, PRODUCTION_STATUSES } from "../state.js";
 import { getStatusMeta } from "../statuses.js";
 import { orderItemsInclude } from "../internal/query.js";
 import { completeOrderInTx } from "../internal/complete.js";
 import { sendStatusEmail } from "../internal/notify.js";
-import { TENANT_NAME_SELECT, tenantDisplayName } from "../../../shared/tenant-name.js";
+import { TENANT_NAME_SELECT, tenantDisplayName } from "../../tenants/tenant-name.js";
 
 /**
  * Cambio de estado PEDIDO A MANO (o por el webhook de MercadoPago). Las

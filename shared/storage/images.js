@@ -4,18 +4,18 @@
  *
  * Las tres funciones reciben `tenantId` porque cada cliente puede tener su propia
  * cuenta de Cloudinary: las credenciales se resuelven por tenant en runtime y se
- * pasan en las opciones de cada llamada al SDK (ver shared/cloudinary.js).
+ * pasan en las opciones de cada llamada al SDK (ver shared/storage/credentials.js).
  */
 import fs from "node:fs/promises";
 import path from "node:path";
 
-import { DEFAULTS } from "../config.js";
+import { DEFAULTS } from "../../config.js";
 import cloudinary, {
   ENV_CREDENTIALS,
   credentialsFor,
   isEnvAccount,
   platformAccountConfigured,
-} from "./cloudinary.js";
+} from "./credentials.js";
 
 export async function removeLocalFile(filePath) {
   if (!filePath) return;

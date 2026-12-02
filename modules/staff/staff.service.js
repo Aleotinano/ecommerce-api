@@ -1,6 +1,6 @@
-import prisma from "../../shared/prisma.js";
-import { createError } from "../../shared/error.js";
-import { hashPassword } from "../../shared/password.js";
+import prisma from "../../shared/infra/prisma.js";
+import { createError } from "../../shared/utils/error.js";
+import { hashPassword } from "../../shared/utils/password.js";
 import { PANEL_ROLES, STAFF_ROLES } from "../auth/permissions.js";
 
 /**

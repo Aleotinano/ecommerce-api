@@ -3,9 +3,9 @@
  * ahí las órdenes se completan. Parcial en cualquier momento —rinde lo entregado
  * hasta ahora—, o al terminar.
  */
-import prisma from "../../../shared/prisma.js";
-import { createError } from "../../../shared/error.js";
-import { roundMoney } from "../../../shared/price.js";
+import prisma from "../../../shared/infra/prisma.js";
+import { createError } from "../../../shared/utils/error.js";
+import { roundMoney } from "../../../shared/domain/price.js";
 import { invalidateProductsCache } from "../../catalog/products/products.service.js";
 import {
   recordSettlementDifference,
@@ -17,7 +17,7 @@ import { orderItemsInclude } from "../internal/query.js";
 import { completeOrderInTx } from "../internal/complete.js";
 import { lockOrders } from "../internal/delivery-runs.js";
 import { sendStatusEmail } from "../internal/notify.js";
-import { TENANT_NAME_SELECT, tenantDisplayName } from "../../../shared/tenant-name.js";
+import { TENANT_NAME_SELECT, tenantDisplayName } from "../../tenants/tenant-name.js";
 
 /**
  * Lo que el cadete tiene entregado y sin rendir. Lo lee también «Mis envíos»: lo

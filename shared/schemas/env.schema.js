@@ -4,7 +4,7 @@ import {
   isWildcardEntry,
   parseOriginList,
   parseOriginPattern,
-} from "../origin.js";
+} from "../utils/origin.js";
 
 const envShape = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
@@ -44,14 +44,14 @@ const envShape = z.object({
   // Opcional porque el módulo entero lo es: sin `ACCESS_TOKEN` no se pueden crear
   // preferencias, así que no hay pagos de los que recibir aviso.
   //
-  // Que falte NO abre un agujero. `mercadopagoController.getWebhook` corta con 500
+  // Que falte NO abre un agujero. `MercadoPagoController.getWebhook` corta con 500
   // ANTES de verificar nada: no saltea la verificación, la niega. Un POST inventado
   // contra la URL pública no puede marcar una orden como pagada. Estaba sólo en
   // `.env.test` y se leía con `process.env` directo, salteando este schema; entra
   // acá para que exista en un solo lugar y aparezca en `.env.example`.
   MP_WEBHOOK_SECRET: z.string().min(1).optional(),
   // Cuenta de Cloudinary de la PLATAFORMA. Opcionales a propósito: cada cliente de
-  // producción carga la suya en `TenantConfig` (ver shared/cloudinary.js), así que un
+  // producción carga la suya en `TenantConfig` (ver shared/storage/credentials.js), así que un
   // deploy donde todas las tiendas tienen cuenta propia no necesita ninguna acá — y
   // dejarlas vacías es lo que garantiza que ningún archivo de un cliente pueda
   // terminar en nuestra cuenta por accidente.
@@ -64,7 +64,7 @@ const envShape = z.object({
   CLOUDINARY_API_SECRET: z.string().min(1).optional(),
   // Alias de las tres de arriba: es la línea que el dashboard de Cloudinary da para
   // copiar y pegar. Las explícitas le ganan (ver `ENV_CREDENTIALS` en
-  // shared/cloudinary.js). El prefijo se valida acá porque el SDK tira
+  // shared/storage/credentials.js). El prefijo se valida acá porque el SDK tira
   // `Invalid CLOUDINARY_URL protocol` desde el import y eso deja el server sin
   // arrancar por una variable que es opcional.
   CLOUDINARY_URL: z
@@ -163,7 +163,7 @@ const envShape = z.object({
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
   WHATSAPP_GRAPH_API_VERSION: z.string().default("v21.0"),
   // Clave para cifrar los secretos per-tenant en reposo (access token de WhatsApp
-  // y credenciales de Cloudinary del cliente; AES-256-GCM, ver shared/crypto.js).
+  // y credenciales de Cloudinary del cliente; AES-256-GCM, ver shared/infra/crypto.js).
   // 32 bytes en hex (64 chars) o base64. Sin ella no se guardan ni se usan
   // secretos de DB (se cae a la cuenta / token global de env).
   //

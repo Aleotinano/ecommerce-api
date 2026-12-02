@@ -373,7 +373,7 @@ Forzarlo a 0 es inventar plata y borrar justo el desvío que la caja existe para
    y `type` no se pide por HTTP. No hace falta validar que coincidan porque no hay dos fuentes que
    puedan discrepar — un ingreso archivado bajo "Sueldos" es imposible por construcción, no por un
    chequeo.
-9. **Todo redondeo pasa por `roundMoney`** (`shared/price.js`). Ver [[#Riesgos]] sobre `Float`.
+9. **Todo redondeo pasa por `roundMoney`** (`shared/domain/price.js`). Ver [[#Riesgos]] sobre `Float`.
 
 ## Enganche con los cobros de [[Órdenes]]
 

@@ -24,9 +24,9 @@ tenant, en runtime**. Era la restricción que bloqueaba el onboarding.
 
 Las credenciales viven en `TenantConfig` (`cloudinaryCloudName`, `cloudinaryApiKey`,
 `cloudinaryApiSecret`). Las dos últimas se guardan **cifradas** con `encryptSecret`/`decryptSecret`
-(`shared/crypto.js`, AES-256-GCM), igual que `whatsappAccessToken`.
+(`shared/infra/crypto.js`, AES-256-GCM), igual que `whatsappAccessToken`.
 
-`shared/cloudinary.js` las resuelve:
+`shared/storage/credentials.js` las resuelve:
 
 ```js
 credentialsFor(tenantId)                 // → { cloud_name, api_key, api_secret }
@@ -154,8 +154,8 @@ cargó su cuenta está **partido entre dos cuentas**. Es más barato y más feo.
 
 | Archivo | Qué hace |
 | --- | --- |
-| `shared/cloudinary.js` | la resolución de credenciales; sigue exportando el singleton como `default` |
-| `shared/imageManager.js` | imágenes públicas de catálogo; las tres funciones reciben `tenantId` |
+| `shared/storage/credentials.js` | la resolución de credenciales; sigue exportando el singleton como `default` |
+| `shared/storage/images.js` | imágenes públicas de catálogo; las tres funciones reciben `tenantId` |
 | `shared/storage/cloudinary.js` | comprobantes; `putFile` devuelve `cloudName`, `signedUrl` es **async** |
 | `modules/tenants/tenant-config.service.js` | cifra, valida con ping, invalida la cache de credenciales |
 | `modules/tenants/tenant-config.schema.js` | los tres campos, la regla de "van juntas", las dos listas |

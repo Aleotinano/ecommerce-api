@@ -144,7 +144,7 @@ la seña). La usan la rendición, el `collect` de cada orden, la hoja de ruta y 
 | POST | `/orders/:id/delivery/postpone` | «Dejar para la próxima» (a la vuelta por salir del mismo cadete) | `despacho` |
 | POST | `/orders/:id/delivery/delivered` `{channel?}` | Entregar: sella, baja el stock, NO cobra | `despacho` |
 | DELETE | `/orders/:id/delivery/delivered` | «Deshacer», mientras no se rindió; devuelve el stock | `despacho` |
-| PATCH | `/orders/:id/location` `{addressMapsUrl}` | «Actualizar ubicación». Si el link trae coordenadas se guardan (`shared/maps-url.js`); si es corto, las viejas se borran | `despacho` |
+| PATCH | `/orders/:id/location` `{addressMapsUrl}` | «Actualizar ubicación». Si el link trae coordenadas se guardan (`modules/orders/maps-url.js`); si es corto, las viejas se borran | `despacho` |
 | GET | `/couriers/:id/settlement` | El paso de la rendición: órdenes, efectivo esperado, transferencias | `despacho` |
 | POST | `/couriers/:id/settlements` | Confirmar la rendición | `despacho` |
 | GET | `/couriers/:id/route` | Hoja de ruta + wa.me (ya no incluye lo entregado) | `despacho` |

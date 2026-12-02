@@ -1,5 +1,5 @@
 import Redis from "ioredis";
-import { DEFAULTS } from "../config.js";
+import { DEFAULTS } from "../../config.js";
 import { logger } from "./logger.js";
 
 let client = null;

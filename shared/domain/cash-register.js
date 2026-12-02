@@ -1,4 +1,4 @@
-import { DEFAULTS } from "../config.js";
+import { DEFAULTS } from "../../config.js";
 
 // La caja cuenta si el tenant la tiene prendida Y el módulo no está congelado
 // (`CASH_DELIVERY_MODULES`). Congelada, nadie puede abrir un turno (sus rutas dan

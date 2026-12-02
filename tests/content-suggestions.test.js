@@ -16,7 +16,7 @@ vi.mock("../modules/_beta/content-suggestions/cost-guard.js", () => ({
   DAILY_LLM_LIMIT: 15,
 }));
 
-const prisma = (await import("../shared/prisma.js")).default;
+const prisma = (await import("../shared/infra/prisma.js")).default;
 const { app } = await import("../app.js");
 const { seedTenants, seedTenantConfig, cookieFor } = await import("./helpers.js");
 
@@ -172,7 +172,7 @@ describe("POST /content-suggestions/products/:productId/generate", () => {
   });
 
   it("tope diario alcanzado → 429 LLM_DAILY_LIMIT", async () => {
-    const { createError } = await import("../shared/error.js");
+    const { createError } = await import("../shared/utils/error.js");
     quotaMock.mockRejectedValue(
       createError("limite", "LLM_DAILY_LIMIT", 429)
     );

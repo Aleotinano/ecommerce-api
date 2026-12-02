@@ -2,13 +2,13 @@
  * Todo lo que solo LEE órdenes: el historial del cliente, el detalle del admin, el
  * seguimiento por token, el tablero (listado + contadores) y la planilla.
  */
-import prisma from "../../../shared/prisma.js";
-import { createError } from "../../../shared/error.js";
-import { hashToken, orderTrackingCutoff } from "../../../shared/tokens.js";
+import prisma from "../../../shared/infra/prisma.js";
+import { createError } from "../../../shared/utils/error.js";
+import { hashToken, orderTrackingCutoff } from "../../../shared/utils/tokens.js";
 import { ORDER_STATUS_CODES } from "../statuses.js";
 import { buildOrdersXlsx, ordersFileName } from "../export.js";
 import { buildAdminOrdersWhere, orderItemsInclude } from "../internal/query.js";
-import { isCashRegisterOn } from "../../../shared/cash-register.js";
+import { isCashRegisterOn } from "../../../shared/domain/cash-register.js";
 import { startOfDay } from "../../stats/utils.js";
 
 /**

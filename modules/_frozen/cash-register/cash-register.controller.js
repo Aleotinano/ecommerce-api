@@ -1,5 +1,5 @@
 import { CashRegisterModel } from "./index.js";
-import { sendXlsx } from "../../../shared/xlsx.js";
+import { sendXlsx } from "../../../shared/utils/xlsx.js";
 
 export class CashRegisterController {
   /**

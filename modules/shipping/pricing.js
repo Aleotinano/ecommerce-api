@@ -3,10 +3,10 @@
  * puede testear sin base, igual que modules/orders/state.js. Quien orquesta
  * la lectura de DB es modules/shipping/quote.js.
  */
-import { createError } from "../../shared/error.js";
-import { roundMoney } from "../../shared/price.js";
+import { createError } from "../../shared/utils/error.js";
+import { roundMoney } from "../../shared/domain/price.js";
 import { MONEY_EPS } from "../orders/state.js";
-import { haversineKm } from "../../shared/geo.js";
+import { haversineKm } from "../../shared/utils/geo.js";
 
 const DEFAULT_DISTANCE_FACTOR = 1.3;
 

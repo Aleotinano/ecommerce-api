@@ -1,11 +1,11 @@
-import prisma from "../../../shared/prisma.js";
-import { createError } from "../../../shared/error.js";
-import { deleteCloudinaryImage } from "../../../shared/imageManager.js";
-import { generateUniqueVariantSku } from "../../../shared/sku.js";
+import prisma from "../../../shared/infra/prisma.js";
+import { createError } from "../../../shared/utils/error.js";
+import { deleteCloudinaryImage } from "../../../shared/storage/images.js";
+import { generateUniqueVariantSku } from "./sku.js";
 import { TenantAttributeModel } from "../../tenants/tenant-attributes.service.js";
-import { DEFAULT_SALE_UNIT } from "../../../shared/sale-unit.js";
-import { usesVariants, VARIANT_PRODUCT_TYPES } from "../../../shared/service-booking.js";
-import { wrap, delPattern, hashParams, tenantNs } from "../../../shared/cache.js";
+import { DEFAULT_SALE_UNIT } from "../../../shared/domain/sale-unit.js";
+import { usesVariants, VARIANT_PRODUCT_TYPES } from "../../../shared/domain/service-booking.js";
+import { wrap, delPattern, hashParams, tenantNs } from "../../../shared/infra/cache.js";
 import { hiddenCategoryIds, isInHiddenCategory } from "../categories/categories.service.js";
 import { addDays, startOfDay } from "../../stats/utils.js";
 import {
