@@ -62,6 +62,9 @@ referenciarlos) — el front no tiene que hacer nada especial para eso, pero sí
 - No hay confirmación extra a nivel API — si el form permite cambiar el tipo de un producto con
   historial de ventas, considerá agregar una confirmación en el cliente ("esto va a desactivar las
   variantes actuales") antes de mandar el PATCH.
+- El cambio de tipo **saca ese producto de los carritos** de los clientes (y los combos que lo
+  llevaban como componente). La tienda no recibe aviso: la próxima vez que el cliente abra el
+  carrito, la línea ya no está y el total viene recalculado del server.
 
 ## 3. Carrito: las rutas cambian de `:variantId` a `:productId`
 

@@ -251,7 +251,7 @@ export async function edit(
     });
   }
 
-  const result = await prisma.product.update({
+  const update = prisma.product.update({
     where: { id },
     data: updateData,
     include: {
@@ -264,6 +264,27 @@ export async function edit(
     },
   });
 
+  const [result] = isTypeChange
+    ? await prisma.$transaction([update, removeCartLinesBrokenByTypeChange(tenantId, id)])
+    : [await update];
+
   await invalidateProductsCache(tenantId);
   return result;
+}
+
+// Una línea de carrito guarda la forma del tipo con que se agregó (variante, turno o
+// selección de combo), y el checkout la revalida contra el tipo nuevo: sin esto el
+// cliente queda con un carrito que no puede pagar ni arreglar. Se borran en vez de
+// bloquear el cambio con un 409 porque los carritos de invitado abandonados nunca se
+// vacían y dejarían al admin trabado para siempre.
+function removeCartLinesBrokenByTypeChange(tenantId, productId) {
+  return prisma.cartItem.deleteMany({
+    where: {
+      cart: { tenantId },
+      OR: [
+        { productId },
+        { comboSelection: { array_contains: [{ productId }] } },
+      ],
+    },
+  });
 }

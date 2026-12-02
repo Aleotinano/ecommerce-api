@@ -112,6 +112,12 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
   que dejan de aplicar se **desactivan** (`isActive=false`), nunca se borran — por integridad de
   `OrderItem` históricos. `PRODUCTO → COMBO` desactiva las variantes (preservando `isDefault` para
   poder volver); `COMBO → PRODUCTO` reactiva la que era default si existía.
+- **El cambio de `type` borra las líneas de carrito afectadas** (`removeCartLinesBrokenByTypeChange`
+  en `modules/catalog/products/use-cases/edit.js`, en la misma transacción que el update): las del
+  propio producto y las de combos que lo llevan en su `comboSelection`. Esas líneas guardan la forma
+  del tipo viejo y el checkout las rechazaría (`SERVICE_BOOKING_NOT_ALLOWED` / `_REQUIRED`) sin que el
+  cliente pueda arreglarlas. No se devuelve 409: los carritos de invitado abandonados nunca se vacían
+  y trabarían el cambio para siempre. Test: `tests/product-type-change-carts.test.js`.
 - **`categoryId` debe existir y pertenecer al tenant** (`ensureCategoryExists`) si se manda; si no,
   `404 CATEGORY_NOT_FOUND`. `null`/ausente deja el producto sin categoría.
 - **SKU único por tenant**, autogenerado (`generateUniqueVariantSku` → `modules/catalog/products/lib/sku.js:generateSku`),
