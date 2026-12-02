@@ -1,6 +1,6 @@
 import { CourierModel } from "../services/couriers.js";
-import { OrderModel } from "../services/orders/index.js";
-import { collectionOf } from "../services/orders/delivery-state.js";
+import { OrderModel } from "../modules/orders/index.js";
+import { collectionOf } from "../modules/orders/delivery-state.js";
 import { buildMapsRoute } from "../shared/maps-route.js";
 import { buildCourierRouteLink, mapsLinkFor } from "../shared/whatsapp-link.js";
 

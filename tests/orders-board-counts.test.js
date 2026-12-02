@@ -3,7 +3,7 @@ import request from "supertest";
 
 const prisma = (await import("../shared/prisma.js")).default;
 const { app } = await import("../app.js");
-const { ORDER_STATUS_CODES } = await import("../services/orders/statuses.js");
+const { ORDER_STATUS_CODES } = await import("../modules/orders/statuses.js");
 const { seedTenants, loginAs, cookieFor } = await import("./helpers.js");
 
 // Los encabezados del tablero de órdenes: cuántas hay por estado. El listado

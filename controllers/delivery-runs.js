@@ -1,5 +1,5 @@
-import { OrderModel } from "../services/orders/index.js";
-import { staffActor } from "../services/orders/use-cases/delivery.js";
+import { OrderModel } from "../modules/orders/index.js";
+import { staffActor } from "../modules/orders/use-cases/delivery.js";
 
 export class DeliveryRunController {
   static async depart(req, res, next) {

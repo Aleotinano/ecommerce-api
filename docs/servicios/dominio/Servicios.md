@@ -11,7 +11,7 @@ lado: backend
 > Tercer tipo de [[Productos|producto]]: `Product.type = "SERVICIO"`. Migración
 > `20261001140000_product_type_servicio`, reglas del turno en `shared/service-booking.js` (puro) y
 > `shared/schemas/service.schema.js`, y el recorrido completo: alta (`modules/catalog/products/products.service.js`), variantes
-> (`modules/catalog/products/variants.service.js`), [[Carrito]] (`services/cart.js`), [[Órdenes]] (`services/orders/`:
+> (`modules/catalog/products/variants.service.js`), [[Carrito]] (`modules/cart/cart.service.js`), [[Órdenes]] (`services/orders/`:
 > `priceItems` en `internal/pricing.js`, revisión, y completar/entregar vía `stockLinesOf` en
 > `internal/stock.js`) y el export a Excel. Tests en `tests/services.test.js`.
 > Contrato para el frontend: [FRONTEND_SERVICIOS.md](../../../front-md-guia/FRONTEND_SERVICIOS.md) · [[FRONTEND_SERVICIOS]].

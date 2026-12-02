@@ -40,8 +40,8 @@ describe("saleUnitLabel computado (extensión de shared/prisma.js)", () => {
     expect({ ...product }.saleUnitLabel).toBe("u.");
   });
 
-  // Es la forma en que el producto le llega al carrito (services/cart.js) y a las
-  // órdenes (services/orders/internal/query.js): anidado, nunca consultado directo.
+  // Es la forma en que el producto le llega al carrito (modules/cart/cart.service.js) y a las
+  // órdenes (modules/orders/internal/query.js): anidado, nunca consultado directo.
   it("aparece en lecturas anidadas por include", async () => {
     const variant = await prisma.productVariant.findFirst({
       where: { tenantId: tenant.id },

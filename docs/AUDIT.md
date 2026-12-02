@@ -25,7 +25,7 @@ commit: e4c1716
 ## Resumen
 
 1. **El núcleo está sano.** Hay capas claras, un único lugar donde se calcula el precio
-   (`services/orders/internal/pricing.js:52`), 97 archivos de tests de integración y
+   (`modules/orders/internal/pricing.js:52`), 97 archivos de tests de integración y
    tests de aislamiento entre tenants. **Recomendación: terminar con el código actual**
    (§f).
 2. **Hay un agujero crítico de aislamiento:** `PATCH /tenant-config/:tenantId` y
@@ -78,22 +78,22 @@ Sin uso en ningún lado, ni en tests:
 |---|---|
 | `childLogger` | `shared/logger.js:34` |
 | `getTenantAccount` | `services/movements/import.js:32` |
-| `toPublicReceipt` | `services/orders/receipts.js:229` |
-| `toPublicStatus` | `services/orders/statuses.js:148` |
+| `toPublicReceipt` | `modules/orders/receipts.js:229` |
+| `toPublicStatus` | `modules/orders/statuses.js:148` |
 | `assertPanelEmailAvailable` | `modules/staff/staff.service.js:27` |
 | `generateSkuSequential` | `shared/sku.js:39` |
 | `buildCourierWhatsappMessage`, `buildCourierRouteMessage` | `shared/whatsapp-link.js:263`, `:361` |
-| `buildOrdersWorkbook` | `services/orders/export.js:89` |
+| `buildOrdersWorkbook` | `modules/orders/export.js:89` |
 | `buildSessionWorkbook`, `buildPeriodWorkbook` | `services/cash-register/export.js:63`, `:240` |
 | `isMercadopagoConfigured` | `config/mercadopago.js:20` |
 | `tenantSlugSchema` | `modules/auth/auth.schema.js:3` |
 | `comboOption`, `comboCategoryOption`, `SERVICE_RECIPIENTS`, `productId` | `modules/catalog/products/products.schema.js:25`, `:49`, `:105`, `:460` |
 | `categoryId` / `variantId` | `modules/catalog/categories/categories.schema.js:93`, `modules/catalog/products/variants.schema.js:93` |
-| `DELIVERY_RUN_SELECT` | `services/orders/internal/query.js:75` |
+| `DELIVERY_RUN_SELECT` | `modules/orders/internal/query.js:75` |
 
 Usados **solo** por tests (30 más, ver salida de `--production`). Los relevantes:
 `resolveTenantSlug` (`modules/tenants/tenant.middleware.js:51`, middleware que ya no se monta),
-`archiveOrder` (`services/orders/archive.js:184`), `generateSku` (`shared/sku.js:33`),
+`archiveOrder` (`modules/orders/archive.js:184`), `generateSku` (`shared/sku.js:33`),
 `pickDeliveryTier` (`services/delivery/pricing.js:18`).
 
 La mayoría de los exports de `schemas/` son constantes exportadas "por las dudas": quitar
@@ -142,11 +142,11 @@ el `export` es seguro y no cambia comportamiento.
 
 | # | Hallazgo | Dónde | Riesgo | Evidencia |
 |---|---|---|---|---|
-| b1 ✅ | **El precio del carrito se calcula dos veces** (resuelto 2026-12-01). `GET /store/cart` reimplementa el descuento por promo en el controller y no devuelve total; el checkout lo calcula en `priceItems`. Si las dos fórmulas se separan, el cliente ve un precio y paga otro | `controllers/cart.js:28-80` vs `services/orders/internal/pricing.js:61-150`. Ya existe `previewCartTotal` (`services/orders/use-cases/preview.js`) que reusa `priceItems` | Medio | [L] |
+| b1 ✅ | **El precio del carrito se calcula dos veces** (resuelto 2026-12-01). `GET /store/cart` reimplementa el descuento por promo en el controller y no devuelve total; el checkout lo calcula en `priceItems`. Si las dos fórmulas se separan, el cliente ve un precio y paga otro | `modules/cart/cart.controller.js:28-80` vs `modules/orders/internal/pricing.js:61-150`. Ya existe `previewCartTotal` (`modules/orders/use-cases/preview.js`) que reusa `priceItems` | Medio | [L] |
 | b2 | El front tiene que **sumar el total a mano** (`front-md-guia/FRONTEND_CHECKOUT.md:114`): tercera copia de la fórmula, en otro repo | front | Medio | [L] |
-| b3 ✅ | **Carrito del panel (`/cart`) huérfano** (borrado 2026-12-01). El mostrador pasa `items` explícitos y "el carrito del admin no tiene nada que ver" (`services/orders/use-cases/create.js:46-49`), pero `routes/cart.js` sigue montado (`app.js:91`) | `routes/cart.js`, `controllers/cart.js` (compartido con `/store/cart`) | Bajo | [L]; uso desde el panel *no verificado* |
-| b4 ✅ | (Resuelto 2026-12-01: sin caja, el tablero corta lo terminado por día, `buildAdminOrdersWhere({ terminalSince })`.) `services/orders/archive.js` solo se dispara al **cerrar caja** (`services/cash-register/use-cases/session.js:173`). Con caja apagada, las órdenes terminadas no se archivan nunca y el tablero crece sin límite | `services/orders/archive.js:62` | Medio para el MVP | [L] |
-| b5 | `controllers/orders.js` (1079 l.) arma 5 vistas distintas de una orden (cliente, staff, lista, mostrador, tracking) con helpers locales (`fulfillmentOf`, `comboOf`, `serviceBookingOf`, …). Es lógica de presentación en el controller, no duplicada, pero difícil de seguir | `controllers/orders.js:1-275` | Bajo | [L] |
+| b3 ✅ | **Carrito del panel (`/cart`) huérfano** (borrado 2026-12-01). El mostrador pasa `items` explícitos y "el carrito del admin no tiene nada que ver" (`modules/orders/use-cases/create.js:46-49`), pero `routes/cart.js` sigue montado (`app.js:91`) | `routes/cart.js`, `modules/cart/cart.controller.js` (compartido con `/store/cart`) | Bajo | [L]; uso desde el panel *no verificado* |
+| b4 ✅ | (Resuelto 2026-12-01: sin caja, el tablero corta lo terminado por día, `buildAdminOrdersWhere({ terminalSince })`.) `modules/orders/archive.js` solo se dispara al **cerrar caja** (`services/cash-register/use-cases/session.js:173`). Con caja apagada, las órdenes terminadas no se archivan nunca y el tablero crece sin límite | `modules/orders/archive.js:62` | Medio para el MVP | [L] |
+| b5 | `modules/orders/orders.controller.js` (1079 l.) arma 5 vistas distintas de una orden (cliente, staff, lista, mostrador, tracking) con helpers locales (`fulfillmentOf`, `comboOf`, `serviceBookingOf`, …). Es lógica de presentación en el controller, no duplicada, pero difícil de seguir | `modules/orders/orders.controller.js:1-275` | Bajo | [L] |
 | b6 | El webhook de MercadoPago no es idempotente: un reintento con la orden todavía no `COMPLETED` registra el cobro de nuevo [R#5] | `services/mercadopago.js:110-160` | Bajo (MP apagado) | [L] |
 | b7 | Textos rotos por encoding (`"Pago no aprobado todav�a"`, `"inv�lida"`) y `console.log` en vez del logger | `services/mercadopago.js:117`, `:124`, `:145` | Cosmético | [V] (salida de `sed`) |
 | b8 | 9 archivos con BOM UTF-8 (`app.js`, `routes/stats.js`, `controllers/stats.js`, `services/stats*.js`, `schemas/stats.schema.js`) | — | Cosmético | [V standard `unicode-bom`] |
@@ -164,11 +164,11 @@ del panel, MercadoPago).
 | Flujo | Estado backend | Qué hay | Qué falta / riesgo | Evidencia |
 |---|---|---|---|---|
 | **Tienda pública** (config, categorías, catálogo, combos, modo carta) | **Completo** | `routes/store/{config,page,categories,products}.js`, `modules/catalog/products/products.service.js`, `modules/catalog/categories/categories.service.js`, cache por tenant | Nada bloqueante. `showOutOfStock` lo aplica el front | [L] + tests `storefront.test.js`, `store-mode-menu.test.js` (no corridos) |
-| **Carrito** (invitado y logueado, combos, servicios, promos) | **Completo con riesgo** | `routes/store/cart.js:19-27`, `services/cart.js`, `middleware/guestCart.js` | Total no viene del server y la promo se calcula en el controller (b1, b2). Fecha de turno se valida solo al agregar [R#44]. Cambio de tipo de producto rompe carritos vivos [R#45] | [L] |
-| **Checkout** (invitado, retiro/envío, efectivo/transferencia, seña, link de WhatsApp, tracking) | **Completo** | `routes/store/orders.js:65-74`, `services/orders/use-cases/create.js:57`, `pricing.js:52` | Sin reserva de stock: dos clientes pueden comprar la última unidad [R#26]. El pago online (MP) está apagado: el MVP cobra por transferencia/efectivo y se confirma a mano | [L] + `orders-guest-checkout.test.js`, `orders-guest-tracking.test.js`, `orders-checkout-whatsapp.test.js` |
+| **Carrito** (invitado y logueado, combos, servicios, promos) | **Completo con riesgo** | `modules/cart/store-cart.routes.js:19-27`, `modules/cart/cart.service.js`, `modules/cart/guest-cart.middleware.js` | Total no viene del server y la promo se calcula en el controller (b1, b2). Fecha de turno se valida solo al agregar [R#44]. Cambio de tipo de producto rompe carritos vivos [R#45] | [L] |
+| **Checkout** (invitado, retiro/envío, efectivo/transferencia, seña, link de WhatsApp, tracking) | **Completo** | `modules/orders/store-orders.routes.js:65-74`, `modules/orders/use-cases/create.js:57`, `pricing.js:52` | Sin reserva de stock: dos clientes pueden comprar la última unidad [R#26]. El pago online (MP) está apagado: el MVP cobra por transferencia/efectivo y se confirma a mano | [L] + `orders-guest-checkout.test.js`, `orders-guest-tracking.test.js`, `orders-checkout-whatsapp.test.js` |
 | **Panel admin: login y equipo** | **Completo** | `modules/auth/auth.routes.js`, `modules/staff/staff.routes.js`, `modules/auth/permissions.js` | Auth mezclada con la tienda (§d2) | [L] |
 | **Panel admin: catálogo** | **Completo** | `routes/{productos,variants,categories,promos,tenant-attributes}.js` | `tenant-attributes` con tenant de la URL (§d1). Catálogo de atributos "one-time": no se puede sumar un eje [R#46] | [L] + `isolation-mutations.test.js` |
-| **Panel admin: órdenes** | **Completo, con dependencia de caja** | `routes/orders.js`, `services/orders/*` | Archivado depende de caja (b4). La pantalla tiene acciones de despacho que con delivery congelado hay que ocultar en el front | [L] |
+| **Panel admin: órdenes** | **Completo, con dependencia de caja** | `modules/orders/orders.routes.js`, `services/orders/*` | Archivado depende de caja (b4). La pantalla tiene acciones de despacho que con delivery congelado hay que ocultar en el front | [L] |
 | **Panel admin: configuración** | **Roto en seguridad** | `modules/tenants/tenant-config.routes.js` | IDOR entre tenants (§d1) | [L] |
 | **Front (tienda y panel)** | *No verificado* | Otro repo | Revisar que no use `/cart` del panel, que oculte caja/delivery, y cómo calcula el total | — |
 
@@ -212,7 +212,7 @@ del panel, MercadoPago).
 |---|---|---|
 | El storefront acepta la cookie del panel si no hay Bearer [R#1] | `modules/auth/auth.middleware.js:4-10` | Un admin con sesión abierta navegando su propia tienda queda "logueado" como cliente con rol ADMIN |
 | `POST /store/auth/login` no filtra por rol [R#2] | `modules/auth/users.service.js:248-287` | Un ADMIN/STAFF obtiene un token de tienda con su rol |
-| `GET /store/orders/:id` decide la vista por el rol **del JWT** | `controllers/orders.js:554-566` | Combinado con lo anterior, un token de tienda de staff lee cualquier orden del tenant con datos de contacto. Mismo tenant, no cruza tenants |
+| `GET /store/orders/:id` decide la vista por el rol **del JWT** | `modules/orders/orders.controller.js:554-566` | Combinado con lo anterior, un token de tienda de staff lee cualquier orden del tenant con datos de contacto. Mismo tenant, no cruza tenants |
 | El logout de la tienda borra la cookie del panel | `modules/auth/store-auth.controller.js:115` | Cerrar sesión en la tienda desloguea el panel (si comparten dominio) |
 | `resendVerification` del panel busca el email **sin tenant** | `modules/auth/auth.controller.js:188` → `modules/auth/users.service.js:377-384` (`findFirst({ where: { email } })`) | Con SMTP apagado no tiene efecto. Si se prende, reenvía al primer usuario con ese email de cualquier tenant |
 
@@ -222,7 +222,7 @@ staff de `getById` solo por la ruta del panel. Total ≈ 1 día con tests.
 ### d3. MEDIO — Aislamiento por disciplina, no por mecanismo [L, R#3]
 
 No hay extensión de Prisma ni RLS. El patrón "leer con `tenantId`, escribir por `id`" se
-respeta en todo lo que revisé (`services/cart.js`, `modules/catalog/categories/categories.service.js:256`,
+respeta en todo lo que revisé (`modules/cart/cart.service.js`, `modules/catalog/categories/categories.service.js:256`,
 `services/cash-register/use-cases/categories.js:66`, `services/orders/*`), pero d1 muestra
 que el riesgo está en los **controllers** que eligen de dónde sacar el tenant. Para el MVP
 alcanza con: regla escrita ("el tenant sale de `req.tenantId`, nunca de params/body") +
@@ -256,22 +256,22 @@ si el proyecto sigue (despacho → tabla `OrderDelivery`).
 
 | Enganche fuera de `services/cash-register/` | Archivo | Comportamiento con `cashRegisterEnabled=false` |
 |---|---|---|
-| Registrar cobros de órdenes en el arqueo | `services/cash-register/order-payments.js:15`, llamado desde `services/orders/internal/complete.js:72` y `services/orders/internal/payment-ledger.js` | **No hace nada**: corta en `:24-29` si el flag está apagado |
-| Diferencias de rendición del cadete | `services/orders/use-cases/settlement.js:13` | Solo se usa en delivery (también congelado) |
+| Registrar cobros de órdenes en el arqueo | `services/cash-register/order-payments.js:15`, llamado desde `modules/orders/internal/complete.js:72` y `modules/orders/internal/payment-ledger.js` | **No hace nada**: corta en `:24-29` si el flag está apagado |
+| Diferencias de rendición del cadete | `modules/orders/use-cases/settlement.js:13` | Solo se usa en delivery (también congelado) |
 | Stats de "Caja" y cobros | `services/stats/money.js:2` (`summarizeMovements`) | Devuelve vacío; el panel de stats muestra la sección en cero |
 | Alta de tenant siembra etiquetas de caja si el perfil la prende | `modules/auth/users.service.js:16`, `:155-157` | No corre si el perfil no la prende |
-| **Archivado de órdenes** | `services/cash-register/use-cases/session.js:173` → `services/orders/archive.js:62` | **Nunca corre** (b4) |
+| **Archivado de órdenes** | `services/cash-register/use-cases/session.js:173` → `modules/orders/archive.js:62` | **Nunca corre** (b4) |
 | Rutas | `app.js:95` (`/cash-register`) | Siguen montadas |
 
 ### Delivery / despacho
 
 | Enganche | Archivo | Comportamiento si no se usa |
 |---|---|---|
-| Costo de envío en el checkout | `services/orders/internal/delivery-fee.js:8-9`, usado en `create.js` | Con `deliveryPricingEnabled=false` no cotiza ni exige coordenadas (`delivery-fee.js`, `assertDeliveryCoords`). `fulfillmentMethod: DELIVERY` sigue válido con fee nulo |
-| Bloqueo de `COMPLETED` si la orden está en una vuelta | `services/orders/use-cases/update-status.js:66` | Inofensivo: sin vueltas, `deliveryRunId` es null |
+| Costo de envío en el checkout | `modules/orders/internal/delivery-fee.js:8-9`, usado en `create.js` | Con `deliveryPricingEnabled=false` no cotiza ni exige coordenadas (`delivery-fee.js`, `assertDeliveryCoords`). `fulfillmentMethod: DELIVERY` sigue válido con fee nulo |
+| Bloqueo de `COMPLETED` si la orden está en una vuelta | `modules/orders/use-cases/update-status.js:66` | Inofensivo: sin vueltas, `deliveryRunId` es null |
 | Bloqueo de `CANCELLED` si ya se entregó | `update-status.js:76` | Inofensivo |
-| Estado de entrega derivado | `services/orders/delivery-state.js`, usado por `archive.js:4` y `settlement.js` | Solo lectura |
-| Rutas | `app.js:96-99` (`/delivery`, `/couriers`, `/delivery-runs`, `/me`), `routes/orders.js:149-214` (`/:id/dispatch`, `/:id/delivery/*`, `/:id/location`), `routes/store/index.js:40` (`/store/delivery`) | Siguen montadas |
+| Estado de entrega derivado | `modules/orders/delivery-state.js`, usado por `archive.js:4` y `settlement.js` | Solo lectura |
+| Rutas | `app.js:96-99` (`/delivery`, `/couriers`, `/delivery-runs`, `/me`), `modules/orders/orders.routes.js:149-214` (`/:id/dispatch`, `/:id/delivery/*`, `/:id/location`), `routes/store/index.js:40` (`/store/delivery`) | Siguen montadas |
 | Rol `COURIER` y permisos `despacho`, `repartidores`, `mis-envios` | `modules/auth/permissions.js:17-18`, `:28`, `:49` | Visibles en el panel |
 
 ### Cómo aislarlos sin romper nada
@@ -282,7 +282,7 @@ si el proyecto sigue (despacho → tabla `OrderDelivery`).
 2. **Rutas:** reusar el patrón que ya existe para los módulos beta (`shared/middleware/betaModules.js`,
    montado en `app.js:102-103`). Un `requireFrozenModules` (o el mismo
    `requireBetaModules`) delante de `/cash-register`, `/delivery`, `/couriers`,
-   `/delivery-runs`, `/me` y `/store/delivery`; y en `routes/orders.js` delante de
+   `/delivery-runs`, `/me` y `/store/delivery`; y en `modules/orders/orders.routes.js` delante de
    `/:id/dispatch`, `/:id/delivery/*` y `/:id/location`. Responde 404 `MODULE_DISABLED`.
 3. **Permisos:** sacar `despacho`, `repartidores`, `caja`, `caja:configurar` y
    `mis-envios` de lo que devuelve `/auth/me` mientras el módulo esté congelado, para que

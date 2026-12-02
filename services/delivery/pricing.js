@@ -1,11 +1,11 @@
 /**
  * Puro: recibe la config y los escalones ya cargados, y decide. Por eso se
- * puede testear sin base, igual que services/orders/state.js. Quien orquesta
+ * puede testear sin base, igual que modules/orders/state.js. Quien orquesta
  * la lectura de DB es services/delivery/quote.js.
  */
 import { createError } from "../../shared/error.js";
 import { roundMoney } from "../../shared/price.js";
-import { MONEY_EPS } from "../orders/state.js";
+import { MONEY_EPS } from "../../modules/orders/state.js";
 import { haversineKm } from "../../shared/geo.js";
 
 const DEFAULT_DISTANCE_FACTOR = 1.3;

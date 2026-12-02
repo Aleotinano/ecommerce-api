@@ -112,7 +112,7 @@ async function assertPhoneAvailable(tenantId, phone, { excludeId } = {}) {
 // Lo que el mensaje de ruta necesita de cada orden, sin los items: el texto no
 // los lista, y traer N órdenes con sus variantes para descartarlas cuesta caro
 // al pedo. `payments` NO es opcional aunque parezca peso muerto — sin el libro
-// de cobros, `paymentSummary` (services/orders/state.js) estima desde los sellos
+// de cobros, `paymentSummary` (modules/orders/state.js) estima desde los sellos
 // y el "a cobrar" que lee el repartidor deja de coincidir con el arqueo.
 const ROUTE_ORDER_SELECT = {
   id: true,

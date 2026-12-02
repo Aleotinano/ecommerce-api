@@ -26,7 +26,7 @@ export const httpLogger = pinoHttp({
     return {
       tenantId: req.tenantId ?? req.user?.tenantId,
       userId: req.user?.id,
-      // `req.cartOwner` lo setea middleware/guestCart.js, que corre bastante después
+      // `req.cartOwner` lo setea modules/cart/guest-cart.middleware.js, que corre bastante después
       // que este logger; no es un problema porque pino-http serializa al CERRAR la
       // respuesta, con el request ya recorrido entero.
       guest: guestFingerprint(req.cartOwner?.guestId),

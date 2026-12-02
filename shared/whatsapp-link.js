@@ -113,8 +113,8 @@ export function mapsLinkFor(order) {
 }
 
 // Una línea del pedido. Los combos traen sus componentes en `childItems` (ver
-// services/orders/internal/pricing.js): se listan como sub-línea del padre, igual que `comboOf`
-// en controllers/orders.js.
+// modules/orders/internal/pricing.js): se listan como sub-línea del padre, igual que `comboOf`
+// en modules/orders/orders.controller.js.
 // "3x Empanadas" se lee bien; "3x Jamón crudo" cuando se vende por kilo, no — ahí la
 // "x" sobra y la unidad es la que dice qué se está pidiendo. Para un producto por unidad
 // (todos, hasta que alguien declare otra cosa) el mensaje sale carácter por carácter
@@ -249,7 +249,7 @@ export function buildOrderWhatsappLink({ order, config = {} }) {
  * @param {object} [p.config] TenantConfig (solo se usa `currency`)
  * @param {number} p.collect cuánto cobrar en efectivo al entregar. Lo calcula
  *                            el CALLER como `pendingByChannel(order).CASH`
- *                            (services/orders/state.js) — no se importa acá
+ *                            (modules/orders/state.js) — no se importa acá
  *                            para no invertir el layering de `lib/` sobre el
  *                            dominio de órdenes, y para no duplicar la fórmula
  *                            del dinero en dos lugares. Ese número ya resuelve
@@ -352,7 +352,7 @@ function routeStopLines(stop, position, currency) {
  * mezclarlas con las demás le haría creer que la secuencia es un recorrido.
  *
  * `collect` de cada parada lo calcula el CALLER como `pendingByChannel(order).CASH`
- * (services/orders/state.js): importar el motor de dinero desde `lib/` invertiría
+ * (modules/orders/state.js): importar el motor de dinero desde `lib/` invertiría
  * el layering, y ese número ya resuelve CASH, MIXED y TRANSFER confirmada sin un
  * `if` acá.
  */

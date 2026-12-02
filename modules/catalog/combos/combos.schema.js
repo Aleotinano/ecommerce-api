@@ -2,7 +2,7 @@ import { z } from "zod";
 
 // Un componente elegido dentro de un combo. Exportado suelto porque lo usan dos
 // entradas distintas: el carrito (`comboSelectionBody`) y la creación de orden
-// con ítems del admin (`orderCreate`, schemas/order.schema.js).
+// con ítems del admin (`orderCreate`, modules/orders/orders.schema.js).
 export const comboSelectionEntry = z.object({
   productId: z.coerce
     .number({ invalid_type_error: "El ID de producto debe ser un número" })

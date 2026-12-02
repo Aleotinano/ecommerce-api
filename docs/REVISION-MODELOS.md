@@ -107,7 +107,7 @@ nada.
 | T2 | Media | **La respuesta pública de la config es la misma que la del panel.** `GET /store/config` y `GET /tenant-config/:id` (sin login) devuelven ~50 campos, incluidos `mercadoPagoUserId`, `whatsappPhoneNumberId`, `cashShiftStarts`, `orderSlaTargets` y flags internos. No son secretos, pero son datos operativos del comercio | `modules/tenants/tenant-config.service.js:35` | [V] |
 | T3 | Media | ~20 campos editables sin efecto (tabla de arriba) | — | [V] |
 | T4 | Media | **El perfil por defecto prende la caja** (`cashRegisterEnabled: true` en `estandar`). Con caja congelada, todo tenant nuevo nace exigiendo turno abierto para cobrar en el mostrador | `modules/tenants/tenant-profiles.js:64` | [L] |
-| T5 | Baja | **Dos nombres para la tienda**: `Tenant.name` (mails de estado de orden y verificación) y `TenantConfig.storeName` (lo que muestra la tienda). Arrancan iguales, pero si el admin cambia el nombre en el panel, los mails siguen con el viejo | `services/orders/use-cases/update-status.js:136`, `services/orders/internal/notify.js:54` | [L] |
+| T5 | Baja | **Dos nombres para la tienda**: `Tenant.name` (mails de estado de orden y verificación) y `TenantConfig.storeName` (lo que muestra la tienda). Arrancan iguales, pero si el admin cambia el nombre en el panel, los mails siguen con el viejo | `modules/orders/use-cases/update-status.js:136`, `modules/orders/internal/notify.js:54` | [L] |
 | T6 | Baja | `Tenant.isActive` se lee (storefront 403, login) pero **no hay forma de cambiarlo** salvo tocar la base | `modules/tenants/tenant.middleware.js`, `modules/auth/users.service.js:252` | [V] grep sin escrituras |
 | T7 | Baja | `update`, `uploadLogo` y `deleteLogo` arrancan verificando que el tenant exista. Con el tenant salido del token ya no puede no existir: son 3 queries de más | `modules/tenants/tenant-config.service.js:135`, `:253`, `:305` | [L] |
 | T8 | Baja | `update` y `uploadLogo` hacen `upsert` "por si el tenant no tiene config". Desde que el alta crea la config en la misma transacción, la rama `create` es código para tenants viejos | `modules/tenants/tenant-config.service.js:231`, `:282` | [L] |
@@ -156,7 +156,7 @@ nada.
 | Panel: sesión | `POST /auth/register` (cerrado en prod sin SMTP), `/auth/login`, `/auth/logout`, `GET /auth/me`, `/auth/verify-email`, `/auth/resend-verification` | `modules/auth/auth.routes.js` → `modules/auth/users.service.js` |
 | Panel: equipo | `GET/POST /staff`, `PATCH /staff/:id`, `POST /staff/:id/password` (permiso `equipo`) | `modules/staff/staff.routes.js` → `modules/staff/staff.service.js` |
 | Tienda: sesión | `POST /store/auth/register`, `/login`, `/logout`, `GET /me`, `/verify-email`, `/resend-verification` | `modules/auth/store-auth.routes.js` |
-| Tienda: direcciones | CRUD `/store/addresses` (con login) | `routes/store/addresses.js` → `services/addresses.js` |
+| Tienda: direcciones | CRUD `/store/addresses` (con login) | `modules/addresses/store-addresses.routes.js` → `modules/addresses/addresses.service.js` |
 | Alta de tienda | `node prisma/create-tenant.js` → `UserModel.register({ trusted: true })` | `prisma/create-tenant.js` |
 
 ### Campos: uso real
@@ -330,9 +330,9 @@ El panel sigue viendo todo. Cambiar una categoría invalida también el cache de
 
 | # | Severidad | Problema | Dónde | Evidencia |
 |---|---|---|---|---|
-| K1 | **Media** | **El stock de los componentes se validaba para un solo combo.** Recién después se multiplicaba por la cantidad: 3 combos de 2 cookies pasaban con 4 cookies en stock, en el checkout y al sumar combos en el carrito | `modules/catalog/combos/combos.service.js`, `services/orders/internal/pricing.js`, `services/cart.js` | [V] test que fallaba |
+| K1 | **Media** | **El stock de los componentes se validaba para un solo combo.** Recién después se multiplicaba por la cantidad: 3 combos de 2 cookies pasaban con 4 cookies en stock, en el checkout y al sumar combos en el carrito | `modules/catalog/combos/combos.service.js`, `modules/orders/internal/pricing.js`, `modules/cart/cart.service.js` | [V] test que fallaba |
 | K2 | Baja | Un componente de un combo que está en una categoría apagada sigue elegible dentro del combo | `modules/catalog/combos/combos.service.js` | [L] — decisión: la whitelist la arma el admin |
-| K3 | Baja | Stock en general: el chequeo es por línea, no por el total del pedido (una cookie suelta + un combo con cookies no se suman). Con el stock descontado al entregar, el checkout no es la última palabra | `services/orders/internal/pricing.js` | [L] |
+| K3 | Baja | Stock en general: el chequeo es por línea, no por el total del pedido (una cookie suelta + un combo con cookies no se suman). Con el stock descontado al entregar, el checkout no es la última palabra | `modules/orders/internal/pricing.js` | [L] |
 | K4 | Baja | Lecturas de `/promos` del panel solo piden login | `modules/catalog/discounts/discounts.routes.js` | Tarea 14 |
 
 ### Estado (2026-12-01, rama `refactor/descuentos`)
@@ -354,17 +354,17 @@ Un carrito por dueño: cliente logueado (`userId`, único) o invitado (`guestId`
 
 ### Quién lo lee y quién lo escribe
 
-Solo la tienda: `GET/DELETE /store/cart`, `POST /store/cart/:productId` (suma 1), `POST /store/cart/combo/:productId`, `PATCH /store/cart/:productId` (resta 1), `PUT /store/cart/:productId` (fija la cantidad). `routes/store/cart.js` → `controllers/cart.js` → `services/cart.js`. El `/cart` del panel se borró con la tabla 2.
+Solo la tienda: `GET/DELETE /store/cart`, `POST /store/cart/:productId` (suma 1), `POST /store/cart/combo/:productId`, `PATCH /store/cart/:productId` (resta 1), `PUT /store/cart/:productId` (fija la cantidad). `modules/cart/store-cart.routes.js` → `modules/cart/cart.controller.js` → `modules/cart/cart.service.js`. El `/cart` del panel se borró con la tabla 2.
 
 ### Problemas
 
 | # | Severidad | Problema | Dónde | Evidencia |
 |---|---|---|---|---|
-| R1 | **Media** | **El carrito no tenía total y repetía la fórmula de descuento del checkout** (b1 / tarea 10 del AUDIT). El front sumaba por su cuenta | `controllers/cart.js` | [V] test que fallaba |
-| R2 | Media | **Fijar la cantidad de un combo no validaba el stock de sus componentes**: `PUT` con 100 combos pasaba | `services/cart.js` (`setQuantity`) | [V] test que fallaba |
-| R3 | Media | **Stock por línea, no por pedido** (K3): 3 cookies sueltas + un combo de 2 pasaban con 4 en stock | `services/orders/internal/pricing.js` | [V] test que fallaba |
+| R1 | **Media** | **El carrito no tenía total y repetía la fórmula de descuento del checkout** (b1 / tarea 10 del AUDIT). El front sumaba por su cuenta | `modules/cart/cart.controller.js` | [V] test que fallaba |
+| R2 | Media | **Fijar la cantidad de un combo no validaba el stock de sus componentes**: `PUT` con 100 combos pasaba | `modules/cart/cart.service.js` (`setQuantity`) | [V] test que fallaba |
+| R3 | Media | **Stock por línea, no por pedido** (K3): 3 cookies sueltas + un combo de 2 pasaban con 4 en stock | `modules/orders/internal/pricing.js` | [V] test que fallaba |
 | R4 | Baja | Los carritos de invitado abandonados no se borran nunca | — | [L] |
-| R5 | Baja | El chequeo de stock al agregar al carrito es por línea (una cookie suelta no mira las del combo); el checkout ya lo corrige con R3 | `services/cart.js` | [L] |
+| R5 | Baja | El chequeo de stock al agregar al carrito es por línea (una cookie suelta no mira las del combo); el checkout ya lo corrige con R3 | `modules/cart/cart.service.js` | [L] |
 
 ### Estado (2026-12-01, rama `fix/revision-cart`)
 
@@ -398,7 +398,7 @@ Solo la tienda: `GET/DELETE /store/cart`, `POST /store/cart/:productId` (suma 1)
 |---|---|---|---|---|
 | O1 | **Alta** | **Dos «Confirmar» seguidos creaban dos pedidos.** El carrito se leía fuera de la transacción y se vaciaba al final: los dos requests convertían el mismo carrito | `use-cases/create.js` | [V] test que fallaba |
 | O2 | Media | **Turnos vencidos en el checkout** (tarea 11): el checkout no validaba la fecha, y la validación del carrito comparaba solo el día (un turno de hoy a las 10 se reservaba a las 18) | `shared/service-booking.js`, `internal/pricing.js` | [V] test que fallaba |
-| O3 | Baja | El historial que ve el cliente (`timeline`) incluye las notas que escribe el equipo al cambiar de estado | `controllers/orders.js` (`customerOrderView`) | [L] — ¿son para el cliente? |
+| O3 | Baja | El historial que ve el cliente (`timeline`) incluye las notas que escribe el equipo al cambiar de estado | `modules/orders/orders.controller.js` (`customerOrderView`) | [L] — ¿son para el cliente? |
 | O4 | Baja | Plata en `Float` (`total`, `deliveryFee`, montos): se redondea en cada paso (`roundMoney`), pero sigue siendo `Float` | `prisma/schema.prisma` | Fuera del MVP |
 | O5 | — | Columnas de caja y delivery en `Order` | — | Tarea 8 (congelar) |
 

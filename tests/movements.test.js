@@ -17,7 +17,7 @@ vi.mock("../shared/mercadopago-account.js", () => ({
 
 const prisma = (await import("../shared/prisma.js")).default;
 const { app } = await import("../app.js");
-const { OrderModel } = await import("../services/orders/index.js");
+const { OrderModel } = await import("../modules/orders/index.js");
 const { MovementModel } = await import("../services/movements/index.js");
 const { importMovements } = await import("../services/movements/import.js");
 const { isIncomingTransfer, toMovement } = await import("../services/movements/mercadopago.js");

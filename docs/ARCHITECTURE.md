@@ -51,7 +51,7 @@ vive en `services/`.
 | `routes/` | Un router por recurso del **panel admin** (`/orders`, `/products`, …). Declara middlewares por ruta: `verifyToken`, `requirePermission`, `validate` |
 | `routes/store/` | Todo el **storefront** público bajo `/store/*`. `routes/store/index.js` resuelve el tenant por slug antes de cualquier sub-ruta |
 | `routes/webhooks/` | Webhook de WhatsApp (se monta antes de `express.json` porque valida la firma sobre el raw body, `app.js:68`) |
-| `controllers/`, `controllers/store/` | Adaptan HTTP ↔ service. **Excepción:** `controllers/orders.js` (1079 l.) tiene mucha lógica de presentación (vistas cliente/staff) |
+| `controllers/`, `controllers/store/` | Adaptan HTTP ↔ service. **Excepción:** `modules/orders/orders.controller.js` (1079 l.) tiene mucha lógica de presentación (vistas cliente/staff) |
 | `services/` | Lógica de negocio. Objetos `XxxModel` con métodos (`ProductModel`, `CartModel`, `OrderModel`, …) |
 | `services/orders/` | El núcleo: `use-cases/` (casos de uso), `internal/` (piezas compartidas: precio, stock, cobros), `state.js` (reglas de estado), `statuses.js` (catálogo de estados) |
 | `services/cash-register/` | **Caja (POS)** — congelado |
@@ -206,7 +206,7 @@ responde con `Vary: X-Tenant-Slug` (`middleware/storeCache.js:23`).
 | Login | `POST /auth/login` → cookie httpOnly `access_token` (`modules/auth/auth.controller.js:7`, `SameSite=None` en prod) | `POST /store/auth/login` → token en el body (8 h), el front lo manda como `Bearer` (`modules/auth/store-auth.controller.js:36-80`) |
 | Middleware | `verifyToken` (solo cookie) | `verifyStoreToken` / `optionalStoreAuth` (Bearer, **y si no hay, cae a la cookie del panel**: `modules/auth/auth.middleware.js:4-10`) |
 | Permisos | `requirePermission(...)` (`modules/auth/permission.middleware.js:14`) lee rol e `isActive` **de la DB** en cada request | El rol sale del JWT |
-| Invitado | — | Cookie httpOnly `guestId` (`middleware/guestCart.js`), `resolveCartOwner` arma `{ userId }` o `{ guestId }` |
+| Invitado | — | Cookie httpOnly `guestId` (`modules/cart/guest-cart.middleware.js`), `resolveCartOwner` arma `{ userId }` o `{ guestId }` |
 
 **Roles fijos** y un solo mapa rol → permisos en `modules/auth/permissions.js:37-51`:
 
@@ -236,10 +236,10 @@ importan para el MVP.
 | `GET /store/page` | — | `routes/store/page.js` | Spec de la home |
 | `GET /store/categories`, `/tree`, `/:id` | — | `modules/catalog/categories/store-categories.routes.js` | Categorías activas |
 | `GET /store/products`, `/:id`, `/:id/combo-options`, … | — | `modules/catalog/products/store-products.routes.js` | Catálogo con filtros y paginado |
-| `GET/POST/PATCH/PUT/DELETE /store/cart…` | opcional (invitado ok) | `routes/store/cart.js:19-27` | Carrito; `POST /combo/:productId` para combos |
-| `POST /store/orders` | opcional (invitado ok, exige nombre y teléfono) | `routes/store/orders.js:65-74` | **Checkout**: convierte el carrito en orden `NEW`, origen `STORE` |
-| `GET /store/orders/track/:token` | token del link | `routes/store/orders.js:90-95` | Seguimiento sin cuenta |
-| `GET /store/orders`, `/:id` | cliente | `routes/store/orders.js:100-111` | Historial (solo con cuenta) |
+| `GET/POST/PATCH/PUT/DELETE /store/cart…` | opcional (invitado ok) | `modules/cart/store-cart.routes.js:19-27` | Carrito; `POST /combo/:productId` para combos |
+| `POST /store/orders` | opcional (invitado ok, exige nombre y teléfono) | `modules/orders/store-orders.routes.js:65-74` | **Checkout**: convierte el carrito en orden `NEW`, origen `STORE` |
+| `GET /store/orders/track/:token` | token del link | `modules/orders/store-orders.routes.js:90-95` | Seguimiento sin cuenta |
+| `GET /store/orders`, `/:id` | cliente | `modules/orders/store-orders.routes.js:100-111` | Historial (solo con cuenta) |
 
 Los routers de compra (`/cart`, `/orders`, `/delivery`) llevan `requireShopMode`
 (`routes/store/index.js:36-40`): un tenant en modo carta (`storeMode: MENU`) no vende.
@@ -263,17 +263,17 @@ Los routers de compra (`/cart`, `/orders`, `/delivery`) llevan `requireShopMode`
 
 | Regla | Archivo |
 |---|---|
-| **Precio de cada línea** (variante, combo, promo por cantidad, stock) — único lugar | `services/orders/internal/pricing.js:52` (`priceItems`) |
-| Crear orden desde el carrito (o desde `items` en mostrador), costo de envío, seña, token de seguimiento, vaciar carrito | `services/orders/use-cases/create.js:57` |
-| Total del carrito para cotizar envío (reusa `priceItems`) | `services/orders/use-cases/preview.js` |
-| Validación de carrito al agregar (producto del tenant, variante, combo válido, turno de servicio) | `services/cart.js:57`, `:158`; `modules/catalog/combos/combos.service.js`; `shared/service-booking.js` |
-| Qué le falta a una orden para producirse (revisión, método de pago/entrega, dirección, seña/transferencia confirmada) | `services/orders/state.js:279-370` (`moneyBlocker`, `collectBlockers`), `:386` (`evaluateOrder`), `:445` (`assertCanProduce`) |
-| Transiciones de estado permitidas | `services/orders/state.js:414` (`assertTransition`) |
-| Cambio de estado manual: efectos, historial, mail | `services/orders/use-cases/update-status.js:25` |
-| Completar orden: descuenta stock, sella el cobro pendiente, lo registra en caja si está prendida | `services/orders/internal/complete.js` (+ `internal/stock.js`, `internal/payment-ledger.js`) |
-| Cobros (`OrderPayment`) y `paymentStatus` derivado | `services/orders/use-cases/payments.js`, `services/orders/state.js:246` |
-| Revisión de órdenes de la tienda (guard `ORDER_NOT_REVIEWED`) | `services/orders/use-cases/review.js`, `services/orders/state.js:339` |
-| Catálogo de estados y textos (admin, cliente, mail) | `services/orders/statuses.js:45` |
+| **Precio de cada línea** (variante, combo, promo por cantidad, stock) — único lugar | `modules/orders/internal/pricing.js:52` (`priceItems`) |
+| Crear orden desde el carrito (o desde `items` en mostrador), costo de envío, seña, token de seguimiento, vaciar carrito | `modules/orders/use-cases/create.js:57` |
+| Total del carrito para cotizar envío (reusa `priceItems`) | `modules/orders/use-cases/preview.js` |
+| Validación de carrito al agregar (producto del tenant, variante, combo válido, turno de servicio) | `modules/cart/cart.service.js:57`, `:158`; `modules/catalog/combos/combos.service.js`; `shared/service-booking.js` |
+| Qué le falta a una orden para producirse (revisión, método de pago/entrega, dirección, seña/transferencia confirmada) | `modules/orders/state.js:279-370` (`moneyBlocker`, `collectBlockers`), `:386` (`evaluateOrder`), `:445` (`assertCanProduce`) |
+| Transiciones de estado permitidas | `modules/orders/state.js:414` (`assertTransition`) |
+| Cambio de estado manual: efectos, historial, mail | `modules/orders/use-cases/update-status.js:25` |
+| Completar orden: descuenta stock, sella el cobro pendiente, lo registra en caja si está prendida | `modules/orders/internal/complete.js` (+ `internal/stock.js`, `internal/payment-ledger.js`) |
+| Cobros (`OrderPayment`) y `paymentStatus` derivado | `modules/orders/use-cases/payments.js`, `modules/orders/state.js:246` |
+| Revisión de órdenes de la tienda (guard `ORDER_NOT_REVIEWED`) | `modules/orders/use-cases/review.js`, `modules/orders/state.js:339` |
+| Catálogo de estados y textos (admin, cliente, mail) | `modules/orders/statuses.js:45` |
 | Productos, variantes default, cambio de tipo | `modules/catalog/products/products.service.js` (1301 l.), `modules/catalog/products/variants.service.js` |
 | Perfiles de flujo de venta por tenant | `modules/tenants/tenant-profiles.js` |
 
@@ -312,7 +312,7 @@ sequenceDiagram
   C->>S: GET /store/orders/track/:token
 ```
 
-Transiciones permitidas (`services/orders/state.js:28-34`). Los saltos hacia adelante
+Transiciones permitidas (`modules/orders/state.js:28-34`). Los saltos hacia adelante
 están permitidos; salir de `PROCESSING`/`READY`/`COMPLETED` exige que la orden pueda
 producirse (`assertCanProduce`, `state.js:445`).
 
@@ -338,15 +338,15 @@ Orden sugerido, de afuera hacia adentro (≈2 horas):
 1. `app.js` — qué está montado y en qué orden.
 2. `modules/tenants/tenant.middleware.js`, `modules/auth/auth.middleware.js`, `modules/auth/permission.middleware.js`,
    `modules/auth/permissions.js` — quién es el tenant y quién es el usuario.
-3. `routes/store/index.js` → `routes/store/cart.js` → `controllers/cart.js` →
-   `services/cart.js` — el carrito completo.
-4. `routes/store/orders.js` → `controllers/orders.js:279` (`create`) →
-   `services/orders/use-cases/create.js` → `services/orders/internal/pricing.js` — el
+3. `routes/store/index.js` → `modules/cart/store-cart.routes.js` → `modules/cart/cart.controller.js` →
+   `modules/cart/cart.service.js` — el carrito completo.
+4. `modules/orders/store-orders.routes.js` → `modules/orders/orders.controller.js:279` (`create`) →
+   `modules/orders/use-cases/create.js` → `modules/orders/internal/pricing.js` — el
    checkout.
-5. `services/orders/statuses.js` → `services/orders/state.js` →
-   `services/orders/use-cases/update-status.js` → `services/orders/internal/complete.js` —
+5. `modules/orders/statuses.js` → `modules/orders/state.js` →
+   `modules/orders/use-cases/update-status.js` → `modules/orders/internal/complete.js` —
    la vida de la orden.
-6. `routes/orders.js` — lo que hace el panel con las órdenes.
+6. `modules/orders/orders.routes.js` — lo que hace el panel con las órdenes.
 7. `prisma/schema.prisma` — los modelos `Product`, `ProductVariant`, `Cart`, `Order`.
 8. Recién después: `modules/catalog/products/products.service.js` (grande) y los módulos congelados.
 

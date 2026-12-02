@@ -1,5 +1,5 @@
 import { roundMoney } from "../../shared/price.js";
-import { MONEY_EPS } from "../orders/state.js";
+import { MONEY_EPS } from "../../modules/orders/state.js";
 import { ensureSystemCategories } from "./internal/categories.js";
 import { requireOpenSession } from "./internal/session.js";
 import { isCashRegisterOn } from "../../shared/cash-register.js";

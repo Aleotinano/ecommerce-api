@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { readFile } from "node:fs/promises";
 
 const prisma = (await import("../shared/prisma.js")).default;
-const { derivePaymentStatus } = await import("../services/orders/state.js");
+const { derivePaymentStatus } = await import("../modules/orders/state.js");
 const { seedTenants } = await import("./helpers.js");
 
 // El backfill de `20260729180000_add_order_payments` corre UNA vez contra datos

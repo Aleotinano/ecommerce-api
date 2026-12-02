@@ -1,4 +1,4 @@
-import { MONEY_EPS, PAYMENT_SIGN } from "../orders/state.js";
+import { MONEY_EPS, PAYMENT_SIGN } from "../../modules/orders/state.js";
 import { summarizeMovements } from "../cash-register/math.js";
 import { round } from "./utils.js";
 

@@ -1,7 +1,7 @@
 import { UserModel } from "./users.service.js";
-import { CartModel } from "../../services/cart.js";
+import { CartModel } from "../cart/cart.service.js";
 import { DEFAULTS } from "../../config.js";
-import { GUEST_CART_COOKIE, guestCartCookieAttrs } from "../../middleware/guestCart.js";
+import { GUEST_CART_COOKIE, guestCartCookieAttrs } from "../cart/guest-cart.middleware.js";
 import { logger } from "../../shared/logger.js";
 import jwt from "jsonwebtoken";
 

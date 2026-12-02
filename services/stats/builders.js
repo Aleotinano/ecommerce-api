@@ -1,5 +1,5 @@
 import { ORDER_STATUS_KEYS } from "./constants.js";
-import { getStatusMeta } from "../orders/statuses.js";
+import { getStatusMeta } from "../../modules/orders/statuses.js";
 import { getOrderUnits, isCompletedOrder } from "./order-helpers.js";
 import { round } from "./utils.js";
 import { lineSubtotal } from "../../shared/price.js";

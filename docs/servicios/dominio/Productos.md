@@ -66,8 +66,8 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
 
 > [!warning] El subtotal de una línea va SIEMPRE por `lineSubtotal`
 > `shared/price.js` expone `lineSubtotal(price, quantity)` = `roundMoney(price * quantity)`, y hay
-> **nueve** sitios que lo usan: el total de la orden (`services/orders/internal/pricing.js` — el
-> único lugar donde se decide cuánto sale un pedido), cuatro respuestas de `controllers/orders.js`,
+> **nueve** sitios que lo usan: el total de la orden (`modules/orders/internal/pricing.js` — el
+> único lugar donde se decide cuánto sale un pedido), cuatro respuestas de `modules/orders/orders.controller.js`,
 > el Excel, dos acumuladores de estadísticas y el texto de WhatsApp. Mientras `quantity` fue entero
 > daba igual y ninguno redondeaba; con cantidad fraccionada `24000 * 0.136` da
 > `3264.0000000000005`, y si un solo sitio redondeara distinto que el total, los subtotales de una
@@ -83,7 +83,7 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
 > —y la octava que se agregue— lo traigan sin que nadie se acuerde. **Dos cosas que no cubre**: un
 > `select` explícito es una lista cerrada y hay que pedirle los dos campos a mano (ver
 > `modules/catalog/products/variants.service.js`), y los payloads que se arman campo por campo usan `saleUnitLabel()` del
-> helper (`controllers/orders.js`, `controllers/cart.js`, `services/chat/tools.js`,
+> helper (`modules/orders/orders.controller.js`, `modules/cart/cart.controller.js`, `services/chat/tools.js`,
 > `shared/whatsapp-link.js`). **Una regla nueva**: un producto leído por Prisma no se puede reusar como
 > `data` de un write — `update({ data: { ...product } })` explota con "Unknown arg saleUnitLabel".
 

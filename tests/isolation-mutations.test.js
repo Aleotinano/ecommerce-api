@@ -46,7 +46,7 @@ vi.mock("../shared/cloudinary.js", () => ({
 
 const prisma = (await import("../shared/prisma.js")).default;
 const { app } = await import("../app.js");
-const { OrderModel } = await import("../services/orders/index.js");
+const { OrderModel } = await import("../modules/orders/index.js");
 const { seedTenants, seedTenantConfig, loginAs } = await import("./helpers.js");
 
 let acme;

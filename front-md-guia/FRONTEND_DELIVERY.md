@@ -209,7 +209,7 @@ Con el flag prendido, `POST /store/orders` con `fulfillmentMethod: "DELIVERY"` *
 
 **Ojo con el link de Google Maps.** `addressMapsUrl` sigue existiendo y sigue siendo válido, pero un
 link `https://maps.app.goo.gl/aB3xY9` **no contiene coordenadas** — es un acortador con un id opaco.
-El backend no lo resuelve (ver el comentario en `schemas/order.schema.js`), así que ese link **no
+El backend no lo resuelve (ver el comentario en `modules/orders/orders.schema.js`), así que ese link **no
 sirve** para cotizar ni para pasar el guard. Es un dato de contacto, no una ubicación.
 
 Las formas que sí funcionan, en orden de conveniencia:

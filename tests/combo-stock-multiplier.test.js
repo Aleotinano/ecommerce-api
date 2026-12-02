@@ -3,8 +3,8 @@ import request from "supertest";
 import prisma from "../shared/prisma.js";
 import { app } from "../app.js";
 import { seedTenants } from "./helpers.js";
-import { priceItems } from "../services/orders/internal/pricing.js";
-import { GUEST_CART_COOKIE } from "../middleware/guestCart.js";
+import { priceItems } from "../modules/orders/internal/pricing.js";
+import { GUEST_CART_COOKIE } from "../modules/cart/guest-cart.middleware.js";
 
 // El stock de cada componente se validaba para UN combo y recién después se
 // multiplicaba por la cantidad de combos: 3 combos de 2 cookies pasaban con 4

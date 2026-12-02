@@ -23,7 +23,7 @@ const isProd = DEFAULTS.NODE_ENV === "production";
  * invisible hasta el deploy.
  *
  * En desarrollo los atributos NO son fijos: se derivan del `Origin` de cada
- * request, igual que la cookie del carrito de invitado (middleware/guestCart.js).
+ * request, igual que la cookie del carrito de invitado (modules/cart/guest-cart.middleware.js).
  * `Strict` alcanza mientras el panel corra en `localhost:<puerto>` — el puerto no
  * cuenta para SameSite, así que es el mismo site que la API. Pero en cuanto el
  * panel entra desde OTRO site apuntado a la base local —el hostname del Funnel,

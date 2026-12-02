@@ -50,8 +50,8 @@ El carrito de invitado **funciona bien** y no tuvo nada que ver:
 - Medido contra producción con dos cookie jars separados: cada uno recibe su propia identidad
   (`aecbc5bc-…` y `b2e2837a-…`), ve su propio carrito, y el segundo GET reusa su cookie sin
   re-emitirla.
-- El scoping filtra siempre por `{ tenantId, guestId }` (`services/cart.js:10`) y `resolveCartOwner`
-  nunca deja un guestId vacío (`middleware/guestCart.js:53`).
+- El scoping filtra siempre por `{ tenantId, guestId }` (`modules/cart/cart.service.js:10`) y `resolveCartOwner`
+  nunca deja un guestId vacío (`modules/cart/guest-cart.middleware.js:53`).
 
 ---
 

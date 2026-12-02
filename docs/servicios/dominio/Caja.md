@@ -239,7 +239,7 @@ una fila del libro de cobros sea directo), `amount` siempre positivo, y:
 > Cloudinary por ningún lado. Pero si algún día se expone "ver el comprobante desde el movimiento",
 > **ese link no se arma acá**: la URL se emite firmada, con vencimiento, y contra la cuenta de
 > Cloudinary donde el archivo está de verdad (`OrderReceipt.cloudName`, que puede ser la de la
-> plataforma o la del cliente). El único camino es `toPublicReceipt` de `services/orders/receipts.js`,
+> plataforma o la del cliente). El único camino es `toPublicReceipt` de `modules/orders/receipts.js`,
 > que además es **async**. Concatenar una URL a mano da un 404, y persistirla volvería el archivo
 > legible para siempre — que es justo lo que ese diseño evita.
 
@@ -435,7 +435,7 @@ definir "hoy" peleándose con las zonas horarias. Un segundo concepto de día ha
 definición de lo mismo, peor. La contracara es que el archivado **es una función de la caja**: un
 tenant con `cashRegisterEnabled: false` no archiva nada y su tablero se comporta como siempre.
 
-- `close` llama a `archiveTerminalOrders` (`services/orders/archive.js`) **dentro de su
+- `close` llama a `archiveTerminalOrders` (`modules/orders/archive.js`) **dentro de su
   transacción**, con el `closedAt` del turno como sello: si el archivado falla, el turno no puede
   quedar cerrado con sus órdenes todavía dando vueltas en el tablero.
 - `GET /:id` devuelve `orders`: las que ese turno archivó. **Es el historial de órdenes** —"las del

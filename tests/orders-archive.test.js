@@ -2,16 +2,16 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
 
 const prisma = (await import("../shared/prisma.js")).default;
 await import("../app.js");
-const { OrderModel } = await import("../services/orders/index.js");
+const { OrderModel } = await import("../modules/orders/index.js");
 const { CashRegisterModel } = await import("../services/cash-register/index.js");
 const { archiveOrder, summarizeArchivable } = await import(
-  "../services/orders/archive.js"
+  "../modules/orders/archive.js"
 );
-const { TERMINAL_STATUSES } = await import("../services/orders/state.js");
+const { TERMINAL_STATUSES } = await import("../modules/orders/state.js");
 const { seedTenants, seedTenantConfig } = await import("./helpers.js");
 
 // Archivado de órdenes: sacar del tablero lo terminal sin sacarlo de la base, con
-// el TURNO DE CAJA como definición del día. Ver services/orders/archive.js.
+// el TURNO DE CAJA como definición del día. Ver modules/orders/archive.js.
 
 let acme;
 let adminId;

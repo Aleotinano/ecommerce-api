@@ -3,7 +3,7 @@ import { StoreDeliveryController } from "../../controllers/store/delivery.js";
 import { validate } from "../../shared/middleware/validate.js";
 import { storeDeliveryQuote } from "../../schemas/delivery.schema.js";
 import { optionalStoreAuth } from "../../modules/auth/auth.middleware.js";
-import { resolveCartOwner } from "../../middleware/guestCart.js";
+import { resolveCartOwner } from "../../modules/cart/guest-cart.middleware.js";
 
 export const storeDeliveryRouter = Router();
 

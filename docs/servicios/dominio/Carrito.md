@@ -9,7 +9,7 @@ lado: backend
 
 ## Propósito
 Carrito por `userId` (usuario logueado) **o** por `guestId` (cookie de invitado, sin login — ver
-`middleware/guestCart.js`), mutuamente excluyentes. Ítems identificados por
+`modules/cart/guest-cart.middleware.js`), mutuamente excluyentes. Ítems identificados por
 `productId` + `variantId` (este último `null` solo para líneas COMBO). Lo consume y vacía [[Órdenes]]
 al crear la orden desde el carrito — el checkout exige estar logueado (ver "Carrito de invitado"
 abajo).
@@ -53,12 +53,12 @@ Fuente: `prisma/schema.prisma` (modelos `Cart`, `CartItem`).
 
 Implementado end-to-end (commit `4fba8fd`) para permitir agregar al carrito sin loguearse:
 
-- **`middleware/guestCart.js`** (montado en `routes/store/cart.js`, junto con `optionalStoreAuth` en
+- **`modules/cart/guest-cart.middleware.js`** (montado en `modules/cart/store-cart.routes.js`, junto con `optionalStoreAuth` en
   vez de `verifyStoreToken`): si no hay sesión, emite/lee una cookie `guestId` y arma `req.cartOwner =
   { guestId }`; si hay sesión, `req.cartOwner = { userId }`. El endpoint delega en `CartModel` con lo
   que venga, sin distinguir lógica de negocio entre ambos casos salvo el merge (abajo).
 - **Merge al loguearse**: `CartModel.mergeGuestCartIntoUser({ tenantId, userId, guestId })`
-  (`services/cart.js:252-311`), invocado desde `modules/auth/store-auth.controller.js` en el login del storefront
+  (`modules/cart/cart.service.js:252-311`), invocado desde `modules/auth/store-auth.controller.js` en el login del storefront
   — fusiona las líneas del carrito de invitado al carrito del usuario (suma cantidades clampeadas a
   stock disponible; si hay conflicto en la selección de un mismo combo, se queda con la del usuario
   logueado) y borra el carrito de invitado.
@@ -66,13 +66,13 @@ Implementado end-to-end (commit `4fba8fd`) para permitir agregar al carrito sin 
   acepta `guestId`. Un invitado tiene que loguearse (disparando el merge de arriba) antes de poder
   pasar su carrito a una orden; no existe un checkout 100% anónimo.
 - **`TenantConfig.allowCartGuest` no tiene ningún efecto real**: el flag existe en el schema y en
-  `modules/tenants/tenant-config.schema.js`, pero `middleware/guestCart.js` nunca lo lee — el carrito de
+  `modules/tenants/tenant-config.schema.js`, pero `modules/cart/guest-cart.middleware.js` nunca lo lee — el carrito de
   invitado está siempre activo para cualquier tenant, sin importar el valor del flag (ver Deuda
   técnica).
 
 ## Endpoints
 
-### `routes/store/cart.js` (auth `optionalStoreAuth` + `resolveCartOwner`, admite invitado)
+### `modules/cart/store-cart.routes.js` (auth `optionalStoreAuth` + `resolveCartOwner`, admite invitado)
 El carrito solo existe en la tienda. El `/cart` del panel (`routes/cart.js`) se borró el 2026-12-01:
 el panel no lo usaba (el mostrador manda `items` explícitos) y era la puerta por la que un token de
 cliente entraba a rutas del panel.
@@ -111,7 +111,7 @@ Etiquetas por tipo de acción — ver convención en [[App]].
   SQL de la migración (no en `schema.prisma`) — un futuro `prisma db pull`/`migrate diff` no lo va a
   ver reflejado en el datamodel y podría tratarlo como drift. Documentado con comentario en
   `schema.prisma` junto a `CartItem`; si se automatiza algún proceso de diffing, revisar este caso.
-- `[bug]` `TenantConfig.allowCartGuest` no tiene ningún efecto real: `middleware/guestCart.js` nunca
+- `[bug]` `TenantConfig.allowCartGuest` no tiene ningún efecto real: `modules/cart/guest-cart.middleware.js` nunca
   lo lee, así que el carrito de invitado queda siempre activo para cualquier tenant, incluso uno que
   lo configuró en `false`. Corregirlo implica leer el flag en `guestCart.js` y devolver
   `401`/forzar login cuando esté desactivado.

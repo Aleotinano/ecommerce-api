@@ -12,12 +12,12 @@ const selectionKey = (s) => `${s.productId}::${s.variantId ?? ""}`;
  * (`ComboAllowedCategory`, min/maxQty = TOTAL DEL GRUPO, con miembros explícitos
  * opcionales — sin miembros, toda la categoría). El mínimo de cada grupo se exige
  * SIEMPRE, aunque la selección no incluya nada de esa categoría. Compartido por
- * `services/cart.js` (agregar al carrito) y `services/orders/internal/pricing.js` (`priceItems`,
+ * `modules/cart/cart.service.js` (agregar al carrito) y `modules/orders/internal/pricing.js` (`priceItems`,
  * al pasar a orden) para no duplicar la regla.
  *
  * Cada componente elegido es un producto PRODUCTO de la whitelist (nunca COMBO — sin
  * anidamiento). `variantId` es opcional en la selección: si no viene, se resuelve la
- * variante principal (`isDefault`) del componente, igual que en `services/cart.js`.
+ * variante principal (`isDefault`) del componente, igual que en `modules/cart/cart.service.js`.
  *
  * @param {object} p
  * @param {object} p.tx            cliente de transacción de Prisma

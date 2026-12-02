@@ -1,7 +1,7 @@
 import nodemailer from "nodemailer";
 import { DEFAULTS } from "../config.js";
 import { logger } from "./logger.js";
-import { getStatusMeta } from "../services/orders/statuses.js";
+import { getStatusMeta } from "../modules/orders/statuses.js";
 
 const log = logger.child({ module: "mailer" });
 
@@ -51,7 +51,7 @@ export async function sendMail({ to, subject, html, text }) {
 }
 
 export function buildOrderStatusEmail({ orderId, status, tenantName }) {
-  // La copy sale del catálogo de estados (services/orders/statuses.js), que es el
+  // La copy sale del catálogo de estados (modules/orders/statuses.js), que es el
   // único lugar donde un estado tiene nombre. La tabla que vivía acá era una de
   // las cinco copias que había que acordarse de actualizar al agregar un estado.
   const copy = getStatusMeta(status).email;

@@ -30,7 +30,7 @@ const envShape = z.object({
   // MercadoPago. OPCIONALES: la integración existe pero hoy no la usa ningún
   // tenant — todos cobran en efectivo o por transferencia, que es un flujo
   // enteramente manual (ver `paymentConfirmedById` en el schema de Prisma y
-  // MANUAL_CHANNELS en schemas/order.schema.js). Sin `ACCESS_TOKEN` el módulo
+  // MANUAL_CHANNELS en modules/orders/orders.schema.js). Sin `ACCESS_TOKEN` el módulo
   // queda inactivo y la app arranca igual; sólo falla el request que intente
   // crear una preferencia, con `MERCADOPAGO_NOT_CONFIGURED` (503).
   //

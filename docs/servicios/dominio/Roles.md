@@ -55,7 +55,7 @@ la pantalla de Despacho y los endpoints que usa, estén en `/orders` o en `/cour
 - **Login del panel** (`UserModel.login`): entran los `PANEL_ROLES`. Una cuenta desactivada no entra
   (403 `ACCOUNT_DISABLED`), y solo lo dice con la contraseña correcta — si no, confirmaría que la
   cuenta existe.
-- Los chequeos inline que quedaban (`controllers/orders.js#getById`, `modules/catalog/products/products.controller.js#getAll`)
+- Los chequeos inline que quedaban (`modules/orders/orders.controller.js#getById`, `modules/catalog/products/products.controller.js#getAll`)
   usan `can(role, …)`.
 
 ## Modelo de datos
@@ -120,7 +120,7 @@ todo lo de abajo filtra con ese id, nunca con uno que venga en el request.
 | POST | `/me/deliveries/:id/retry` | «Reintentar al final» (de su vuelta) |
 | POST | `/me/deliveries/:id/postpone` | «Dejar para la próxima» |
 
-- **Reusan los casos de uso del panel** (`services/orders/use-cases/delivery.js`) con un `actor`:
+- **Reusan los casos de uso del panel** (`modules/orders/use-cases/delivery.js`) con un `actor`:
   `staffActor(userId)` o `courierActor({ courierId, userId })`. El del repartidor agrega `courierId` al
   `where` (después del `FOR UPDATE`, así una reasignación que termina mientras espera ya se ve) y sella
   la entrega con `deliveredBy: "COURIER"`, `deliveredById: null` —el CHECK `Order_delivered_check` lo

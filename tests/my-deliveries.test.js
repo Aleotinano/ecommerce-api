@@ -3,7 +3,7 @@ import request from "supertest";
 import prisma from "../shared/prisma.js";
 import { app } from "../app.js";
 import { hashPassword } from "../shared/password.js";
-import { OrderModel } from "../services/orders/index.js";
+import { OrderModel } from "../modules/orders/index.js";
 import { seedTenants, seedTenantConfig, cookieFor } from "./helpers.js";
 
 // «Mis envíos»: lo que el repartidor logueado ve y hace. Lo que más importa acá es

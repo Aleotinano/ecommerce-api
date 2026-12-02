@@ -33,7 +33,7 @@ tostado *es* 1 pan + 150 g de queso + 150 g de jamón. Con esa composición carg
 un tostado descuenta los insumos solo, sin que nadie cargue nada.
 
 El evento que lo dispara ya existe y ya hace exactamente el mismo trabajo para el stock de
-producto: el pasaje de la orden a `COMPLETED` **[hoy]** (`services/orders/use-cases/update-status.js`). No
+producto: el pasaje de la orden a `COMPLETED` **[hoy]** (`modules/orders/use-cases/update-status.js`). No
 hay que inventar un momento nuevo ni un job: hay que colgarse del que ya está.
 
 **Lo que este módulo NO es.** No es control de proveedores, no es órdenes de compra, no es
@@ -213,14 +213,14 @@ consulta pregunte "¿este de qué lado está?".
 El punto es único y ya existe. Al completar una orden, el servicio ya resuelve las líneas que
 representan consumo real y las descuenta en la misma transacción:
 
-- `services/orders/use-cases/update-status.js` — `stockLines` **[hoy]**: para un combo, sus hijos (los
+- `modules/orders/use-cases/update-status.js` — `stockLines` **[hoy]**: para un combo, sus hijos (los
   componentes elegidos); para una línea normal, ella misma. **Es exactamente la lista que
   necesita el consumo de insumos**, sin tocarla.
-- `services/orders/use-cases/update-status.js` — la `$transaction` del `COMPLETED` **[hoy]**. El descuento
+- `modules/orders/use-cases/update-status.js` — la `$transaction` del `COMPLETED` **[hoy]**. El descuento
   de insumos entra acá, al lado de `decrementLineStock`.
-- `services/orders/internal/stock.js` — `decrementLineStock` **[hoy]** es el modelo a imitar:
+- `modules/orders/internal/stock.js` — `decrementLineStock` **[hoy]** es el modelo a imitar:
   `updateMany` condicional atómico, que es lo que cierra la sobreventa por carrera.
-- `services/orders/use-cases/update-status.js` — la invalidación del cache del catálogo **[hoy]**, que solo hace
+- `modules/orders/use-cases/update-status.js` — la invalidación del cache del catálogo **[hoy]**, que solo hace
   falta tocar si algún día el stock del producto pasa a derivarse de los insumos.
 
 ```mermaid

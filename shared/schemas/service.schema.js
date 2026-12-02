@@ -3,7 +3,7 @@ import { z } from "zod";
 // Turno de una línea de SERVICIO: `{ date: "YYYY-MM-DD", time: "HH:MM",
 // recipientName? }`. Exportado suelto porque lo usan tres entradas: el carrito
 // (`cartItemBody`), la creación de orden con ítems del admin (`orderCreate`) y la
-// revisión (`orderReview`), schemas/order.schema.js.
+// revisión (`orderReview`), modules/orders/orders.schema.js.
 //
 // Acá solo se valida la FORMA. Si el producto es un servicio, si pide destinatario o
 // si la fecha ya pasó lo decide `resolveServiceBooking` (shared/service-booking.js),

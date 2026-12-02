@@ -1,10 +1,10 @@
-import { OrderModel } from "../services/orders/index.js";
-import { courierActor } from "../services/orders/use-cases/delivery.js";
+import { OrderModel } from "../modules/orders/index.js";
+import { courierActor } from "../modules/orders/use-cases/delivery.js";
 import {
   collectionOf,
   deliveryStateOf,
-} from "../services/orders/delivery-state.js";
-import { paymentSummary } from "../services/orders/state.js";
+} from "../modules/orders/delivery-state.js";
+import { paymentSummary } from "../modules/orders/state.js";
 import { mapsLinkFor } from "../shared/whatsapp-link.js";
 
 // Lo que el repartidor necesita de un pedido para llevarlo y cobrarlo, y nada

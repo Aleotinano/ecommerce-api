@@ -1,9 +1,9 @@
 import { quoteForTenant } from "../../services/delivery/quote.js";
-import { OrderModel } from "../../services/orders/index.js";
+import { OrderModel } from "../../modules/orders/index.js";
 
 export class StoreDeliveryController {
   // Sin auth obligatoria: el checkout de invitado tiene que poder cotizar
-  // igual que uno logueado (routes/store/orders.js acepta el mismo tipo de checkout).
+  // igual que uno logueado (modules/orders/store-orders.routes.js acepta el mismo tipo de checkout).
   //
   // El subtotal NUNCA viaja en el body: se lee del carrito real del dueño
   // resuelto (`resolveCartOwner`) y se pricea server-side con la misma

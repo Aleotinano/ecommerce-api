@@ -3,14 +3,14 @@ import request from "supertest";
 
 const prisma = (await import("../shared/prisma.js")).default;
 const { app } = await import("../app.js");
-const { OrderModel } = await import("../services/orders/index.js");
-const { CartModel } = await import("../services/cart.js");
-const { evaluateOrder } = await import("../services/orders/state.js");
+const { OrderModel } = await import("../modules/orders/index.js");
+const { CartModel } = await import("../modules/cart/cart.service.js");
+const { evaluateOrder } = await import("../modules/orders/state.js");
 const { seedTenants, seedTenantConfig, loginAs } = await import("./helpers.js");
 
 // Antes ("orders-auto-advance.test.js"), una orden entraba sola a PROCESSING
 // en cuanto se cumplían sus condiciones. Eso se apagó: `evaluateOrder` ahora
-// devuelve `nextStatus: null` siempre (services/orders/state.js), porque
+// devuelve `nextStatus: null` siempre (modules/orders/state.js), porque
 // competía con la revisión POR BLOQUE del panel — si confirmar «Entrega»
 // dejaba la orden sin blockers, saltaba a PROCESSING antes de poder confirmar
 // «Pedido», y el segundo POST /review moría con ORDER_NOT_NEW (409).

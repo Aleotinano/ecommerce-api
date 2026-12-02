@@ -183,7 +183,7 @@ admin, que ya trae el cálculo y el badge; hasta acá no tenía de dónde sacar 
 - **Lo edita el tenant**, a diferencia del flujo de venta: es su tolerancia
   operativa, cambia con la temporada, y un umbral mal puesto **no traba ninguna venta** — solo
   cambia un color. Va por el `PATCH /tenant-config/:tenantId` de siempre, no por un endpoint propio.
-- **Las claves se validan contra `ORDER_STATUS_CODES`** (`services/orders/statuses.js`, la misma fuente
+- **Las claves se validan contra `ORDER_STATUS_CODES`** (`modules/orders/statuses.js`, la misma fuente
   que sirve `GET /order-statuses`): un código que no existe se rechaza con 400 en vez de guardarse y
   no pintar nunca nada. Se aceptan los cinco, incluidos los terminales.
 - **`warn < late`** es invariante del umbral, con `.strict()` sobre el objeto: una clave desconocida

@@ -4,10 +4,10 @@ import { createError } from "../../shared/error.js";
  * Perfiles de flujo de venta: el "kit de arranque" de la configuración de un
  * tenant nuevo.
  *
- * El motor de estados (`services/orders/state.js`) ya sabe producir contra
+ * El motor de estados (`modules/orders/state.js`) ya sabe producir contra
  * entrega, contra transferencia adelantada o contra seña — la regla de dinero es
  * una sola y sale de estos parámetros. Lo que faltaba era poder decir, por
- * tenant, QUÉ métodos acepta: hasta ahora los enums de `schemas/order.schema.js`
+ * tenant, QUÉ métodos acepta: hasta ahora los enums de `modules/orders/orders.schema.js`
  * valían para todos, así que una pastelería que solo cobra contra entrega igual
  * aceptaba una orden por transferencia y nadie la rechazaba.
  *

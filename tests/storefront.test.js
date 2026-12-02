@@ -250,7 +250,7 @@ describe("storefront guest cart (no auth)", () => {
 
   // Con el storefront en `<slug>.localhost:3000` y el backend en `localhost`, el
   // browser ve dos "sites" distintos: con SameSite=Lax la cookie no vuelve nunca
-  // y el carrito de invitado se vacía en cada request. Ver middleware/guestCart.js.
+  // y el carrito de invitado se vacía en cada request. Ver modules/cart/guest-cart.middleware.js.
   it("bajo un subdominio de localhost la cookie de guest sale SameSite=None; Secure", async () => {
     const res = await request(app)
       .post(`/store/cart/${productId}`)

@@ -82,7 +82,7 @@ opcional en el **body** (solo si el producto es VARIANTE).
 | PATCH | `/cart/:variantId` | `/cart/:productId` | `{ variantId? }` |
 | POST | `/cart/combo/:variantId` | `/cart/combo/:productId` | ver [FRONTEND_COMBOS.md](FRONTEND_COMBOS.md) |
 
-Aplica a **ambas apps**: `routes/cart.js` (Panel Admin) y `routes/store/cart.js` (Storefront).
+Aplica a **ambas apps**: `routes/cart.js` (Panel Admin) y `modules/cart/store-cart.routes.js` (Storefront).
 
 > [!warning] `PATCH` (restar 1 unidad) no es simétrico con `POST`
 > Si un producto VARIANTE tiene dos líneas activas en el carrito (ej. remera roja + remera azul),

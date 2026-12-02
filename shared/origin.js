@@ -1,6 +1,6 @@
 // Orígenes de desarrollo local. Vive acá y no dentro de shared/middleware/cors.js porque
 // lo consultan dos lugares que TIENEN que coincidir: el bypass de CORS y los
-// atributos de la cookie del carrito de invitado (middleware/guestCart.js). Si
+// atributos de la cookie del carrito de invitado (modules/cart/guest-cart.middleware.js). Si
 // uno acepta un origen que el otro considera ajeno, el catálogo carga pero el
 // carrito se vacía solo, que es el peor de los dos síntomas: parece intermitente.
 //

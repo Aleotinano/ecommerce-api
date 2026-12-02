@@ -16,7 +16,7 @@ const deliveryTier = z.object({
     .min(0, "El precio no puede ser negativo"),
 });
 
-// Mismas cotas que fulfillmentFields.addressLat/Lng en schemas/order.schema.js.
+// Mismas cotas que fulfillmentFields.addressLat/Lng en modules/orders/orders.schema.js.
 const coords = {
   lat: z.coerce
     .number({ required_error: "La latitud es requerida", invalid_type_error: "La latitud debe ser un número" })
@@ -41,7 +41,7 @@ export const deliveryQuote = z.object({
 
 // Cotización pública del storefront: el subtotal se lee SIEMPRE del carrito
 // server-side (controllers/store/delivery.js), nunca del body — mismo criterio
-// que `rejectExplicitItems` en routes/store/orders.js: un campo que el cliente
+// que `rejectExplicitItems` en modules/orders/store-orders.routes.js: un campo que el cliente
 // no puede fijar se RECHAZA, no se ignora en silencio.
 export const storeDeliveryQuote = z.object(coords).strict();
 

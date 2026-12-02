@@ -2,8 +2,8 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
 import prisma from "../shared/prisma.js";
 import { app } from "../app.js";
-import { OrderModel } from "../services/orders/index.js";
-import { CartModel } from "../services/cart.js";
+import { OrderModel } from "../modules/orders/index.js";
+import { CartModel } from "../modules/cart/cart.service.js";
 import { seedTenants, seedTenantConfig, cookieFor } from "./helpers.js";
 
 let acme;

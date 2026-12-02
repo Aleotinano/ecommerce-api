@@ -4,9 +4,9 @@ import prisma from "../shared/prisma.js";
 import { app } from "../app.js";
 import { ProductModel } from "../modules/catalog/products/products.service.js";
 import { CategoryModel } from "../modules/catalog/categories/categories.service.js";
-import { CartModel } from "../services/cart.js";
+import { CartModel } from "../modules/cart/cart.service.js";
 import { validateComboSelection } from "../modules/catalog/combos/combos.service.js";
-import { OrderModel } from "../services/orders/index.js";
+import { OrderModel } from "../modules/orders/index.js";
 import { buildToolContext } from "../services/chat/tools.js";
 import { seedTenants, cookieFor, bearerFor } from "./helpers.js";
 

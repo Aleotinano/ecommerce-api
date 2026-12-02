@@ -8,8 +8,8 @@ lado: backend
 # Direcciones (libreta del cliente)
 
 > [!note] Implementado (backend)
-> Modelo `UserAddress`, migración `20260727120000_add_user_address`, `schemas/address.schema.js`,
-> `services/addresses.js`, `controllers/store/addresses.js`, `routes/store/addresses.js`. Tests en
+> Modelo `UserAddress`, migración `20260727120000_add_user_address`, `modules/addresses/addresses.schema.js`,
+> `modules/addresses/addresses.service.js`, `modules/addresses/store-addresses.controller.js`, `modules/addresses/store-addresses.routes.js`. Tests en
 > `tests/addresses.test.js` + dos casos cross-tenant en `tests/isolation.test.js`.
 
 ## Para qué existe

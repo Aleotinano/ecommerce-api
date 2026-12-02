@@ -3,8 +3,8 @@ import request from "supertest";
 
 const prisma = (await import("../shared/prisma.js")).default;
 const { app } = await import("../app.js");
-const { OrderModel } = await import("../services/orders/index.js");
-const { CartModel } = await import("../services/cart.js");
+const { OrderModel } = await import("../modules/orders/index.js");
+const { CartModel } = await import("../modules/cart/cart.service.js");
 const { seedTenants, seedTenantConfig, loginAs } = await import("./helpers.js");
 
 // El libro de cobros: una fila por cobro, con vía y monto. `paymentStatus` deja de
@@ -276,7 +276,7 @@ describe("las confirmaciones escriben en el mismo libro", () => {
       tenantId: acme.id,
       orderId: order.id,
     }).then(async (o) => {
-      const { evaluateOrder } = await import("../services/orders/state.js");
+      const { evaluateOrder } = await import("../modules/orders/state.js");
       return evaluateOrder(o);
     });
 

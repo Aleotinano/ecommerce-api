@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { pickDeliveryTier, quoteDelivery } from "../services/delivery/pricing.js";
 
 // El motor es puro: recibe config + escalones ya cargados y decide. Corre sin
-// base, igual que services/orders/state.js.
+// base, igual que modules/orders/state.js.
 
 const ORIGIN = { deliveryOriginLat: -34.6083, deliveryOriginLng: -58.3712 };
 const TIERS = [

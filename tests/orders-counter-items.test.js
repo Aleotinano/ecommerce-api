@@ -11,8 +11,8 @@ import request from "supertest";
 import prisma from "../shared/prisma.js";
 import { app } from "../app.js";
 import { ProductModel } from "../modules/catalog/products/products.service.js";
-import { CartModel } from "../services/cart.js";
-import { OrderModel } from "../services/orders/index.js";
+import { CartModel } from "../modules/cart/cart.service.js";
+import { OrderModel } from "../modules/orders/index.js";
 import { seedTenants, seedTenantConfig, bearerFor, cookieFor } from "./helpers.js";
 
 let acme;

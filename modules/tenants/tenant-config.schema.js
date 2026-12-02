@@ -4,7 +4,7 @@ import { isHttpUrl } from "../../shared/url.js";
 // El catálogo de estados es un módulo PURO (sin DB ni red), así que importarlo
 // desde un schema no arrastra nada. Es la misma fuente que sirve
 // `GET /order-statuses`, que es contra lo que el panel arma el formulario de SLA.
-import { ORDER_STATUS_CODES } from "../../services/orders/statuses.js";
+import { ORDER_STATUS_CODES } from "../orders/statuses.js";
 // Ídem: `shifts.js` es puro. Es la misma fuente de la que sale el turno al abrir la
 // caja, así que el horario que se guarda acá y el que se lee allá no pueden diferir.
 import { CASH_SHIFTS, toMinutes } from "../../services/cash-register/shifts.js";
@@ -493,7 +493,7 @@ const updateTenantConfigObject = z
     // El mapa es PARCIAL a propósito: un estado ausente no se pinta, y `null` o
     // `{}` dejan el tablero entero neutro. El reloj se mide desde
     // `statusChangedAt` (la última transición), que el listado del backoffice
-    // devuelve por fila — ver controllers/orders.js.
+    // devuelve por fila — ver modules/orders/orders.controller.js.
     //
     // Lo edita el tenant, a diferencia de los campos de flujo de venta: es su
     // tolerancia operativa, y un umbral mal puesto no traba ninguna venta, solo

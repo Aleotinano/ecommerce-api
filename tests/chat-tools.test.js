@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import prisma from "../shared/prisma.js";
 import { seedTenants } from "./helpers.js";
 import { buildToolContext } from "../services/chat/tools.js";
-import { OrderModel } from "../services/orders/index.js";
+import { OrderModel } from "../modules/orders/index.js";
 import { AUTHENTICATED_TOOLS } from "../shared/llm/tools/schema.js";
 
 let acme;

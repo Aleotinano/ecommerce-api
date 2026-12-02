@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
 import prisma from "../shared/prisma.js";
 import { app } from "../app.js";
-import { CartModel } from "../services/cart.js";
+import { CartModel } from "../modules/cart/cart.service.js";
 import { seedTenants, seedTenantConfig, bearerFor } from "./helpers.js";
 
 let acme;

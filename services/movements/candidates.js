@@ -6,7 +6,7 @@
  * ciegas.
  */
 import prisma from "../../shared/prisma.js";
-import { MONEY_EPS, paymentSummary } from "../orders/state.js";
+import { MONEY_EPS, paymentSummary } from "../../modules/orders/state.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 // El cliente transfiere después de pedir, casi nunca antes. La hora de margen hacia

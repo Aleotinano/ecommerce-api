@@ -11,8 +11,8 @@ import request from "supertest";
 
 const prisma = (await import("../shared/prisma.js")).default;
 const { app } = await import("../app.js");
-const { OrderModel } = await import("../services/orders/index.js");
-const { CartModel } = await import("../services/cart.js");
+const { OrderModel } = await import("../modules/orders/index.js");
+const { CartModel } = await import("../modules/cart/cart.service.js");
 const { seedTenants, seedTenantConfig, loginAs } = await import("./helpers.js");
 
 /**

@@ -12,8 +12,8 @@ import prisma from "./shared/prisma.js";
 import { closeRedis } from "./shared/redis.js";
 
 // rutas
-import { ordersRouter } from "./routes/orders.js";
-import { orderStatusesRouter } from "./routes/order-statuses.js";
+import { ordersRouter } from "./modules/orders/orders.routes.js";
+import { orderStatusesRouter } from "./modules/orders/order-statuses.routes.js";
 import { productosRouter } from "./modules/catalog/products/products.routes.js";
 import { variantRouter } from "./modules/catalog/products/variants.routes.js";
 import { staffRouter } from "./modules/staff/staff.routes.js";

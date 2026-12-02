@@ -26,8 +26,8 @@ import { pathToFileURL } from "node:url";
 import prisma from "../shared/prisma.js";
 import { closeRedis } from "../shared/redis.js";
 import { roundMoney } from "../shared/price.js";
-import { CartModel } from "../services/cart.js";
-import { OrderModel } from "../services/orders/index.js";
+import { CartModel } from "../modules/cart/cart.service.js";
+import { OrderModel } from "../modules/orders/index.js";
 import { CashRegisterModel } from "../services/cash-register/index.js";
 import { elegirVariantes } from "./lib/seed-helpers.js";
 

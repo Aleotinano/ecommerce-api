@@ -34,7 +34,7 @@ const CONTINUOUS_SALE_UNITS = ["KG", "LITER", "METER"];
 export const QUANTITY_DECIMALS = 3;
 
 /**
- * Medio gramo. Gemelo de `MONEY_EPS` (services/orders/state.js) y por el mismo motivo:
+ * Medio gramo. Gemelo de `MONEY_EPS` (modules/orders/state.js) y por el mismo motivo:
  * es tolerancia de `Float`, no una regla de negocio. Sin esto, un 2.9999999999999996
  * armado de sumar 1,5 + 1,5 pierde el escalón de promo de "3 o más".
  */

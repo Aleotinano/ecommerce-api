@@ -88,7 +88,7 @@ cadete ya salida, porque hasta ahí asignar y salir eran el mismo instante).
 
 ## El estado de reparto se DERIVA
 
-`services/orders/delivery-state.js` (puro, sin base). No es una columna ni un `OrderStatus`: la orden
+`modules/orders/delivery-state.js` (puro, sin base). No es una columna ni un `OrderStatus`: la orden
 sigue `READY` mientras viaja.
 
 ```

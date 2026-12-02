@@ -5,8 +5,8 @@ import {
   ORDER_STATUS_CODES,
   getStatusMeta,
   listPublicStatuses,
-} from "../services/orders/statuses.js";
-import { ORDER_TRANSITIONS } from "../services/orders/state.js";
+} from "../modules/orders/statuses.js";
+import { ORDER_TRANSITIONS } from "../modules/orders/state.js";
 
 /**
  * El catálogo es el único lugar donde un estado tiene nombre, así que lo que se

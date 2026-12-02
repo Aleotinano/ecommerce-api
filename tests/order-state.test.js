@@ -8,7 +8,7 @@ import {
   expectedByChannel,
   paymentSummary,
   pendingByChannel,
-} from "../services/orders/state.js";
+} from "../modules/orders/state.js";
 
 // El motor es puro: recibe la orden ya cargada y devuelve datos. Por eso todo
 // este archivo corre sin base — que es justamente el punto de haberlo separado
@@ -44,7 +44,7 @@ describe("evaluateOrder — qué le falta a la orden", () => {
 
     expect(blockers).toEqual([]);
     expect(canProduce).toBe(true);
-    // El avance a producción ya no se automatiza (services/orders/state.js,
+    // El avance a producción ya no se automatiza (modules/orders/state.js,
     // docblock de evaluateOrder): `canProduce: true` habilita el botón del
     // panel, pero nadie mueve `status` sin que una persona lo pida.
     expect(nextStatus).toBe(null);

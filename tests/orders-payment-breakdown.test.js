@@ -3,7 +3,7 @@ import request from "supertest";
 
 const prisma = (await import("../shared/prisma.js")).default;
 const { app } = await import("../app.js");
-const { OrderModel } = await import("../services/orders/index.js");
+const { OrderModel } = await import("../modules/orders/index.js");
 const { seedTenants, seedTenantConfig, loginAs } = await import("./helpers.js");
 
 // El bloque de cobro de la card del panel:
@@ -12,7 +12,7 @@ const { seedTenants, seedTenantConfig, loginAs } = await import("./helpers.js");
 //   ├ Transferencia  $18.000   [comprobante] [Confirmar]
 //   └ Efectivo       $10.300    Abona con $20.000 → vuelto $9.700  [Confirmar]
 //
-// Todo eso sale de `payment` (services/orders/state.js) y tiene que poder pintarse
+// Todo eso sale de `payment` (modules/orders/state.js) y tiene que poder pintarse
 // DESDE EL LISTADO, sin una llamada por orden a `/orders/:id/payments`.
 
 const TOTAL = 28300;

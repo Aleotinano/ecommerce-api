@@ -3,7 +3,7 @@ import { roundMoney } from "../../shared/price.js";
 import { STALE_SESSION_HOURS } from "./internal/constants.js";
 
 /** Aritmética pura de la caja: recibe movimientos cargados y devuelve números, sin
- * tocar la base. Se testea sin Postgres, igual que `services/orders/state.js`. */
+ * tocar la base. Se testea sin Postgres, igual que `modules/orders/state.js`. */
 
 /** Signo por tipo (`amount` guardado es SIEMPRE positivo). Un test lee el schema y
  * verifica que este mapa cubra TODO el enum `CashMovementType`. */

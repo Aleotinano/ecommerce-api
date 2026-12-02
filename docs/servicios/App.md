@@ -60,13 +60,13 @@ Dentro de "Deuda técnica" cada ítem se etiqueta por **tipo de acción**, para 
 - [[Variantes]] — variantes de `PRODUCTO` (atributos flexibles por tenant, stock, SKU único por tenant;
   siempre hay al menos una — la default). `modules/catalog/products/variants.service.js`.
 - [[Carrito]] — carrito por `userId` o por `guestId` (invitado sin login), ítems por `productId`
-  (+ `variantId`, null solo para COMBO). `services/cart.js`.
+  (+ `variantId`, null solo para COMBO). `modules/cart/cart.service.js`.
 - [[Órdenes]] — creación de orden desde el carrito (con o sin cuenta), máquina de estados y libro de
   cobros (`OrderPayment`: una fila por cobro, con vía y monto; `paymentStatus` se deriva de ahí).
-  `services/orders/` (fachada `index.js` + use-cases) + `services/orders/state.js` (motor puro: transiciones, `blockers`, resumen de
+  `services/orders/` (fachada `index.js` + use-cases) + `modules/orders/state.js` (motor puro: transiciones, `blockers`, resumen de
   dinero y avance automático a `PROCESSING`).
 - [[Direcciones]] — libreta de direcciones del cliente del storefront (`UserAddress`), desacoplada de la
-  orden: el checkout copia los campos como snapshot. `services/addresses.js`, `controllers/store/addresses.js`.
+  orden: el checkout copia los campos como snapshot. `modules/addresses/addresses.service.js`, `modules/addresses/store-addresses.controller.js`.
 - **Promos** — descuento por cantidad (escalones `minQty` → `%`) aplicado al pricear.
   `modules/catalog/discounts/discounts.service.js`. *(sin doc de dominio todavía)*
 - [[MercadoPago]] — integración de pagos (preferencias, webhook, `paymentStatus`). `services/mercadopago.js`.
@@ -75,7 +75,7 @@ Dentro de "Deuda técnica" cada ítem se etiqueta por **tipo de acción**, para 
 - [[Roles]] — roles fijos Admin/Encargado/Cajero/Repartidor, el mapa único de permisos
   (`modules/auth/permissions.js`, `modules/auth/permission.middleware.js`) y «Personal» (`modules/staff/staff.service.js`, `/staff`).
 - [[Despacho]] — vueltas por cadete, entrega separada de la rendición, la diferencia de rendición en
-  caja. `services/orders/delivery-state.js`, `use-cases/delivery.js`, `use-cases/settlement.js`.
+  caja. `modules/orders/delivery-state.js`, `use-cases/delivery.js`, `use-cases/settlement.js`.
 - [[TenantConfig]] — configuración por tenant. Dos clases de campo: lo que edita el tenant (branding,
   contacto, SEO, políticas, tema, WhatsApp) y lo que configuramos nosotros (el flujo de venta).
   `modules/tenants/tenant-config.service.js`.
@@ -90,11 +90,11 @@ Dentro de "Deuda técnica" cada ítem se etiqueta por **tipo de acción**, para 
 - [[Chat de tienda]] — asistente conversacional del storefront con tools sobre el catálogo. `services/chat/*`.
 - [[WhatsApp]] — webhook de WhatsApp Business (Meta Graph API), resolución de tenant por número. `services/whatsapp/*`.
 - [[Combos]] — productos compuestos de otros productos, el cliente arma su propio combo eligiendo
-  entre productos permitidos. `modules/catalog/combos/combos.service.js`, `modules/catalog/products/products.service.js`, `services/cart.js`,
+  entre productos permitidos. `modules/catalog/combos/combos.service.js`, `modules/catalog/products/products.service.js`, `modules/cart/cart.service.js`,
   `services/orders/`. Ver también [[mesa dulce demo]].
 - [[Servicios]] — productos que se venden como turno (peluquería canina, peluquería, catering):
   `type = "SERVICIO"`, precio por variante, sin stock, y cada línea del pedido lleva día, hora y para
-  quién. `shared/service-booking.js` (reglas del turno), `services/cart.js`, `services/orders/`.
+  quién. `shared/service-booking.js` (reglas del turno), `modules/cart/cart.service.js`, `services/orders/`.
 - [[Caja]] — turno de caja física: apertura, movimientos, arqueo. Además del cobro de las órdenes
   (que cae solo, un movimiento por fila del libro), es el libro de la plata del local: sueldos,
   insumos y retiros con etiqueta del catálogo del tenant y destinatario. Opt-in por tenant
