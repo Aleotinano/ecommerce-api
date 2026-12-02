@@ -2,7 +2,7 @@ import { UserModel } from "./users.service.js";
 import { DEFAULTS } from "../../config.js";
 import jwt from "jsonwebtoken";
 import { isDevCrossSiteOrigin } from "../../shared/utils/origin.js";
-import { permissionsOf } from "./permissions.js";
+import { permissionsOf } from "./lib/permissions.js";
 
 const ACCESS_TOKEN_COOKIE = "access_token";
 const ACCESS_TOKEN_MAX_AGE = 1000 * 60 * 60 * 8; // 8 h, igual que el JWT
@@ -143,7 +143,7 @@ export class AuthController {
           email: data.email,
           role: data.role,
           // Lo que el panel puede mostrar: arma el menú y protege cada página con
-          // esta lista (la misma que valida cada endpoint, modules/auth/permissions.js).
+          // esta lista (la misma que valida cada endpoint, modules/auth/lib/permissions.js).
           permissions: data.permissions,
           tenantId: data.tenantId,
         },

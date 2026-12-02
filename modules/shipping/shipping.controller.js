@@ -1,5 +1,5 @@
-import { DeliveryTierModel } from "./tiers.js";
-import { quoteForTenant } from "./quote.js";
+import { DeliveryTierModel } from "./lib/tiers.js";
+import { quoteForTenant } from "./lib/quote.js";
 
 export class ShippingController {
   static async getTiers(req, res, next) {

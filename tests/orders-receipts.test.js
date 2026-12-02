@@ -24,8 +24,8 @@ vi.mock("../shared/storage/credentials.js", () => ({
 
 const prisma = (await import("../shared/infra/prisma.js")).default;
 const { app } = await import("../app.js");
-const { OrderModel } = await import("../modules/orders/index.js");
-const { OrderReceiptModel } = await import("../modules/orders/receipts.js");
+const { OrderModel } = await import("../modules/orders/orders.service.js");
+const { OrderReceiptModel } = await import("../modules/orders/order-receipts.service.js");
 const { CartModel } = await import("../modules/cart/cart.service.js");
 const { seedTenants, seedTenantConfig, loginAs, cookieFor } = await import(
   "./helpers.js"

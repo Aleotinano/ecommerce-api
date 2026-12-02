@@ -6,7 +6,7 @@ import { ProductModel } from "../modules/catalog/products/products.service.js";
 import { CategoryModel } from "../modules/catalog/categories/categories.service.js";
 import { CartModel } from "../modules/cart/cart.service.js";
 import { validateComboSelection } from "../modules/catalog/combos/combos.service.js";
-import { OrderModel } from "../modules/orders/index.js";
+import { OrderModel } from "../modules/orders/orders.service.js";
 import { buildToolContext } from "../modules/_beta/chat/tools.js";
 import { seedTenants, cookieFor, bearerFor } from "./helpers.js";
 

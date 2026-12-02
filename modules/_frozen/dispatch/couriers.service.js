@@ -68,7 +68,7 @@ async function findCourierWithAccess(client, { tenantId, id }) {
 /**
  * Mismo criterio que `Order.contactPhone`: se normaliza a dígitos E.164 con la
  * característica del tenant, para que el número sirva de verdad en un link
- * `wa.me` (modules/orders/whatsapp-link.js). A diferencia del cliente, acá SIEMPRE hace
+ * `wa.me` (modules/orders/lib/whatsapp-link.js). A diferencia del cliente, acá SIEMPRE hace
  * falta un teléfono usable — un repartidor sin WhatsApp no sirve para lo único
  * que existe esta tabla.
  */
@@ -112,7 +112,7 @@ async function assertPhoneAvailable(tenantId, phone, { excludeId } = {}) {
 // Lo que el mensaje de ruta necesita de cada orden, sin los items: el texto no
 // los lista, y traer N órdenes con sus variantes para descartarlas cuesta caro
 // al pedo. `payments` NO es opcional aunque parezca peso muerto — sin el libro
-// de cobros, `paymentSummary` (modules/orders/state.js) estima desde los sellos
+// de cobros, `paymentSummary` (modules/orders/lib/state.js) estima desde los sellos
 // y el "a cobrar" que lee el repartidor deja de coincidir con el arqueo.
 const ROUTE_ORDER_SELECT = {
   id: true,

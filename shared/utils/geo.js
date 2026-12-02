@@ -1,6 +1,6 @@
 /**
  * Módulo puro, sin efectos ni dependencias: mismo espíritu que shared/utils/phone.js.
- * No hay geocoding ni ruteo acá — eso lo resuelve `modules/shipping/pricing.js`
+ * No hay geocoding ni ruteo acá — eso lo resuelve `modules/shipping/lib/pricing.js`
  * aplicando un factor de corrección sobre el resultado (la calle real suele
  * ser 1.2–1.4x más larga que la línea recta).
  */
@@ -34,7 +34,7 @@ export function haversineKm(from, to) {
  * local" (`nearest`) o "voy hasta lo más lejos y vuelvo repartiendo"
  * (`farthest`), que deja al repartidor cerca del local para la próxima tanda.
  *
- * El factor de corrección de `modules/shipping/pricing.js` no se aplica: es una
+ * El factor de corrección de `modules/shipping/lib/pricing.js` no se aplica: es una
  * constante, así que multiplicar por él no reordena nada.
  *
  * `getCoords` evita que el caller tenga que mapear a {lat,lng} y después volver

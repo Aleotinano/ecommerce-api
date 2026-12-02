@@ -218,7 +218,7 @@ representan consumo real y las descuenta en la misma transacción:
   necesita el consumo de insumos**, sin tocarla.
 - `modules/orders/use-cases/update-status.js` — la `$transaction` del `COMPLETED` **[hoy]**. El descuento
   de insumos entra acá, al lado de `decrementLineStock`.
-- `modules/orders/internal/stock.js` — `decrementLineStock` **[hoy]** es el modelo a imitar:
+- `modules/orders/lib/stock.js` — `decrementLineStock` **[hoy]** es el modelo a imitar:
   `updateMany` condicional atómico, que es lo que cierra la sobreventa por carrera.
 - `modules/orders/use-cases/update-status.js` — la invalidación del cache del catálogo **[hoy]**, que solo hace
   falta tocar si algún día el stock del producto pasa a derivarse de los insumos.
@@ -276,7 +276,7 @@ comportamiento nuevo para ningún tenant existente. El servicio abre cada métod
 
 Se prende con un script manual, `prisma/set-supplies.js <slug> on|off`, siguiendo
 `prisma/set-cash-register.js` **[hoy]**. **No es parte de un perfil de venta**
-(`modules/tenants/tenant-profiles.js`), por el mismo motivo que la caja: reaplicar un perfil le
+(`modules/tenants/lib/tenant-profiles.js`), por el mismo motivo que la caja: reaplicar un perfil le
 apagaría el módulo a quien lo tenga prendido.
 
 A diferencia de la caja, prender esto **no puede trabar una venta** —el consumo avisa, no

@@ -3,13 +3,13 @@ import request from "supertest";
 
 const prisma = (await import("../shared/infra/prisma.js")).default;
 const { app } = await import("../app.js");
-const { OrderModel } = await import("../modules/orders/index.js");
+const { OrderModel } = await import("../modules/orders/orders.service.js");
 const { CartModel } = await import("../modules/cart/cart.service.js");
 const { seedTenants, seedTenantConfig, loginAs } = await import("./helpers.js");
 
 // Qué métodos acepta cada tenant. Los enums de `modules/orders/orders.schema.js` son los
 // valores posibles del sistema; estas listas son los HABILITADOS para el tenant, y
-// se setean desde un perfil (`modules/tenants/tenant-profiles.js`). La validación no puede
+// se setean desde un perfil (`modules/tenants/lib/tenant-profiles.js`). La validación no puede
 // vivir en Zod porque Zod no conoce el tenant.
 
 let acme;

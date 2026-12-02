@@ -1,5 +1,5 @@
 import { MercadoPagoModel } from "./mercadopago.service.js";
-import { validateWebhookSignature } from "./mercadopago.helpers.js";
+import { validateWebhookSignature } from "./lib/mercadopago-signature.js";
 import { DEFAULTS } from "../../config.js";
 import { logger } from "../../shared/infra/logger.js";
 

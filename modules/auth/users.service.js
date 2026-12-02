@@ -1,5 +1,5 @@
 import prisma from "../../shared/infra/prisma.js";
-import { PANEL_ROLES, permissionsOf } from "./permissions.js";
+import { PANEL_ROLES, permissionsOf } from "./lib/permissions.js";
 import { hashPassword, verifyPassword } from "../../shared/utils/password.js";
 import { createError } from "../../shared/utils/error.js";
 import { slugify, suggestSlugAlternatives } from "../../shared/utils/slug.js";
@@ -12,12 +12,12 @@ import { normalizeCustomerPhone } from "../../shared/utils/phone.js";
 import {
   DEFAULT_TENANT_PROFILE,
   resolveProfile,
-} from "../tenants/tenant-profiles.js";
+} from "../tenants/lib/tenant-profiles.js";
 import { CashRegisterModel } from "../_frozen/cash-register/index.js";
 import { logger } from "../../shared/infra/logger.js";
 import jwt from "jsonwebtoken";
 import { DEFAULTS } from "../../config.js";
-import { TENANT_NAME_SELECT, tenantDisplayName } from "../tenants/tenant-name.js";
+import { TENANT_NAME_SELECT, tenantDisplayName } from "../tenants/lib/tenant-name.js";
 import { assertPanelEmailAvailable } from "../staff/staff.service.js";
 
 const log = logger.child({ module: "users" });
@@ -68,7 +68,7 @@ export const UserModel = {
    * Alta de tenant + su primer ADMIN.
    *
    * @param {string} [p.profile] perfil de flujo de venta a aplicar a la config del
-   *   tenant (ver `modules/tenants/tenant-profiles.js`). **No está en `registerSchema` a
+   *   tenant (ver `modules/tenants/lib/tenant-profiles.js`). **No está en `registerSchema` a
    *   propósito**: es un parámetro de service, no un campo que pueda mandar un
    *   cliente HTTP — quién vende con seña y quién solo contra entrega lo decidimos
    *   nosotros, no quien se registra. Por defecto, `estandar`: todo habilitado,

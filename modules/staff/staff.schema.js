@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { STAFF_ROLES } from "../auth/permissions.js";
+import { STAFF_ROLES } from "../auth/lib/permissions.js";
 import { emailField, passwordField, usernameField } from "../auth/auth.schema.js";
 
 const staffRole = z.enum([...STAFF_ROLES], {

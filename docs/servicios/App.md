@@ -63,7 +63,7 @@ Dentro de "Deuda técnica" cada ítem se etiqueta por **tipo de acción**, para 
   (+ `variantId`, null solo para COMBO). `modules/cart/cart.service.js`.
 - [[Órdenes]] — creación de orden desde el carrito (con o sin cuenta), máquina de estados y libro de
   cobros (`OrderPayment`: una fila por cobro, con vía y monto; `paymentStatus` se deriva de ahí).
-  `services/orders/` (fachada `index.js` + use-cases) + `modules/orders/state.js` (motor puro: transiciones, `blockers`, resumen de
+  `services/orders/` (fachada `index.js` + use-cases) + `modules/orders/lib/state.js` (motor puro: transiciones, `blockers`, resumen de
   dinero y avance automático a `PROCESSING`).
 - [[Direcciones]] — libreta de direcciones del cliente del storefront (`UserAddress`), desacoplada de la
   orden: el checkout copia los campos como snapshot. `modules/addresses/addresses.service.js`, `modules/addresses/store-addresses.controller.js`.
@@ -73,15 +73,15 @@ Dentro de "Deuda técnica" cada ítem se etiqueta por **tipo de acción**, para 
 - [[Estadísticas]] — métricas y reportes del tenant (ventas, productos, ventanas temporales). `modules/stats/stats.service.js` + `services/stats/*`.
 - [[Usuarios y Auth]] — registro/login, verificación de email, usuarios del tenant. `modules/auth/users.service.js`, `modules/auth/store-auth.controller.js`.
 - [[Roles]] — roles fijos Admin/Encargado/Cajero/Repartidor, el mapa único de permisos
-  (`modules/auth/permissions.js`, `modules/auth/permission.middleware.js`) y «Personal» (`modules/staff/staff.service.js`, `/staff`).
+  (`modules/auth/lib/permissions.js`, `modules/auth/permission.middleware.js`) y «Personal» (`modules/staff/staff.service.js`, `/staff`).
 - [[Despacho]] — vueltas por cadete, entrega separada de la rendición, la diferencia de rendición en
-  caja. `modules/orders/delivery-state.js`, `use-cases/delivery.js`, `use-cases/settlement.js`.
+  caja. `modules/orders/lib/delivery-state.js`, `use-cases/delivery.js`, `use-cases/settlement.js`.
 - [[TenantConfig]] — configuración por tenant. Dos clases de campo: lo que edita el tenant (branding,
   contacto, SEO, políticas, tema, WhatsApp) y lo que configuramos nosotros (el flujo de venta).
   `modules/tenants/tenant-config.service.js`.
 - [[Perfiles de flujo de venta]] — kits de arranque de la configuración de venta de un tenant
   (`estandar` / `contraentrega` / `produccion-por-sena`): qué métodos de pago y entrega acepta y si
-  cobra seña. Módulo puro `modules/tenants/tenant-profiles.js` + `prisma/set-tenant-profile.js`.
+  cobra seña. Módulo puro `modules/tenants/lib/tenant-profiles.js` + `prisma/set-tenant-profile.js`.
 - [[Sugerencias de contenido]] — sugerencia diaria de contenido para redes generada con LLM (modelo push, una por día). `services/content-suggestions/*`.
 - [[Sugerencias de contenido — Imágenes (propuesta)]] — **librería lista, feature no expuesta**: el
   cliente de imagen, el pipeline de prompt, el modelo `SuggestionImage` y la persistencia en Cloudinary

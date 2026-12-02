@@ -41,7 +41,7 @@ describe("saleUnitLabel computado (extensión de shared/infra/prisma.js)", () =>
   });
 
   // Es la forma en que el producto le llega al carrito (modules/cart/cart.service.js) y a las
-  // órdenes (modules/orders/internal/query.js): anidado, nunca consultado directo.
+  // órdenes (modules/orders/lib/query.js): anidado, nunca consultado directo.
   it("aparece en lecturas anidadas por include", async () => {
     const variant = await prisma.productVariant.findFirst({
       where: { tenantId: tenant.id },

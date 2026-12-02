@@ -9,8 +9,8 @@ import {
   ON_THE_WAY_STATES,
   collectionOf,
   deliveryStateOf,
-} from "../delivery-state.js";
-import { orderItemsInclude } from "../internal/query.js";
+} from "../lib/delivery-state.js";
+import { orderItemsInclude } from "../lib/query.js";
 import { unsettledWhere } from "./settlement.js";
 
 const byRunThenPosition = (a, b) =>

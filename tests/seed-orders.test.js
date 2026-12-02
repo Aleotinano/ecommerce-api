@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 const prisma = (await import("../shared/infra/prisma.js")).default;
 const { evaluateOrder, derivePaymentStatus } = await import(
-  "../modules/orders/state.js"
+  "../modules/orders/lib/state.js"
 );
 const { seedOrdersForUser } = await import("../prisma/lib/seed-helpers.js");
 const { seedTenants } = await import("./helpers.js");

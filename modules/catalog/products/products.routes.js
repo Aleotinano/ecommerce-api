@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { ProductController } from "./products.controller.js";
 import { requirePermission } from "../../auth/permission.middleware.js";
-import { PERMISSIONS } from "../../auth/permissions.js";
+import { PERMISSIONS } from "../../auth/lib/permissions.js";
 import { verifyToken } from "../../auth/auth.middleware.js";
 import { validate } from "../../../shared/middleware/validate.js";
 import {

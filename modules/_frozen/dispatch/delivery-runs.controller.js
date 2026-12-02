@@ -1,4 +1,4 @@
-import { OrderModel } from "../../orders/index.js";
+import { OrderModel } from "../../orders/orders.service.js";
 import { staffActor } from "../../orders/use-cases/delivery.js";
 
 export class DeliveryRunController {

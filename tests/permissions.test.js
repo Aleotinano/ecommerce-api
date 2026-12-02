@@ -9,7 +9,7 @@ import {
   PERMISSIONS,
   ROLE_PERMISSIONS,
   permissionsOf,
-} from "../modules/auth/permissions.js";
+} from "../modules/auth/lib/permissions.js";
 import { seedTenants, seedTenantConfig, cookieFor } from "./helpers.js";
 
 // Qué ve cada rol, contra los routers de verdad. La matriz de abajo está escrita a

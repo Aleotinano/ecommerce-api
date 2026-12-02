@@ -66,13 +66,13 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
 
 > [!warning] El subtotal de una línea va SIEMPRE por `lineSubtotal`
 > `shared/domain/price.js` expone `lineSubtotal(price, quantity)` = `roundMoney(price * quantity)`, y hay
-> **nueve** sitios que lo usan: el total de la orden (`modules/orders/internal/pricing.js` — el
+> **nueve** sitios que lo usan: el total de la orden (`modules/orders/lib/pricing.js` — el
 > único lugar donde se decide cuánto sale un pedido), cuatro respuestas de `modules/orders/orders.controller.js`,
 > el Excel, dos acumuladores de estadísticas y el texto de WhatsApp. Mientras `quantity` fue entero
 > daba igual y ninguno redondeaba; con cantidad fraccionada `24000 * 0.136` da
 > `3264.0000000000005`, y si un solo sitio redondeara distinto que el total, los subtotales de una
 > pantalla dejarían de sumar lo que se cobró. Dos tolerancias acompañan: `MONEY_EPS` en la
-> comparación de envío gratis (`modules/shipping/pricing.js`) y `QTY_EPS` en el escalón de promo
+> comparación de envío gratis (`modules/shipping/lib/pricing.js`) y `QTY_EPS` en el escalón de promo
 > (`modules/catalog/discounts/discounts.service.js`).
 
 > [!note] `saleUnitLabel` y `saleUnitStep` son campos COMPUTADOS, no columnas
@@ -84,7 +84,7 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
 > `select` explícito es una lista cerrada y hay que pedirle los dos campos a mano (ver
 > `modules/catalog/products/variants.service.js`), y los payloads que se arman campo por campo usan `saleUnitLabel()` del
 > helper (`modules/orders/orders.controller.js`, `modules/cart/cart.controller.js`, `modules/_beta/chat/tools.js`,
-> `modules/orders/whatsapp-link.js`). **Una regla nueva**: un producto leído por Prisma no se puede reusar como
+> `modules/orders/lib/whatsapp-link.js`). **Una regla nueva**: un producto leído por Prisma no se puede reusar como
 > `data` de un write — `update({ data: { ...product } })` explota con "Unknown arg saleUnitLabel".
 
 > [!note] Precio/stock efectivo
@@ -101,7 +101,7 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
     la variante principal después vía `/variants/:productId`); `variants` con al menos una (la
     primera queda `isDefault`); o **atajo de 1 paso**: `price`+`stock` sueltos a nivel raíz del body
     (sin mandar `variants[]`) para que el service arme automáticamente la variante default en el
-    mismo request (`modules/catalog/products/products.service.js`: `effectiveVariants = variants.length > 0 ? variants :
+    mismo request (`modules/catalog/products/use-cases/create.js`: `effectiveVariants = variants.length > 0 ? variants :
     price !== undefined ? [{ price, stock }] : []`; `modules/catalog/products/products.schema.js` lo documenta como
     "atajo de alta en 1 paso"). Las `attributes` de cada variante embebida (de cualquiera de las tres
     vías) se validan contra el catálogo del tenant (`buildVariantsWithSku` →
@@ -114,7 +114,7 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
   poder volver); `COMBO → PRODUCTO` reactiva la que era default si existía.
 - **`categoryId` debe existir y pertenecer al tenant** (`ensureCategoryExists`) si se manda; si no,
   `404 CATEGORY_NOT_FOUND`. `null`/ausente deja el producto sin categoría.
-- **SKU único por tenant**, autogenerado (`generateUniqueVariantSku` → `modules/catalog/products/sku.js:generateSku`),
+- **SKU único por tenant**, autogenerado (`generateUniqueVariantSku` → `modules/catalog/products/lib/sku.js:generateSku`),
   reintenta hasta encontrar uno libre.
 - **Filtro de catálogo por atributos** (`buildProductWhere` en `getAll`): el query param `attributes`
   (JSON URL-encodeado, ej. `?attributes={"talle":"M"}`) se traduce a filtros JSON path de Postgres

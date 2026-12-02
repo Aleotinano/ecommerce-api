@@ -175,7 +175,7 @@ function buildPaymentPlan({
  *
  * Los datos de entrega y pago **no son decorativos**: sin ellos las órdenes de
  * demo quedan trabadas por `FULFILLMENT_INCOMPLETE` en un estado al que nunca
- * podrían haber llegado (ver modules/orders/state.js).
+ * podrían haber llegado (ver modules/orders/lib/state.js).
  *
  * `tag` es el prefijo de la marca de agua que va en `paymentId`, para que cada
  * script pueda borrar lo suyo sin llevarse lo del vecino.

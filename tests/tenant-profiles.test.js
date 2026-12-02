@@ -7,7 +7,7 @@ import {
   TENANT_PROFILES,
   TENANT_PROFILE_NAMES,
   resolveProfile,
-} from "../modules/tenants/tenant-profiles.js";
+} from "../modules/tenants/lib/tenant-profiles.js";
 
 // El módulo es puro: no toca DB, así que este archivo corre sin base.
 

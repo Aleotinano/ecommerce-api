@@ -2,7 +2,7 @@ import { Router } from "express";
 import { MovementController } from "./movements.controller.js";
 import { verifyToken } from "../../auth/auth.middleware.js";
 import { requirePermission } from "../../auth/permission.middleware.js";
-import { PERMISSIONS } from "../../auth/permissions.js";
+import { PERMISSIONS } from "../../auth/lib/permissions.js";
 import { validate } from "../../../shared/middleware/validate.js";
 import { movementSyncLimiter } from "../../../shared/middleware/rateLimit.js";
 import { validateId } from "../../../shared/schemas/id.schema.js";

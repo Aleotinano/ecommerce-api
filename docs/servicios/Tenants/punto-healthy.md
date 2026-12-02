@@ -73,7 +73,7 @@ re-armando la whitelist solo si dejó de coincidir con la carta.
 
 El backend ofrece dos formas de armar un combo y **no se pueden mezclar en el mismo
 combo**: si hay reglas de categoría, `comboMinItems`/`comboMaxItems` se derivan de ellas e
-ignoran las standalone (`deriveComboRange`, `modules/catalog/products/products.service.js`), así que el total
+ignoran las standalone (`deriveComboRange`, `modules/catalog/products/lib/combo-rules.js`), así que el total
 quedaría mal y ninguna selección entraría. `planCombo` elige uno por combo:
 
 | Patrón | Cuándo | Combos |

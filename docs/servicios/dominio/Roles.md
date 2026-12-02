@@ -39,7 +39,7 @@ sección propia con sus envíos. El Encargado conserva exactamente lo que tenía
 
 ## El mapa de permisos es UNO
 
-**`modules/auth/permissions.js`** es la única copia: `PERMISSIONS`, `ROLE_PERMISSIONS`, `PANEL_ROLES`,
+**`modules/auth/lib/permissions.js`** es la única copia: `PERMISSIONS`, `ROLE_PERMISSIONS`, `PANEL_ROLES`,
 `STAFF_ROLES`, `permissionsOf`, `can`. Un permiso es una **capacidad**, no una página: `despacho` cubre
 la pantalla de Despacho y los endpoints que usa, estén en `/orders` o en `/couriers`.
 

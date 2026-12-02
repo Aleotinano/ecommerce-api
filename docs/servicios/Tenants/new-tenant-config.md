@@ -45,7 +45,7 @@ Después:
 
 ## 2. Elegir el perfil de flujo de venta
 
-Los cuatro de `modules/tenants/tenant-profiles.js`. Se materializan en columnas al crear el tenant: el
+Los cuatro de `modules/tenants/lib/tenant-profiles.js`. Se materializan en columnas al crear el tenant: el
 perfil es un punto de partida, no una indirección viva.
 
 | Perfil | Cuándo | Qué hace |

@@ -3,7 +3,7 @@ import request from "supertest";
 import prisma from "../shared/infra/prisma.js";
 import { app } from "../app.js";
 import { seedTenants } from "./helpers.js";
-import { priceItems } from "../modules/orders/internal/pricing.js";
+import { priceItems } from "../modules/orders/lib/pricing.js";
 import { GUEST_CART_COOKIE } from "../modules/cart/guest-cart.middleware.js";
 
 // El stock de cada componente se validaba para UN combo y recién después se

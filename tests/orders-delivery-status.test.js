@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
 import prisma from "../shared/infra/prisma.js";
 import { app } from "../app.js";
-import { OrderModel } from "../modules/orders/index.js";
+import { OrderModel } from "../modules/orders/orders.service.js";
 import { seedTenants, cookieFor, bearerFor } from "./helpers.js";
 
 let acme;

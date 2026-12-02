@@ -11,13 +11,13 @@ import {
   recordSettlementDifference,
   settlementSession,
 } from "../../_frozen/cash-register/settlement-difference.js";
-import { MONEY_EPS } from "../state.js";
-import { collectionOf } from "../delivery-state.js";
-import { orderItemsInclude } from "../internal/query.js";
-import { completeOrderInTx } from "../internal/complete.js";
-import { lockOrders } from "../internal/delivery-runs.js";
-import { sendStatusEmail } from "../internal/notify.js";
-import { TENANT_NAME_SELECT, tenantDisplayName } from "../../tenants/tenant-name.js";
+import { MONEY_EPS } from "../lib/state.js";
+import { collectionOf } from "../lib/delivery-state.js";
+import { orderItemsInclude } from "../lib/query.js";
+import { completeOrderInTx } from "../lib/complete.js";
+import { lockOrders } from "../lib/delivery-runs.js";
+import { sendStatusEmail } from "../lib/notify.js";
+import { TENANT_NAME_SELECT, tenantDisplayName } from "../../tenants/lib/tenant-name.js";
 
 /**
  * Lo que el cadete tiene entregado y sin rendir. Lo lee también «Mis envíos»: lo

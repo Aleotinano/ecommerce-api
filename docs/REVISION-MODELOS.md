@@ -54,7 +54,7 @@ inicio: 2026-12-01
 | Leer config (cacheada 600 s en Redis) | `GET /tenant-config/:tenantId` (público), `GET /store/config` | `modules/tenants/tenant-config.service.js:114` |
 | Editar config | `PATCH /tenant-config/:tenantId` (permiso `configuracion`) | `modules/tenants/tenant-config.service.js:134` |
 | Logo | `PATCH`/`DELETE /tenant-config/:tenantId/logo` | `modules/tenants/tenant-config.service.js:252`, `:304` |
-| Reglas de venta (solo nosotros) | `node prisma/set-tenant-profile.js`, `set-cash-register.js`, `set-delivery-pricing.js` | `modules/tenants/tenant-profiles.js` |
+| Reglas de venta (solo nosotros) | `node prisma/set-tenant-profile.js`, `set-cash-register.js`, `set-delivery-pricing.js` | `modules/tenants/lib/tenant-profiles.js` |
 | Guards que leen la config **sin cache** | carrito/órdenes en modo carta, caja | `modules/storefront/store-mode.middleware.js:21`, `modules/_frozen/cash-register/order-payments.js:24` |
 
 ### Cómo está pensada (y está bien)
@@ -64,7 +64,7 @@ inicio: 2026-12-01
   47 campos), `READONLY` (`:669`, las 7 reglas de venta que solo cambiamos nosotros) y
   `SECRET` (`:96`, 4 credenciales que nunca salen). Agregar un campo = Prisma + Zod, sin
   tocar whitelists. [L]
-- **Perfiles de venta** (`modules/tenants/tenant-profiles.js:43`): `estandar`, `contraentrega`,
+- **Perfiles de venta** (`modules/tenants/lib/tenant-profiles.js:43`): `estandar`, `contraentrega`,
   `produccion-por-sena`, `carta`. Se **materializan** en columnas al crear el tenant;
   editar un perfil después no le cambia las reglas a tiendas que ya venden. [L]
 - **Secretos cifrados** con AES-256-GCM y validados contra el proveedor antes de guardar
@@ -81,7 +81,7 @@ Cruzado contra backend y los dos fronts. [V]
 | Campo(s) | Backend | Panel | Tienda | Veredicto |
 |---|---|---|---|---|
 | `storeName`, `storeTagline`, `storeDescription`, `contactAddress`, `socialInstagram/Tiktok/Facebook/Youtube` | — | edita | muestra | ✅ en uso |
-| `socialWhatsapp`, `contactPhone` | arma el link de WhatsApp del checkout (`modules/orders/whatsapp-link.js:227`) | edita | muestra | ✅ en uso |
+| `socialWhatsapp`, `contactPhone` | arma el link de WhatsApp del checkout (`modules/orders/lib/whatsapp-link.js:227`) | edita | muestra | ✅ en uso |
 | `customerPhoneMode/Country/Area`, `currency`, `locale` | valida y formatea | edita | — | ✅ en uso |
 | `storeMode`, `paymentMethodsEnabled`, `fulfillmentMethodsEnabled`, `deposit*` | gobiernan el checkout | lee | lee | ✅ en uso |
 | `themeSections` | — | edita | lee | ✅ en uso |
@@ -106,8 +106,8 @@ nada.
 | T1 | **Alta** | **Cualquiera puede crear una tienda.** `POST /auth/register` es público, y como el SMTP está apagado, auto-verifica: la cuenta queda lista para entrar al panel al instante. Solo lo frena un rate limit de 10 por hora por IP (`shared/middleware/rateLimit.js:280`). Contradice la decisión de producto: las cuentas de admin se entregan a mano | `modules/auth/auth.routes.js:23`, `modules/auth/users.service.js:113` (`autoVerify`) | [L] |
 | T2 | Media | **La respuesta pública de la config es la misma que la del panel.** `GET /store/config` y `GET /tenant-config/:id` (sin login) devuelven ~50 campos, incluidos `mercadoPagoUserId`, `whatsappPhoneNumberId`, `cashShiftStarts`, `orderSlaTargets` y flags internos. No son secretos, pero son datos operativos del comercio | `modules/tenants/tenant-config.service.js:35` | [V] |
 | T3 | Media | ~20 campos editables sin efecto (tabla de arriba) | — | [V] |
-| T4 | Media | **El perfil por defecto prende la caja** (`cashRegisterEnabled: true` en `estandar`). Con caja congelada, todo tenant nuevo nace exigiendo turno abierto para cobrar en el mostrador | `modules/tenants/tenant-profiles.js:64` | [L] |
-| T5 | Baja | **Dos nombres para la tienda**: `Tenant.name` (mails de estado de orden y verificación) y `TenantConfig.storeName` (lo que muestra la tienda). Arrancan iguales, pero si el admin cambia el nombre en el panel, los mails siguen con el viejo | `modules/orders/use-cases/update-status.js:136`, `modules/orders/internal/notify.js:54` | [L] |
+| T4 | Media | **El perfil por defecto prende la caja** (`cashRegisterEnabled: true` en `estandar`). Con caja congelada, todo tenant nuevo nace exigiendo turno abierto para cobrar en el mostrador | `modules/tenants/lib/tenant-profiles.js:64` | [L] |
+| T5 | Baja | **Dos nombres para la tienda**: `Tenant.name` (mails de estado de orden y verificación) y `TenantConfig.storeName` (lo que muestra la tienda). Arrancan iguales, pero si el admin cambia el nombre en el panel, los mails siguen con el viejo | `modules/orders/use-cases/update-status.js:136`, `modules/orders/lib/notify.js:54` | [L] |
 | T6 | Baja | `Tenant.isActive` se lee (storefront 403, login) pero **no hay forma de cambiarlo** salvo tocar la base | `modules/tenants/tenant.middleware.js`, `modules/auth/users.service.js:252` | [V] grep sin escrituras |
 | T7 | Baja | `update`, `uploadLogo` y `deleteLogo` arrancan verificando que el tenant exista. Con el tenant salido del token ya no puede no existir: son 3 queries de más | `modules/tenants/tenant-config.service.js:135`, `:253`, `:305` | [L] |
 | T8 | Baja | `update` y `uploadLogo` hacen `upsert` "por si el tenant no tiene config". Desde que el alta crea la config en la misma transacción, la rama `create` es código para tenants viejos | `modules/tenants/tenant-config.service.js:231`, `:282` | [L] |
@@ -132,7 +132,7 @@ nada.
 | T2 | ✅ | `/store/config` devuelve solo `STOREFRONT_FIELDS` (`modules/tenants/tenant-config.service.js`); `GET /tenant-config/:id` pide login y que sea la tienda propia. Tests en `tests/tenant-config.test.js` («quién lee qué de la config») |
 | T3 | ✅ backend | Borrados `productVariantsEnabled` (el selector se decide por cantidad de variantes), `allowCartGuest` y `seoKeywords` (migración `20261201120000_tenant_config_drop_unused`). Las 7 columnas `theme*` **se quedan**: la tienda las lee y pisan al tema de la page-spec (`apps/storefront/lib/tenant-theme.ts`); estaban mal marcadas como sin efecto. Para la tarea 12 (front): sacar los toggles y el campo de keywords del panel, implementar `showOutOfStock`, SEO y páginas de políticas en la tienda, y ocultar Twitter/Pinterest del formulario |
 | T4 | ✅ tarea 8 | El perfil sigue naciendo con caja, pero con `CASH_DELIVERY_MODULES` apagado la caja no cuenta (`isCashRegisterOn`): no exige turno para cobrar. Al descongelar vuelve sola |
-| T5 | ✅ | `modules/tenants/tenant-name.js` (`storeName` y si no, `name`) en notify, update-status, settlement y los mails de users. Test: `tests/tenant-name.test.js` |
+| T5 | ✅ | `modules/tenants/lib/tenant-name.js` (`storeName` y si no, `name`) en notify, update-status, settlement y los mails de users. Test: `tests/tenant-name.test.js` |
 | T6 | Abierto | Sin cambios (limpieza final) |
 | T7 | ✅ | Sacadas las 3 queries de existencia del tenant |
 | T8 | Se queda | Los tests crean tiendas sin config y usan esa rama; no es un bug |
@@ -330,9 +330,9 @@ El panel sigue viendo todo. Cambiar una categoría invalida también el cache de
 
 | # | Severidad | Problema | Dónde | Evidencia |
 |---|---|---|---|---|
-| K1 | **Media** | **El stock de los componentes se validaba para un solo combo.** Recién después se multiplicaba por la cantidad: 3 combos de 2 cookies pasaban con 4 cookies en stock, en el checkout y al sumar combos en el carrito | `modules/catalog/combos/combos.service.js`, `modules/orders/internal/pricing.js`, `modules/cart/cart.service.js` | [V] test que fallaba |
+| K1 | **Media** | **El stock de los componentes se validaba para un solo combo.** Recién después se multiplicaba por la cantidad: 3 combos de 2 cookies pasaban con 4 cookies en stock, en el checkout y al sumar combos en el carrito | `modules/catalog/combos/combos.service.js`, `modules/orders/lib/pricing.js`, `modules/cart/cart.service.js` | [V] test que fallaba |
 | K2 | Baja | Un componente de un combo que está en una categoría apagada sigue elegible dentro del combo | `modules/catalog/combos/combos.service.js` | [L] — decisión: la whitelist la arma el admin |
-| K3 | Baja | Stock en general: el chequeo es por línea, no por el total del pedido (una cookie suelta + un combo con cookies no se suman). Con el stock descontado al entregar, el checkout no es la última palabra | `modules/orders/internal/pricing.js` | [L] |
+| K3 | Baja | Stock en general: el chequeo es por línea, no por el total del pedido (una cookie suelta + un combo con cookies no se suman). Con el stock descontado al entregar, el checkout no es la última palabra | `modules/orders/lib/pricing.js` | [L] |
 | K4 | Baja | Lecturas de `/promos` del panel solo piden login | `modules/catalog/discounts/discounts.routes.js` | Tarea 14 |
 
 ### Estado (2026-12-01, rama `refactor/descuentos`)
@@ -362,7 +362,7 @@ Solo la tienda: `GET/DELETE /store/cart`, `POST /store/cart/:productId` (suma 1)
 |---|---|---|---|---|
 | R1 | **Media** | **El carrito no tenía total y repetía la fórmula de descuento del checkout** (b1 / tarea 10 del AUDIT). El front sumaba por su cuenta | `modules/cart/cart.controller.js` | [V] test que fallaba |
 | R2 | Media | **Fijar la cantidad de un combo no validaba el stock de sus componentes**: `PUT` con 100 combos pasaba | `modules/cart/cart.service.js` (`setQuantity`) | [V] test que fallaba |
-| R3 | Media | **Stock por línea, no por pedido** (K3): 3 cookies sueltas + un combo de 2 pasaban con 4 en stock | `modules/orders/internal/pricing.js` | [V] test que fallaba |
+| R3 | Media | **Stock por línea, no por pedido** (K3): 3 cookies sueltas + un combo de 2 pasaban con 4 en stock | `modules/orders/lib/pricing.js` | [V] test que fallaba |
 | R4 | Baja | Los carritos de invitado abandonados no se borran nunca | — | [L] |
 | R5 | Baja | El chequeo de stock al agregar al carrito es por línea (una cookie suelta no mira las del combo); el checkout ya lo corrige con R3 | `modules/cart/cart.service.js` | [L] |
 

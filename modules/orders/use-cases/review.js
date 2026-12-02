@@ -7,17 +7,17 @@ import prisma from "../../../shared/infra/prisma.js";
 import { createError } from "../../../shared/utils/error.js";
 import { roundMoney } from "../../../shared/domain/price.js";
 import { normalizeCustomerPhone } from "../../../shared/utils/phone.js";
-import { applyAutoAdvance } from "../state.js";
-import { orderItemsInclude } from "../internal/query.js";
-import { priceItems } from "../internal/pricing.js";
+import { applyAutoAdvance } from "../lib/state.js";
+import { orderItemsInclude } from "../lib/query.js";
+import { priceItems } from "../lib/pricing.js";
 import { serviceBookingOf } from "../../../shared/domain/service-booking.js";
-import { assertMethodEnabled } from "../internal/guards.js";
-import { notifyAutoAdvance } from "../internal/notify.js";
+import { assertMethodEnabled } from "../lib/guards.js";
+import { notifyAutoAdvance } from "../lib/notify.js";
 import {
   DELIVERY_CONFIG_SELECT,
   loadDeliveryTiers,
   resolveDeliveryFee,
-} from "../internal/delivery-fee.js";
+} from "../lib/delivery-fee.js";
 
 /**
  * Acción admin: marca la orden como REVISADA (procedencia validada por un

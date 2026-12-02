@@ -7,7 +7,7 @@ import { comboSelectionEntry } from "../catalog/combos/combos.schema.js";
 import { serviceBooking } from "../../shared/schemas/service.schema.js";
 
 // READY = "listo para retirar/enviar". Es un paso opcional entre PROCESSING y
-// COMPLETED (ver modules/orders/state.js): un panel viejo que no lo ofrezca
+// COMPLETED (ver modules/orders/lib/state.js): un panel viejo que no lo ofrezca
 // sigue funcionando igual.
 const ORDER_STATUSES = [
   "NEW",

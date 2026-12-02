@@ -4,7 +4,7 @@ import {
   buildCashPanel,
   buildCollectionsPanel,
   summarizePayments,
-} from "../modules/stats/money.js";
+} from "../modules/stats/lib/money.js";
 
 // Módulo puro: corre sin base.
 

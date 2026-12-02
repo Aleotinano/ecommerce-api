@@ -8,17 +8,17 @@ import { roundMoney } from "../../../shared/domain/price.js";
 import {
   generateOrderTrackingToken,
 } from "../../../shared/utils/tokens.js";
-import { expectedByChannel } from "../state.js";
-import { orderItemsInclude } from "../internal/query.js";
-import { priceItems, insertOrderItems } from "../internal/pricing.js";
+import { expectedByChannel } from "../lib/state.js";
+import { orderItemsInclude } from "../lib/query.js";
+import { priceItems, insertOrderItems } from "../lib/pricing.js";
 import { serviceBookingOf } from "../../../shared/domain/service-booking.js";
-import { assertMethodEnabled, resolveContactPhone } from "../internal/guards.js";
+import { assertMethodEnabled, resolveContactPhone } from "../lib/guards.js";
 import {
   DELIVERY_CONFIG_SELECT,
   loadDeliveryTiers,
   assertDeliveryCoords,
   resolveDeliveryFee,
-} from "../internal/delivery-fee.js";
+} from "../lib/delivery-fee.js";
 
 /**
  * Checkout: convierte el carrito del usuario —o las líneas que le pasen— en una
@@ -373,7 +373,7 @@ export async function create({
     });
 
     // El config del tenant viene en el mismo round-trip: el controller lo
-    // necesita para armar el deep-link de WhatsApp (modules/orders/whatsapp-link.js).
+    // necesita para armar el deep-link de WhatsApp (modules/orders/lib/whatsapp-link.js).
     const created = await tx.order.findFirst({
       where: { id: order.id },
       include: {

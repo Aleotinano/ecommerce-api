@@ -2,27 +2,27 @@
  * Lo que pasa entre que el pedido se asigna y que el cadete lo rinde: la salida de
  * la vuelta, el «no estaba» y sus dos resoluciones, la entrega y su «Deshacer», y
  * la ubicación. Ninguna mueve `OrderStatus`: el estado de reparto se deriva
- * (modules/orders/delivery-state.js), y cada guard sale de su tabla de acciones.
+ * (modules/orders/lib/delivery-state.js), y cada guard sale de su tabla de acciones.
  *
  * Todo lo puede marcar el panel. El repartidor, desde «Mis envíos», marca un
  * subconjunto y solo sobre lo suyo: eso es el `actor` (ver `courierActor`).
  */
 import prisma from "../../../shared/infra/prisma.js";
 import { createError } from "../../../shared/utils/error.js";
-import { coordsFromMapsUrl } from "../maps-url.js";
+import { coordsFromMapsUrl } from "../lib/maps-url.js";
 import { invalidateProductsCache } from "../../catalog/products/products.service.js";
-import { paymentSummary } from "../state.js";
-import { assertDeliveryAction, assertRunCanDepart } from "../delivery-state.js";
-import { orderItemsInclude } from "../internal/query.js";
-import { resolvePaymentChannel } from "../internal/payment-ledger.js";
-import { decrementLineStock, restoreLineStock, stockLinesOf } from "../internal/stock.js";
+import { paymentSummary } from "../lib/state.js";
+import { assertDeliveryAction, assertRunCanDepart } from "../lib/delivery-state.js";
+import { orderItemsInclude } from "../lib/query.js";
+import { resolvePaymentChannel } from "../lib/payment-ledger.js";
+import { decrementLineStock, restoreLineStock, stockLinesOf } from "../lib/stock.js";
 import {
   lockCourier,
   lockOrders,
   nextPosition,
   pendingRunFor,
   touchRun,
-} from "../internal/delivery-runs.js";
+} from "../lib/delivery-runs.js";
 
 const deliveryInclude = {
   ...orderItemsInclude.include,

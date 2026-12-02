@@ -1,11 +1,11 @@
-import { OrderModel } from "../../orders/index.js";
+import { OrderModel } from "../../orders/orders.service.js";
 import { courierActor } from "../../orders/use-cases/delivery.js";
 import {
   collectionOf,
   deliveryStateOf,
-} from "../../orders/delivery-state.js";
-import { paymentSummary } from "../../orders/state.js";
-import { mapsLinkFor } from "../../orders/whatsapp-link.js";
+} from "../../orders/lib/delivery-state.js";
+import { paymentSummary } from "../../orders/lib/state.js";
+import { mapsLinkFor } from "../../orders/lib/whatsapp-link.js";
 
 // Lo que el repartidor necesita de un pedido para llevarlo y cobrarlo, y nada
 // más: sin el libro de cobros ni los blockers del panel, y sin quién del local

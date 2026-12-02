@@ -3,10 +3,10 @@ import request from "supertest";
 
 const prisma = (await import("../shared/infra/prisma.js")).default;
 const { app } = await import("../app.js");
-const { OrderModel } = await import("../modules/orders/index.js");
+const { OrderModel } = await import("../modules/orders/orders.service.js");
 const { CartModel } = await import("../modules/cart/cart.service.js");
 const { normalizeWaPhone, buildOrderWhatsappMessage, buildOrderWhatsappLink } =
-  await import("../modules/orders/whatsapp-link.js");
+  await import("../modules/orders/lib/whatsapp-link.js");
 const { seedTenants, seedTenantConfig, bearerFor } = await import("./helpers.js");
 
 let acme, acmeVariant, acmeProductId, acmeCustomer, acmeAdminId, acmeCustomerBearer;

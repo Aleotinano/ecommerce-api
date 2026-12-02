@@ -26,7 +26,7 @@
  */
 import { ProductModel } from "../../catalog/products/products.service.js";
 import { CategoryModel } from "../../catalog/categories/categories.service.js";
-import { OrderModel } from "../../orders/index.js";
+import { OrderModel } from "../../orders/orders.service.js";
 import { TenantAttributeModel } from "../../tenants/tenant-attributes.service.js";
 import { getProductPrice, resolveVariantForProduct } from "../../../shared/domain/price.js";
 import {

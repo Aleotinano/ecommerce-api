@@ -4,13 +4,13 @@ import ExcelJS from "exceljs";
 
 const prisma = (await import("../shared/infra/prisma.js")).default;
 const { app } = await import("../app.js");
-const { ORDER_STATUS_CATALOG } = await import("../modules/orders/statuses.js");
+const { ORDER_STATUS_CATALOG } = await import("../modules/orders/lib/statuses.js");
 const {
   FULFILLMENT_LABELS,
   PAYMENT_METHOD_LABELS,
   ORIGIN_LABELS,
   ordersFileName,
-} = await import("../modules/orders/export.js");
+} = await import("../modules/orders/lib/export.js");
 const { seedTenants, loginAs, cookieFor } = await import("./helpers.js");
 
 // La planilla de órdenes: el equivalente del arqueo de caja para lo que se

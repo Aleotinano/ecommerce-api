@@ -46,7 +46,7 @@ vi.mock("../shared/storage/credentials.js", () => ({
 
 const prisma = (await import("../shared/infra/prisma.js")).default;
 const { app } = await import("../app.js");
-const { OrderModel } = await import("../modules/orders/index.js");
+const { OrderModel } = await import("../modules/orders/orders.service.js");
 const { seedTenants, seedTenantConfig, loginAs } = await import("./helpers.js");
 
 let acme;

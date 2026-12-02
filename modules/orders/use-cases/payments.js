@@ -2,7 +2,7 @@
  * Las acciones de cobro del backoffice: los tres `confirm-*`, el registro directo
  * de una fila en el libro y la lectura del libro de una orden.
  *
- * Todas son atajos sobre `applyPayments` (`internal/payment-ledger.js`): lo suyo
+ * Todas son atajos sobre `applyPayments` (`lib/payment-ledger.js`): lo suyo
  * es el guard —qué se puede confirmar y desde qué estado— y cuánto anotar. El
  * software nunca verifica que la plata haya entrado: registra que una persona la
  * dio por cobrada.
@@ -10,12 +10,12 @@
 import prisma from "../../../shared/infra/prisma.js";
 import { createError } from "../../../shared/utils/error.js";
 import { roundMoney } from "../../../shared/domain/price.js";
-import { MONEY_EPS, paymentSummary, pendingByChannel } from "../state.js";
+import { MONEY_EPS, paymentSummary, pendingByChannel } from "../lib/state.js";
 import {
   applyPayments,
   buildSettlementEntries,
   resolvePaymentChannel,
-} from "../internal/payment-ledger.js";
+} from "../lib/payment-ledger.js";
 
 /**
  * Acción admin: confirma la seña (el dueño verificó la transferencia a ojo).
@@ -97,7 +97,7 @@ export async function confirmDeposit({ tenantId, orderId, confirmedById, channel
  * quien confirma está mirando el extracto bancario, el software no.
  *
  * Acepta los `receiptIds` del comprobante que se está mirando (ver
- * [[Comprobantes]] en modules/orders/receipts.js): quedan enlazados a la fila
+ * [[Comprobantes]] en modules/orders/order-receipts.service.js): quedan enlazados a la fila
  * del libro que genera esta confirmación. Subir el comprobante NO confirma —eso
  * lo sigue haciendo una persona—, pero confirmar sí puede registrar qué miró.
  *

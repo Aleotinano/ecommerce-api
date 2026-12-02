@@ -161,7 +161,7 @@ cargó su cuenta está **partido entre dos cuentas**. Es más barato y más feo.
 | `modules/tenants/tenant-config.schema.js` | los tres campos, la regla de "van juntas", las dos listas |
 
 `signedUrl` pasó a ser async porque firmar necesita el `api_secret` del tenant, que sale de la DB;
-arrastra `toPublic()` en `modules/orders/receipts.js`. La carpeta de las imágenes de catálogo **no**
+arrastra `toPublic()` en `modules/orders/order-receipts.service.js`. La carpeta de las imágenes de catálogo **no**
 cambió (`{CLOUDINARY_FOLDER}/{entity}`, sin tenant): el aislamiento entre clientes ahora es la
 cuenta. En `lib/storage/` la carpeta sí lleva el tenant, porque ahí lo que se separa son archivos
 privados adentro de una misma cuenta.

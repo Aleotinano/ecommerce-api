@@ -5,11 +5,11 @@
 import prisma from "../../../shared/infra/prisma.js";
 import { createError } from "../../../shared/utils/error.js";
 import { hashToken, orderTrackingCutoff } from "../../../shared/utils/tokens.js";
-import { ORDER_STATUS_CODES } from "../statuses.js";
-import { buildOrdersXlsx, ordersFileName } from "../export.js";
-import { buildAdminOrdersWhere, orderItemsInclude } from "../internal/query.js";
+import { ORDER_STATUS_CODES } from "../lib/statuses.js";
+import { buildOrdersXlsx, ordersFileName } from "../lib/export.js";
+import { buildAdminOrdersWhere, orderItemsInclude } from "../lib/query.js";
 import { isCashRegisterOn } from "../../../shared/domain/cash-register.js";
-import { startOfDay } from "../../stats/utils.js";
+import { startOfDay } from "../../stats/lib/utils.js";
 
 /**
  * Desde cuándo el tablero muestra lo terminado. Con caja, lo resuelve el cierre del
@@ -135,7 +135,7 @@ export async function getOrderById({ tenantId, orderId }) {
  *
  * Que la última fila SEA la transición vigente lo garantiza que las únicas dos
  * escrituras de `Order.status` —`updateStatus` en use-cases/update-status.js y
- * `applyAutoAdvance` en modules/orders/state.js— crean la fila en la misma
+ * `applyAutoAdvance` en modules/orders/lib/state.js— crean la fila en la misma
  * transacción que el update.
  */
 export async function getUserOrders({

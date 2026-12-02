@@ -1,7 +1,7 @@
 import prisma from "../shared/infra/prisma.js";
 import { logger } from "../shared/infra/logger.js";
 import { RECEIPT_RETENTION_MONTHS } from "../shared/storage/index.js";
-import { OrderReceiptModel } from "../modules/orders/receipts.js";
+import { OrderReceiptModel } from "../modules/orders/order-receipts.service.js";
 
 /**
  * Retención de comprobantes: borra del proveedor los que superaron la ventana

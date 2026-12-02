@@ -3,7 +3,7 @@ import request from "supertest";
 import prisma from "../shared/infra/prisma.js";
 import { app } from "../app.js";
 import { seedTenants, cookieFor } from "./helpers.js";
-import { priceItems } from "../modules/orders/internal/pricing.js";
+import { priceItems } from "../modules/orders/lib/pricing.js";
 
 // Un producto está disponible en la tienda si está activo y su categoría se ve
 // (activa, con toda la cadena de padres activa) o no tiene categoría. Apagar

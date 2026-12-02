@@ -1,9 +1,11 @@
 import { Router } from "express";
 import { OrderController } from "./orders.controller.js";
+import { OrderDeliveryController } from "./order-delivery.controller.js";
+import { OrderPaymentsController } from "./order-payments.controller.js";
 import { verifyToken } from "../auth/auth.middleware.js";
 import { requirePermission } from "../auth/permission.middleware.js";
 import { requireCashDeliveryModules } from "../../shared/middleware/betaModules.js";
-import { PERMISSIONS } from "../auth/permissions.js";
+import { PERMISSIONS } from "../auth/lib/permissions.js";
 import { validate } from "../../shared/middleware/validate.js";
 import {
   orderStatus,
@@ -154,11 +156,11 @@ ordersRouter.post(
   dispatch,
   validation.id,
   validation.dispatch,
-  OrderController.dispatch
+  OrderDeliveryController.dispatch
 );
 
 // Lo que pasa en la puerta. Ninguna mueve `OrderStatus`: el estado de reparto se
-// deriva (modules/orders/delivery-state.js). Entregar NO completa la orden: la
+// deriva (modules/orders/lib/delivery-state.js). Entregar NO completa la orden: la
 // plata sigue en la calle hasta la rendición del repartidor.
 ordersRouter.post(
   "/:id/delivery/failed",
@@ -167,7 +169,7 @@ ordersRouter.post(
   dispatch,
   validation.id,
   validation.deliveryFailed,
-  OrderController.markFailed
+  OrderDeliveryController.markFailed
 );
 
 ordersRouter.post(
@@ -176,7 +178,7 @@ ordersRouter.post(
   requireCashDeliveryModules,
   dispatch,
   validation.id,
-  OrderController.retry
+  OrderDeliveryController.retry
 );
 
 ordersRouter.post(
@@ -185,7 +187,7 @@ ordersRouter.post(
   requireCashDeliveryModules,
   dispatch,
   validation.id,
-  OrderController.postpone
+  OrderDeliveryController.postpone
 );
 
 ordersRouter.post(
@@ -195,7 +197,7 @@ ordersRouter.post(
   dispatch,
   validation.id,
   validation.delivered,
-  OrderController.markDelivered
+  OrderDeliveryController.markDelivered
 );
 
 // «Deshacer» la entrega: solo mientras no se rindió.
@@ -205,7 +207,7 @@ ordersRouter.delete(
   requireCashDeliveryModules,
   dispatch,
   validation.id,
-  OrderController.undoDelivery
+  OrderDeliveryController.undoDelivery
 );
 
 ordersRouter.patch(
@@ -215,7 +217,7 @@ ordersRouter.patch(
   dispatch,
   validation.id,
   validation.location,
-  OrderController.updateLocation
+  OrderDeliveryController.updateLocation
 );
 
 // Confirmar la seña de un pedido (el dueño verificó la transferencia)
@@ -225,7 +227,7 @@ ordersRouter.post(
   orders,
   validation.id,
   validation.confirmDeposit,
-  OrderController.confirmDeposit
+  OrderPaymentsController.confirmDeposit
 );
 
 // Confirmar que la transferencia del pago llegó (revisión manual, no automática).
@@ -239,12 +241,12 @@ ordersRouter.post(
   receiptUpload,
   validation.id,
   validation.confirmTransfer,
-  OrderController.confirmTransfer
+  OrderPaymentsController.confirmTransfer
 );
 
 // Comprobantes de la transferencia: el archivo que se miró para dar el cobro por
 // bueno. Adjuntar NO confirma nada — son dos actos distintos a propósito, ver
-// modules/orders/receipts.js.
+// modules/orders/order-receipts.service.js.
 ordersRouter.post(
   "/:id/receipts",
   verifyToken,
@@ -252,7 +254,7 @@ ordersRouter.post(
   receiptUpload,
   validation.id,
   validation.receipt,
-  OrderController.addReceipt
+  OrderPaymentsController.addReceipt
 );
 
 ordersRouter.get(
@@ -260,7 +262,7 @@ ordersRouter.get(
   verifyToken,
   orders,
   validation.id,
-  OrderController.getReceipts
+  OrderPaymentsController.getReceipts
 );
 
 // Borrar es solo de ADMIN: no es una corrección cosmética, saca del proveedor un
@@ -270,7 +272,7 @@ ordersRouter.delete(
   verifyToken,
   requirePermission(PERMISSIONS.COMPROBANTES_BORRAR),
   validation.receiptParams,
-  OrderController.removeReceipt
+  OrderPaymentsController.removeReceipt
 );
 
 // Dar por cobrado el total de la orden → paymentStatus = PAID_IN_FULL
@@ -280,7 +282,7 @@ ordersRouter.post(
   orders,
   validation.id,
   validation.confirmPayment,
-  OrderController.confirmPayment
+  OrderPaymentsController.confirmPayment
 );
 
 // Libro de cobros de la orden: una fila por cobro, con vía y monto. Los tres
@@ -291,7 +293,7 @@ ordersRouter.post(
   orders,
   validation.id,
   validation.payment,
-  OrderController.registerPayment
+  OrderPaymentsController.registerPayment
 );
 
 ordersRouter.get(
@@ -299,5 +301,5 @@ ordersRouter.get(
   verifyToken,
   orders,
   validation.id,
-  OrderController.getPayments
+  OrderPaymentsController.getPayments
 );

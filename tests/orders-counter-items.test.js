@@ -12,7 +12,7 @@ import prisma from "../shared/infra/prisma.js";
 import { app } from "../app.js";
 import { ProductModel } from "../modules/catalog/products/products.service.js";
 import { CartModel } from "../modules/cart/cart.service.js";
-import { OrderModel } from "../modules/orders/index.js";
+import { OrderModel } from "../modules/orders/orders.service.js";
 import { seedTenants, seedTenantConfig, bearerFor, cookieFor } from "./helpers.js";
 
 let acme;

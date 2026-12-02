@@ -1,5 +1,5 @@
-import { quoteForTenant } from "./quote.js";
-import { OrderModel } from "../orders/index.js";
+import { quoteForTenant } from "./lib/quote.js";
+import { OrderModel } from "../orders/orders.service.js";
 
 export class StoreShippingController {
   // Sin auth obligatoria: el checkout de invitado tiene que poder cotizar

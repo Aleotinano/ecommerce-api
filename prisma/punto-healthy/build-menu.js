@@ -210,7 +210,7 @@ function buildProductos(products) {
  *
  * El backend ofrece dos formas de whitelist y NO se pueden mezclar en un mismo combo:
  * si hay reglas de categoría, `comboMinItems`/`comboMaxItems` se derivan de ellas e
- * ignoran las standalone (`deriveComboRange`, modules/catalog/products/products.service.js), así que el total
+ * ignoran las standalone (`deriveComboRange`, modules/catalog/products/lib/combo-rules.js), así que el total
  * quedaría mal y no entraría ninguna selección. Por eso se elige una sola:
  *
  * - CATEGORIAS (`comboCategoryOptions`): cuando cada grupo cae entero dentro de una

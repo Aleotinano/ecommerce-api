@@ -1,17 +1,25 @@
-import { Data } from "./queries.js";
+/**
+ * Criterios del panel de estadísticas:
+ * - Los ingresos se calculan sobre órdenes `COMPLETED`.
+ * - La conversión del panel de estados es `completadas / total del período`.
+ * - El ranking prioriza revenue y unidades, y agrega etiquetas como `más vendido`,
+ *   `olvidado`, `sin variantes`, `sin stock` y `stock bajo`.
+ * - El donut de categorías usa el revenue de las órdenes completadas del período.
+ */
+import { Data } from "./lib/queries.js";
 import {
   buildDailySeries,
   buildOrderStatusPanel,
   buildProductRanking,
   buildRevenueByCategory,
-} from "./builders.js";
-import { buildCashPanel, buildCollectionsPanel } from "./money.js";
+} from "./lib/builders.js";
+import { buildCashPanel, buildCollectionsPanel } from "./lib/money.js";
 import {
   isCompletedOrder,
   sumCompletedRevenue,
   sumCompletedUnits,
-} from "./order-helpers.js";
-import { addDays, buildMetric, round, startOfDay } from "./utils.js";
+} from "./lib/order-helpers.js";
+import { addDays, buildMetric, round, startOfDay } from "./lib/utils.js";
 
 export const StatsModel = {
   async getDashboard({ tenantId, days = 30, lowStockThreshold = 5 }) {
@@ -48,7 +56,7 @@ export const StatsModel = {
         : 0;
 
     // Facturado (arriba) vs cobrado: hasta acá el dashboard solo sabía de
-    // facturación. Ver modules/stats/money.js.
+    // facturación. Ver modules/stats/lib/money.js.
     const cobranzas = buildCollectionsPanel({
       facturado: currentRevenue,
       payments: data.currentPayments,

@@ -32,7 +32,7 @@ import {
   TENANT_PROFILES,
   TENANT_PROFILE_NAMES,
   resolveProfile,
-} from "../modules/tenants/tenant-profiles.js";
+} from "../modules/tenants/lib/tenant-profiles.js";
 
 const PROFILE_FIELDS = [
   "storeMode",

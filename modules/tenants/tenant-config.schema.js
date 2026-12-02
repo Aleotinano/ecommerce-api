@@ -4,7 +4,7 @@ import { isHttpUrl } from "../../shared/utils/url.js";
 // El catálogo de estados es un módulo PURO (sin DB ni red), así que importarlo
 // desde un schema no arrastra nada. Es la misma fuente que sirve
 // `GET /order-statuses`, que es contra lo que el panel arma el formulario de SLA.
-import { ORDER_STATUS_CODES } from "../orders/statuses.js";
+import { ORDER_STATUS_CODES } from "../orders/lib/statuses.js";
 // Ídem: `shifts.js` es puro. Es la misma fuente de la que sale el turno al abrir la
 // caja, así que el horario que se guarda acá y el que se lee allá no pueden diferir.
 import { CASH_SHIFTS, toMinutes } from "../_frozen/cash-register/shifts.js";
@@ -640,7 +640,7 @@ export const UPDATABLE_TENANT_CONFIG_FIELDS = Object.keys(
  * chequeo de rol: `PATCH /tenant-config/:tenantId` corre con
  * `requirePermission(PERMISSIONS.CONFIGURACION)` y ese ADMIN es el del propio tenant, así que el rol no
  * alcanza para distinguirlo de nosotros. Se setean con un perfil
- * (`modules/tenants/tenant-profiles.js`) al crear el tenant, y después con
+ * (`modules/tenants/lib/tenant-profiles.js`) al crear el tenant, y después con
  * `prisma/set-tenant-profile.js`.
  *
  * Van igual en la proyección pública (ver `TENANT_CONFIG_PUBLIC_SELECT` en

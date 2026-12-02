@@ -2,7 +2,7 @@ import { Router } from "express";
 import { PageSpecController } from "./page-spec.controller.js";
 import { verifyToken } from "../../auth/auth.middleware.js";
 import { requirePermission } from "../../auth/permission.middleware.js";
-import { PERMISSIONS } from "../../auth/permissions.js";
+import { PERMISSIONS } from "../../auth/lib/permissions.js";
 import { validate } from "../../../shared/middleware/validate.js";
 import { pageSpecDraftBody } from "./page-spec.schema.js";
 

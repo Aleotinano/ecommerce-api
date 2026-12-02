@@ -10,7 +10,7 @@ lado: backend
 > [!note] Implementado (backend), catálogo real cargado para Mesa Dulce
 > Construido de punta a punta: migración Prisma, `modules/catalog/combos/combos.service.js`, `modules/catalog/products/products.service.js`
 > (whitelist embebida en create/edit + `getComboOptions`), `modules/cart/cart.service.js` (`addCombo`),
-> `modules/orders/internal/pricing.js` (`priceItems` combo-aware, stock sobre componentes, árbol padre/hijos en
+> `modules/orders/lib/pricing.js` (`priceItems` combo-aware, stock sobre componentes, árbol padre/hijos en
 > `OrderItem`) y el guard de rechazo en el bot de WhatsApp. Tests en `tests/combos.test.js`. Contrato
 > para el equipo de frontend: [FRONTEND_COMBOS.md](../../../front-md-guia/FRONTEND_COMBOS.md) · [[FRONTEND_COMBOS]].
 >
@@ -120,7 +120,7 @@ elegibles**.
   allowedProductId])` garantiza que un producto no puede ser standalone y miembro a la vez dentro
   del mismo combo.
 
-Invariantes validadas en el service (`ensureComboOptionsValid`, `modules/catalog/products/products.service.js`):
+Invariantes validadas en el service (`ensureComboOptionsValid`, `modules/catalog/products/lib/combo-rules.js`):
 - `allowedProduct.type !== "COMBO"` — **no se permiten combos anidados**, nunca.
 - `allowedProductId !== comboProductId`.
 - `comboProduct.type === "COMBO"`.
@@ -161,7 +161,7 @@ suma de las cantidades elegidas de esa categoría (de sus miembros explícitos, 
 activo de la categoría si no tiene miembros) debe caer en `[minQty, maxQty]` — se exige **siempre**,
 aunque la selección no incluya nada de esa categoría (el admin manda `minQty = maxQty` para "lleva
 exactamente N"). `Product.comboMinItems`/`comboMaxItems` del combo se **derivan sumando** estas
-reglas al guardar (`deriveComboRange`, `modules/catalog/products/products.service.js:236-243`) cuando el combo usa
+reglas al guardar (`deriveComboRange`, `modules/catalog/products/lib/combo-rules.js`) cuando el combo usa
 `comboCategoryOptions` — dejan de ser un tope independiente que fija el admin a mano.
 
 **Prioridad y resolución de membresía** (`validateComboSelection`, `modules/catalog/combos/combos.service.js:99-174`):
@@ -215,7 +215,7 @@ componentes elegidos no se sub-cobran — la whitelist define *qué* y *cuánto*
 
 **Stock: se valida y descuenta sobre los componentes elegidos, nunca sobre el combo.** Un combo no
 tiene columna de stock (`Product.stock` es `null` para `type = "COMBO"` — ver `shared/domain/price.js:
-resolveProductStock`). Flujo en `priceItems()` (`modules/orders/internal/pricing.js`, única fuente de resolución de
+resolveProductStock`). Flujo en `priceItems()` (`modules/orders/lib/pricing.js`, única fuente de resolución de
 precio/stock server-side):
 
 1. Input acepta, por item, `{ productId, variantId?, quantity, comboSelection? }`.
@@ -339,7 +339,7 @@ miembros explícitos vía `ComboAllowedProduct.comboAllowedCategoryId` —
 `comboMinItems`/`comboMaxItems` sumados, `getComboOptions` con `allowedProducts`/`allowedCategories`
 + `memberProductIds`, validación de tipo/anidamiento); `modules/catalog/products/products.schema.js` +
 `modules/catalog/combos/combos.schema.js`; endpoints `GET .../:id/combo-options` (admin + store);
-`modules/orders/internal/pricing.js:priceItems` combo-aware + `updateOrderStatus` con stock por componente +
+`modules/orders/lib/pricing.js:priceItems` combo-aware + `updateOrderStatus` con stock por componente +
 `orderItemsInclude` con `childItems`; `modules/cart/cart.service.js:addCombo` + `POST /cart/combo/:productId`
 (admin + store); guard de rechazo en el bot; catálogo real de Mesa Dulce (3 combos, ver nota de
 arriba); 37 tests en `tests/combos.test.js`; `front-md-guia/FRONTEND_COMBOS.md`.

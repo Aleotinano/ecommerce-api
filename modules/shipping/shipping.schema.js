@@ -48,7 +48,7 @@ export const storeDeliveryQuote = z.object(coords).strict();
 // Reemplazo del set completo de escalones (PUT /delivery/tiers). No hay
 // alta/baja por escalón individual: la invariante (maxKm y price crecientes,
 // sin duplicados) es del conjunto, no de la fila — ver
-// modules/shipping/tiers.js `validateTiers`.
+// modules/shipping/lib/tiers.js `validateTiers`.
 export const replaceDeliveryTiers = z.object({
   tiers: z.array(deliveryTier),
 });

@@ -16,7 +16,7 @@ export const DEFAULT_STORAGE_PROVIDER = "cloudinary";
 export const SIGNED_URL_TTL_SECONDS = 10 * 60;
 
 /**
- * Ventana por defecto de `purgeExpired` (modules/orders/receipts.js).
+ * Ventana por defecto de `purgeExpired` (modules/orders/order-receipts.service.js).
  *
  * **No es una política que el sistema aplique**: hoy NADA borra comprobantes solo.
  * El borrado es manual desde el panel, y `pnpm receipts:purge` existe como

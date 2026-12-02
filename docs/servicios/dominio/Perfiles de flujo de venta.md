@@ -8,9 +8,9 @@ lado: backend
 # Perfiles de flujo de venta
 
 > [!note] Implementado (backend, 2026-07-29)
-> `modules/tenants/tenant-profiles.js` (módulo puro), columnas `paymentMethodsEnabled` /
+> `modules/tenants/lib/tenant-profiles.js` (módulo puro), columnas `paymentMethodsEnabled` /
 > `fulfillmentMethodsEnabled` en `TenantConfig` (migración `20260729212531_add_tenant_order_flow`),
-> guard `assertMethodEnabled` en `modules/orders/internal/guards.js`, script de operación
+> guard `assertMethodEnabled` en `modules/orders/lib/guards.js`, script de operación
 > `prisma/set-tenant-profile.js`. Tests: `tests/tenant-profiles.test.js` (sin base) y
 > `tests/orders-payment-methods.test.js`.
 
@@ -142,7 +142,7 @@ Tres vías, **ninguna expuesta por HTTP**:
 - **Una lista vacía se lee como "todo habilitado", no como "nada".** Es el comportamiento anterior a
   las columnas, y evita que una config a medio migrar deje al tenant sin poder vender. Está cubierto
   por test.
-- **El guard corre en dos lugares** (`assertMethodEnabled`, `modules/orders/internal/guards.js`):
+- **El guard corre en dos lugares** (`assertMethodEnabled`, `modules/orders/lib/guards.js`):
   - `OrderModel.create`, **antes** de abrir la transacción — un método no habilitado corta el
     checkout sin tocar stock ni vaciar el [[Carrito]], así el cliente corrige el método y reintenta
     sin rearmar el pedido.
@@ -168,7 +168,7 @@ puede**, no solo que esto no.
 
 ## Cómo agregar un perfil
 
-1. Sumar la clave a `TENANT_PROFILES` en `modules/tenants/tenant-profiles.js`, con los seis campos.
+1. Sumar la clave a `TENANT_PROFILES` en `modules/tenants/lib/tenant-profiles.js`, con los seis campos.
 2. Nada más. No hay migración, no hay Zod, no hay endpoint: el script y `register` lo toman solo, y
    `tests/tenant-profiles.test.js` ya valida la forma de todos los perfiles en bloque.
 

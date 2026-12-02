@@ -3,7 +3,7 @@ import { TenantAttributeController } from "./tenant-attributes.controller.js";
 import { verifyToken, attachUser } from "../auth/auth.middleware.js";
 import { requirePermission } from "../auth/permission.middleware.js";
 import { requireOwnTenantParam } from "./tenant.middleware.js";
-import { PERMISSIONS } from "../auth/permissions.js";
+import { PERMISSIONS } from "../auth/lib/permissions.js";
 import { validate } from "../../shared/middleware/validate.js";
 import {
   tenantAttributeParams,

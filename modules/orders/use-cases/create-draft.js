@@ -7,8 +7,8 @@
 import prisma from "../../../shared/infra/prisma.js";
 import { createError } from "../../../shared/utils/error.js";
 import { roundMoney } from "../../../shared/domain/price.js";
-import { orderItemsInclude } from "../internal/query.js";
-import { priceItems, insertOrderItems } from "../internal/pricing.js";
+import { orderItemsInclude } from "../lib/query.js";
+import { priceItems, insertOrderItems } from "../lib/pricing.js";
 
 /**
  * Creación de orden BORRADOR por el bot de WhatsApp. Origen BOT, sin revisar.

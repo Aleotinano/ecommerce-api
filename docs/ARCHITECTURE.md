@@ -40,35 +40,59 @@ una sola base de datos compartida.
 
 ## 2. Estructura de carpetas
 
-La convención es **routes → controllers → services → Prisma**. Los controllers deberían
-ser finos (leer `req`, llamar al service, formatear la respuesta); la lógica de negocio
-vive en `services/`.
+Monolito modular: un módulo por dominio en `modules/`, y lo que comparten todos en
+`shared/`. Dentro de cada módulo la convención es **routes → controller → service → Prisma**:
+el controller lee `req`, llama al service y arma la respuesta; la lógica de negocio vive
+en el service.
 
 | Carpeta | Responsabilidad |
 |---|---|
-| `app.js` | Arma Express: middlewares globales, monta cada router (`app.js:68-107`), `/health`, error handler |
+| `app.js` | Arma Express: middlewares globales, monta cada router, `/health`, error handler |
 | `config.js`, `config/` | Lee y valida el `.env` (`shared/schemas/env.schema.js`) → `DEFAULTS`. `config/mercadopago.js` crea el cliente de MP |
-| `routes/` | Un router por recurso del **panel admin** (`/orders`, `/products`, …). Declara middlewares por ruta: `verifyToken`, `requirePermission`, `validate` |
-| `routes/store/` | Todo el **storefront** público bajo `/store/*`. `modules/storefront/store.routes.js` resuelve el tenant por slug antes de cualquier sub-ruta |
-| `routes/webhooks/` | Webhook de WhatsApp (se monta antes de `express.json` porque valida la firma sobre el raw body, `app.js:68`) |
-| `controllers/`, `controllers/store/` | Adaptan HTTP ↔ service. **Excepción:** `modules/orders/orders.controller.js` (1079 l.) tiene mucha lógica de presentación (vistas cliente/staff) |
-| `services/` | Lógica de negocio. Objetos `XxxModel` con métodos (`ProductModel`, `CartModel`, `OrderModel`, …) |
-| `services/orders/` | El núcleo: `use-cases/` (casos de uso), `internal/` (piezas compartidas: precio, stock, cobros), `state.js` (reglas de estado), `statuses.js` (catálogo de estados) |
-| `services/cash-register/` | **Caja (POS)** — congelado |
-| `services/delivery/`, `modules/_frozen/dispatch/couriers.service.js`, `services/orders/use-cases/{dispatch,delivery,courier-deliveries,settlement}.js` | **Delivery / despacho** — congelado |
-| `services/whatsapp/`, `services/chat/`, `services/content-suggestions/`, `lib/llm/` | Bot de WhatsApp, chat con LLM, sugerencias de contenido. Fuera del MVP |
-| `services/movements/` | Importa transferencias de MP y las vincula a órdenes. Fuera del MVP |
-| `modules/stats/stats.service.js` + `services/stats/` | Dashboard de estadísticas (fachada + builders) |
-| `middleware/` | Auth, permisos, tenant, CORS, rate limit, carrito de invitado, upload, validación, errores |
-| `lib/` | Infraestructura sin lógica de negocio: Prisma, Redis, cache, logger, mailer, Cloudinary, cifrado, teléfonos, links de WhatsApp, **`permissions.js`** (único mapa rol → permisos) |
-| `helpers/` | Funciones puras chicas: `createError`, redondeo de plata (`price.js`), unidades de venta, turnos de servicios |
-| `utils/` | Solo `sku.js` (generación de SKU). Podría vivir en `helpers/` |
-| `schemas/` | Schemas Zod de entrada por recurso + `env.schema.js` |
-| `prisma/` | `schema.prisma` (1720 l.), `migrations/`, seeds (base + uno por tenant real: `mesa-dulce/`, `maikai/`, `punto-healthy/`, `pastaia/`) y scripts de operación (`create-tenant.js`, `create-user.js`, `set-*.js`) |
+| `modules/<dominio>/` | Un módulo por dominio del MVP: `auth`, `staff`, `tenants`, `catalog/{products,categories,combos,discounts}`, `cart`, `addresses`, `orders`, `payments`, `shipping`, `stats`, `storefront` |
+| `modules/_frozen/` | **Caja** y **despacho**: congelados, no se tocan |
+| `modules/_beta/` | Chat con LLM, bot de WhatsApp, page-spec y sugerencias de contenido. Fuera del MVP |
+| `shared/infra/` | Prisma, Redis, cache, logger, mailer, cifrado |
+| `shared/storage/` | Cloudinary (credenciales por tenant) |
+| `shared/domain/` | Reglas de negocio que cruzan módulos: redondeo de plata, unidades de venta, turnos de servicios |
+| `shared/utils/` | Funciones puras chicas: `createError`, teléfonos, slugs, xlsx, geo |
+| `shared/middleware/`, `shared/schemas/` | Middlewares transversales (CORS, rate limit, upload, validación, errores) y schemas Zod comunes |
+| `shared/llm/` | Cliente LLM que usan los módulos beta |
+| `prisma/` | `schema.prisma`, `migrations/`, seeds (base + uno por tenant real) y scripts de operación |
 | `scripts/` | Tareas puntuales: purgar comprobantes, importar movimientos MP, limpiar órdenes, chequear Cloudinary |
-| `tests/` | 97 archivos de Vitest de integración (pegan a la DB de test) |
-| `front-md-guia/` | 26 guías que le explican al front cómo usar cada endpoint |
+| `tests/` | Vitest de integración (pegan a la DB de test). `routes-snapshot.test.js` fija la superficie REST |
+| `front-md-guia/` | Guías que le explican al front cómo usar cada endpoint |
 | `docs/` | Esta doc, DEPLOY, incidentes y revisiones semanales (vault de Obsidian) |
+
+### Adentro de un módulo
+
+Tres reglas, iguales en todos los módulos, para que abrir la carpeta ya diga qué expone
+y qué es soporte:
+
+1. **En la raíz solo van archivos con sufijo**: `<recurso>.routes.js`, `.controller.js`,
+   `.service.js`, `.schema.js`, `.middleware.js`, y sus pares públicos `store-<recurso>.*`.
+   Un recurso puede tener más de un controller si es grande (`orders` tiene
+   `orders`, `order-delivery` y `order-payments`); el router los importa directo, sin index.
+2. **Lo que no tiene sufijo va a una de dos carpetas, con el mismo nombre en todos lados**:
+   - `use-cases/`: solo cuando el service se partió. `<recurso>.service.js` queda como
+     fachada (arma el objeto `XxxModel`, sin lógica) y cada caso de uso vive en su archivo.
+   - `lib/`: todo lo demás (helpers, constantes, queries, motores puros, vistas de
+     respuesta). Se llama `lib/` y no `internal/` porque otros módulos sí importan de
+     acá (`orders/lib/state.js`, `orders/lib/statuses.js`), y no `helpers/` porque no
+     todo es chico.
+3. **Un sub-recurso con rutas propias y auxiliares propios lleva carpeta con su nombre**
+   y repite las reglas 1 y 2 adentro (`payments/movements/`). Si no tiene auxiliares,
+   alcanza con sus archivos con prefijo al lado del recurso padre (`catalog/products/variants.*`).
+
+```
+modules/orders/
+  orders.routes.js  store-orders.routes.js  order-statuses.routes.js  orders.schema.js
+  orders.controller.js  order-delivery.controller.js  order-payments.controller.js
+  orders.service.js        ← fachada: OrderModel
+  order-receipts.service.js ← OrderReceiptModel
+  use-cases/               ← create, reads, review, payments, delivery, …
+  lib/                     ← state, statuses, pricing, payment-ledger, order-view, …
+```
 
 ---
 
@@ -149,7 +173,7 @@ erDiagram
   `ProductVariant` con `isDefault: true`; precio y stock viven en la variante.
   `Product.price` solo se usa como precio del **COMBO** (`shared/domain/price.js:26-31`).
 - **`Product.isCombo` es redundante** con `type === "COMBO"`: se escribe
-  (`modules/catalog/products/products.service.js:761`, `:986`) pero nadie lo lee.
+  (`modules/catalog/products/use-cases/create.js:99`, `edit.js:156`) pero nadie lo lee.
 - **`Order` acumula columnas de todos los módulos**: pago (`paymentMethod`, `cashAmount`,
   `transferAmount`, `depositAmount`…), revisión (`reviewedAt`), archivo (`archivedAt`,
   `cashSessionId`), despacho (`courierId`, `deliveryRunId`, `runPosition`,
@@ -208,7 +232,7 @@ responde con `Vary: X-Tenant-Slug` (`modules/storefront/store-cache.middleware.j
 | Permisos | `requirePermission(...)` (`modules/auth/permission.middleware.js:14`) lee rol e `isActive` **de la DB** en cada request | El rol sale del JWT |
 | Invitado | — | Cookie httpOnly `guestId` (`modules/cart/guest-cart.middleware.js`), `resolveCartOwner` arma `{ userId }` o `{ guestId }` |
 
-**Roles fijos** y un solo mapa rol → permisos en `modules/auth/permissions.js:37-51`:
+**Roles fijos** y un solo mapa rol → permisos en `modules/auth/lib/permissions.js:37-51`:
 
 | Rol | Permisos |
 |---|---|
@@ -263,19 +287,19 @@ Los routers de compra (`/cart`, `/orders`, `/delivery`) llevan `requireShopMode`
 
 | Regla | Archivo |
 |---|---|
-| **Precio de cada línea** (variante, combo, promo por cantidad, stock) — único lugar | `modules/orders/internal/pricing.js:52` (`priceItems`) |
+| **Precio de cada línea** (variante, combo, promo por cantidad, stock) — único lugar | `modules/orders/lib/pricing.js:52` (`priceItems`) |
 | Crear orden desde el carrito (o desde `items` en mostrador), costo de envío, seña, token de seguimiento, vaciar carrito | `modules/orders/use-cases/create.js:57` |
 | Total del carrito para cotizar envío (reusa `priceItems`) | `modules/orders/use-cases/preview.js` |
 | Validación de carrito al agregar (producto del tenant, variante, combo válido, turno de servicio) | `modules/cart/cart.service.js:57`, `:158`; `modules/catalog/combos/combos.service.js`; `shared/domain/service-booking.js` |
-| Qué le falta a una orden para producirse (revisión, método de pago/entrega, dirección, seña/transferencia confirmada) | `modules/orders/state.js:279-370` (`moneyBlocker`, `collectBlockers`), `:386` (`evaluateOrder`), `:445` (`assertCanProduce`) |
-| Transiciones de estado permitidas | `modules/orders/state.js:414` (`assertTransition`) |
+| Qué le falta a una orden para producirse (revisión, método de pago/entrega, dirección, seña/transferencia confirmada) | `modules/orders/lib/state.js:279-370` (`moneyBlocker`, `collectBlockers`), `:386` (`evaluateOrder`), `:445` (`assertCanProduce`) |
+| Transiciones de estado permitidas | `modules/orders/lib/state.js:414` (`assertTransition`) |
 | Cambio de estado manual: efectos, historial, mail | `modules/orders/use-cases/update-status.js:25` |
-| Completar orden: descuenta stock, sella el cobro pendiente, lo registra en caja si está prendida | `modules/orders/internal/complete.js` (+ `internal/stock.js`, `internal/payment-ledger.js`) |
-| Cobros (`OrderPayment`) y `paymentStatus` derivado | `modules/orders/use-cases/payments.js`, `modules/orders/state.js:246` |
-| Revisión de órdenes de la tienda (guard `ORDER_NOT_REVIEWED`) | `modules/orders/use-cases/review.js`, `modules/orders/state.js:339` |
-| Catálogo de estados y textos (admin, cliente, mail) | `modules/orders/statuses.js:45` |
-| Productos, variantes default, cambio de tipo | `modules/catalog/products/products.service.js` (1301 l.), `modules/catalog/products/variants.service.js` |
-| Perfiles de flujo de venta por tenant | `modules/tenants/tenant-profiles.js` |
+| Completar orden: descuenta stock, sella el cobro pendiente, lo registra en caja si está prendida | `modules/orders/lib/complete.js` (+ `lib/stock.js`, `lib/payment-ledger.js`) |
+| Cobros (`OrderPayment`) y `paymentStatus` derivado | `modules/orders/use-cases/payments.js`, `modules/orders/lib/state.js:246` |
+| Revisión de órdenes de la tienda (guard `ORDER_NOT_REVIEWED`) | `modules/orders/use-cases/review.js`, `modules/orders/lib/state.js:339` |
+| Catálogo de estados y textos (admin, cliente, mail) | `modules/orders/lib/statuses.js:45` |
+| Productos, variantes default, cambio de tipo | `modules/catalog/products/use-cases/` (fachada en `products.service.js`), `modules/catalog/products/variants.service.js` |
+| Perfiles de flujo de venta por tenant | `modules/tenants/lib/tenant-profiles.js` |
 
 **Stock:** no se reserva al crear la orden; se descuenta al **completar** (o al entregar,
 con delivery). Se valida contra el stock actual al agregar al carrito y al hacer
@@ -312,7 +336,7 @@ sequenceDiagram
   C->>S: GET /store/orders/track/:token
 ```
 
-Transiciones permitidas (`modules/orders/state.js:28-34`). Los saltos hacia adelante
+Transiciones permitidas (`modules/orders/lib/state.js:28-34`). Los saltos hacia adelante
 están permitidos; salir de `PROCESSING`/`READY`/`COMPLETED` exige que la orden pueda
 producirse (`assertCanProduce`, `state.js:445`).
 
@@ -337,18 +361,18 @@ Orden sugerido, de afuera hacia adentro (≈2 horas):
 
 1. `app.js` — qué está montado y en qué orden.
 2. `modules/tenants/tenant.middleware.js`, `modules/auth/auth.middleware.js`, `modules/auth/permission.middleware.js`,
-   `modules/auth/permissions.js` — quién es el tenant y quién es el usuario.
+   `modules/auth/lib/permissions.js` — quién es el tenant y quién es el usuario.
 3. `modules/storefront/store.routes.js` → `modules/cart/store-cart.routes.js` → `modules/cart/cart.controller.js` →
    `modules/cart/cart.service.js` — el carrito completo.
-4. `modules/orders/store-orders.routes.js` → `modules/orders/orders.controller.js:279` (`create`) →
-   `modules/orders/use-cases/create.js` → `modules/orders/internal/pricing.js` — el
+4. `modules/orders/store-orders.routes.js` → `modules/orders/orders.controller.js:19` (`create`) →
+   `modules/orders/use-cases/create.js` → `modules/orders/lib/pricing.js` — el
    checkout.
-5. `modules/orders/statuses.js` → `modules/orders/state.js` →
-   `modules/orders/use-cases/update-status.js` → `modules/orders/internal/complete.js` —
+5. `modules/orders/lib/statuses.js` → `modules/orders/lib/state.js` →
+   `modules/orders/use-cases/update-status.js` → `modules/orders/lib/complete.js` —
    la vida de la orden.
 6. `modules/orders/orders.routes.js` — lo que hace el panel con las órdenes.
 7. `prisma/schema.prisma` — los modelos `Product`, `ProductVariant`, `Cart`, `Order`.
-8. Recién después: `modules/catalog/products/products.service.js` (grande) y los módulos congelados.
+8. Recién después: `modules/catalog/products/` (fachada + `use-cases/`) y los módulos congelados.
 
 Para cada endpoint hay tests de integración en `tests/` con el mismo nombre de dominio
 (`orders-guest-checkout.test.js`, `storefront.test.js`, `isolation-mutations.test.js`,

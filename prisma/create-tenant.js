@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import prisma from "../shared/infra/prisma.js";
 import { UserModel } from "../modules/auth/users.service.js";
 import { registerSchema } from "../modules/auth/auth.schema.js";
-import { TENANT_PROFILES, DEFAULT_TENANT_PROFILE } from "../modules/tenants/tenant-profiles.js";
+import { TENANT_PROFILES, DEFAULT_TENANT_PROFILE } from "../modules/tenants/lib/tenant-profiles.js";
 
 /**
  * Alta de tenant + su primer ADMIN, desde la consola del servidor.

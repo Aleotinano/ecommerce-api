@@ -1,7 +1,7 @@
 import prisma from "../../../../shared/infra/prisma.js";
 import { createError } from "../../../../shared/utils/error.js";
 import { roundMoney } from "../../../../shared/domain/price.js";
-import { archiveTerminalOrders, summarizeArchivable } from "../../../orders/archive.js";
+import { archiveTerminalOrders, summarizeArchivable } from "../../../orders/lib/archive.js";
 import {
   buildArqueo,
   hoursOpen,

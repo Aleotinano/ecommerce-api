@@ -2,9 +2,9 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
 import prisma from "../shared/infra/prisma.js";
 import { app } from "../app.js";
-import { OrderModel } from "../modules/orders/index.js";
+import { OrderModel } from "../modules/orders/orders.service.js";
 import { CartModel } from "../modules/cart/cart.service.js";
-import { paymentSummary, pendingByChannel } from "../modules/orders/state.js";
+import { paymentSummary, pendingByChannel } from "../modules/orders/lib/state.js";
 import { seedTenants, seedTenantConfig, bearerFor } from "./helpers.js";
 
 let acme;

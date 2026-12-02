@@ -10,7 +10,7 @@
  * confirma el pedido.
  */
 import prisma from "../../../shared/infra/prisma.js";
-import { priceItems } from "../internal/pricing.js";
+import { priceItems } from "../lib/pricing.js";
 import { serviceBookingOf } from "../../../shared/domain/service-booking.js";
 
 /**

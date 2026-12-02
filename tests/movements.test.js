@@ -17,10 +17,10 @@ vi.mock("../shared/infra/mercadopago-account.js", () => ({
 
 const prisma = (await import("../shared/infra/prisma.js")).default;
 const { app } = await import("../app.js");
-const { OrderModel } = await import("../modules/orders/index.js");
-const { MovementModel } = await import("../modules/payments/movements/index.js");
-const { importMovements } = await import("../modules/payments/movements/import.js");
-const { isIncomingTransfer, toMovement } = await import("../modules/payments/movements/mercadopago.js");
+const { OrderModel } = await import("../modules/orders/orders.service.js");
+const { MovementModel } = await import("../modules/payments/movements/movements.service.js");
+const { importMovements } = await import("../modules/payments/movements/use-cases/import.js");
+const { isIncomingTransfer, toMovement } = await import("../modules/payments/movements/lib/mercadopago.js");
 const { encryptSecret } = await import("../shared/infra/crypto.js");
 const { seedTenants, seedTenantConfig, cookieFor } = await import("./helpers.js");
 

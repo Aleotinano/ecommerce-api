@@ -27,7 +27,7 @@ import prisma from "../shared/infra/prisma.js";
 import { closeRedis } from "../shared/infra/redis.js";
 import { roundMoney } from "../shared/domain/price.js";
 import { CartModel } from "../modules/cart/cart.service.js";
-import { OrderModel } from "../modules/orders/index.js";
+import { OrderModel } from "../modules/orders/orders.service.js";
 import { CashRegisterModel } from "../modules/_frozen/cash-register/index.js";
 import { elegirVariantes } from "./lib/seed-helpers.js";
 

@@ -585,7 +585,7 @@ if (isDirectRun) {
     })
     // Sin `closeRedis()` a propósito: el único service que se importa es
     // modules/_frozen/dispatch/couriers.service.js, que es prisma + lib/phone + lib/geo y no toca Redis.
-    // Si algún día entra modules/orders/index.js, hay que agregarlo o el proceso
+    // Si algún día entra modules/orders/orders.service.js, hay que agregarlo o el proceso
     // queda colgado.
     .finally(() => prisma.$disconnect());
 }

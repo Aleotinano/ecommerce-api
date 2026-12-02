@@ -8,15 +8,15 @@
  */
 import prisma from "../../../shared/infra/prisma.js";
 import { createError } from "../../../shared/utils/error.js";
-import { assertCanProduce } from "../state.js";
-import { assertDeliveryAction } from "../delivery-state.js";
-import { orderItemsInclude } from "../internal/query.js";
+import { assertCanProduce } from "../lib/state.js";
+import { assertDeliveryAction } from "../lib/delivery-state.js";
+import { orderItemsInclude } from "../lib/query.js";
 import {
   lockCourier,
   lockOrders,
   nextPosition,
   pendingRunFor,
-} from "../internal/delivery-runs.js";
+} from "../lib/delivery-runs.js";
 
 const dispatchInclude = {
   ...orderItemsInclude.include,

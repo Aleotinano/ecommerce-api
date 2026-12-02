@@ -1,6 +1,6 @@
 import prisma from "../shared/infra/prisma.js";
 import { logger } from "../shared/infra/logger.js";
-import { importMovements } from "../modules/payments/movements/import.js";
+import { importMovements } from "../modules/payments/movements/use-cases/import.js";
 
 /**
  * Trae las transferencias nuevas de Mercado Pago de cada tenant con cuenta

@@ -14,7 +14,7 @@ import prisma from "../shared/infra/prisma.js";
 import { app } from "../app.js";
 import { ProductModel } from "../modules/catalog/products/products.service.js";
 import { CartModel } from "../modules/cart/cart.service.js";
-import { OrderModel } from "../modules/orders/index.js";
+import { OrderModel } from "../modules/orders/orders.service.js";
 import { createProduct, updateProduct } from "../modules/catalog/products/products.schema.js";
 import { serviceBooking } from "../shared/schemas/service.schema.js";
 import { resolveServiceBooking, serviceBookingOf } from "../shared/domain/service-booking.js";

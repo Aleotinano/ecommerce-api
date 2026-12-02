@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { pickDeliveryTier, quoteDelivery } from "../modules/shipping/pricing.js";
+import { pickDeliveryTier, quoteDelivery } from "../modules/shipping/lib/pricing.js";
 
 // El motor es puro: recibe config + escalones ya cargados y decide. Corre sin
-// base, igual que modules/orders/state.js.
+// base, igual que modules/orders/lib/state.js.
 
 const ORIGIN = { deliveryOriginLat: -34.6083, deliveryOriginLng: -58.3712 };
 const TIERS = [

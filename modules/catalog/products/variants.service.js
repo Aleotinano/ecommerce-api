@@ -1,15 +1,8 @@
 import prisma from "../../../shared/infra/prisma.js";
 import { createError } from "../../../shared/utils/error.js";
-import { generateUniqueVariantSku } from "./sku.js";
+import { generateUniqueVariantSku } from "./lib/sku.js";
 import { TenantAttributeModel } from "../../tenants/tenant-attributes.service.js";
-import { delPattern, tenantNs } from "../../../shared/infra/cache.js";
-
-// Una variante respalda precio/stock/atributos del producto en el storefront, así
-// que cualquier alta/edición/baja debe invalidar el mismo namespace `prod:*` que
-// usa el catálogo (ver `invalidateProductsCache` en modules/catalog/products/products.service.js).
-async function invalidateProductsCache(tenantId) {
-  await delPattern(`${tenantNs(tenantId)}:prod:*`);
-}
+import { invalidateProductsCache } from "./lib/cache.js";
 
 const ensureProductIsNotCombo = async (tenantId, productId) => {
   const product = await prisma.product.findFirst({

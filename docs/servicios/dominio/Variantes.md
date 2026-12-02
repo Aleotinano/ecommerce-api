@@ -89,7 +89,7 @@ El storefront no necesita endpoint propio: el catálogo (labels + tipos + valore
 ## Dependencias
 - [[Productos]] — el producto padre determina si admite variantes (`type = PRODUCTO`); las variantes
   embebidas en `POST/PATCH /products` pasan por la misma validación de atributos
-  (`buildVariantsWithSku` en `modules/catalog/products/products.service.js`).
+  (`buildVariantsWithSku` en `modules/catalog/products/lib/variant-data.js`).
 - [[Carrito]] y [[Órdenes]] — `variantId` en las líneas de tipo PRODUCTO; las respuestas exponen
   `attributes` de la variante (resuelto por join, no snapshot).
 - [[Combos]] — un producto PRODUCTO puede ser componente permitido de un combo; la selección lleva

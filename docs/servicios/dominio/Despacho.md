@@ -46,7 +46,7 @@ registraría plata que sigue en el bolsillo del cadete. Por eso:
 
 Lo que esto mueve y cómo quedó cubierto:
 
-- **Estadísticas**: la ventana es por `createdAt` (`modules/stats/queries.js`), así que el día no
+- **Estadísticas**: la ventana es por `createdAt` (`modules/stats/lib/queries.js`), así que el día no
   cambia. Una entregada sin rendir no suma facturación hasta que se rinde; lo cobrado se cuenta por
   `confirmedAt` = la hora de la rendición, que es cuando la plata entró de verdad.
 - **SLA**: el reloj de `READY` (`statusChangedAt`) sigue corriendo mientras el pedido viaja. Se cubre
@@ -88,7 +88,7 @@ cadete ya salida, porque hasta ahí asignar y salir eran el mismo instante).
 
 ## El estado de reparto se DERIVA
 
-`modules/orders/delivery-state.js` (puro, sin base). No es una columna ni un `OrderStatus`: la orden
+`modules/orders/lib/delivery-state.js` (puro, sin base). No es una columna ni un `OrderStatus`: la orden
 sigue `READY` mientras viaja.
 
 ```
@@ -144,7 +144,7 @@ la seña). La usan la rendición, el `collect` de cada orden, la hoja de ruta y 
 | POST | `/orders/:id/delivery/postpone` | «Dejar para la próxima» (a la vuelta por salir del mismo cadete) | `despacho` |
 | POST | `/orders/:id/delivery/delivered` `{channel?}` | Entregar: sella, baja el stock, NO cobra | `despacho` |
 | DELETE | `/orders/:id/delivery/delivered` | «Deshacer», mientras no se rindió; devuelve el stock | `despacho` |
-| PATCH | `/orders/:id/location` `{addressMapsUrl}` | «Actualizar ubicación». Si el link trae coordenadas se guardan (`modules/orders/maps-url.js`); si es corto, las viejas se borran | `despacho` |
+| PATCH | `/orders/:id/location` `{addressMapsUrl}` | «Actualizar ubicación». Si el link trae coordenadas se guardan (`modules/orders/lib/maps-url.js`); si es corto, las viejas se borran | `despacho` |
 | GET | `/couriers/:id/settlement` | El paso de la rendición: órdenes, efectivo esperado, transferencias | `despacho` |
 | POST | `/couriers/:id/settlements` | Confirmar la rendición | `despacho` |
 | GET | `/couriers/:id/route` | Hoja de ruta + wa.me (ya no incluye lo entregado) | `despacho` |

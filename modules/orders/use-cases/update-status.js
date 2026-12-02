@@ -6,16 +6,16 @@
 import prisma from "../../../shared/infra/prisma.js";
 import { createError } from "../../../shared/utils/error.js";
 import { invalidateProductsCache } from "../../catalog/products/products.service.js";
-import { assertCanProduce, assertTransition, PRODUCTION_STATUSES } from "../state.js";
-import { getStatusMeta } from "../statuses.js";
-import { orderItemsInclude } from "../internal/query.js";
-import { completeOrderInTx } from "../internal/complete.js";
-import { sendStatusEmail } from "../internal/notify.js";
-import { TENANT_NAME_SELECT, tenantDisplayName } from "../../tenants/tenant-name.js";
+import { assertCanProduce, assertTransition, PRODUCTION_STATUSES } from "../lib/state.js";
+import { getStatusMeta } from "../lib/statuses.js";
+import { orderItemsInclude } from "../lib/query.js";
+import { completeOrderInTx } from "../lib/complete.js";
+import { sendStatusEmail } from "../lib/notify.js";
+import { TENANT_NAME_SELECT, tenantDisplayName } from "../../tenants/lib/tenant-name.js";
 
 /**
  * Cambio de estado PEDIDO A MANO (o por el webhook de MercadoPago). Las
- * precondiciones ya no viven acá: las resuelve `modules/orders/state.js`, que
+ * precondiciones ya no viven acá: las resuelve `modules/orders/lib/state.js`, que
  * es el mismo módulo que usa el avance automático. Esta función solo valida la
  * transición, aplica los efectos (stock, cache, mail) y registra el historial.
  *
@@ -54,7 +54,7 @@ export async function updateOrderStatus({
   assertTransition(order, status);
 
   // Guard de "bueno para producir". CANCELLED queda libre: siempre se puede
-  // cancelar. El detalle de qué se exige está en `modules/orders/state.js`,
+  // cancelar. El detalle de qué se exige está en `modules/orders/lib/state.js`,
   // que es la misma fuente que consulta el panel para saber qué falta ANTES de
   // apretar el botón.
   if (PRODUCTION_STATUSES.includes(status)) {
@@ -109,7 +109,7 @@ export async function updateOrderStatus({
         orderId,
         fromStatus: order.status,
         toStatus: status,
-        // Sin nota propia va la del catálogo (modules/orders/statuses.js). Antes
+        // Sin nota propia va la del catálogo (modules/orders/lib/statuses.js). Antes
         // ese default lo mandaba el panel en cada PATCH: una tabla de textos del
         // dominio viviendo en el cliente, y que el bot y los scripts no tenían
         // —sus transiciones quedaban con el timeline mudo.

@@ -7,7 +7,7 @@ import {
   canDeliveryAction,
   deliveryStateOf,
   publicDeliveryStatus,
-} from "../modules/orders/delivery-state.js";
+} from "../modules/orders/lib/delivery-state.js";
 
 const T = new Date("2026-09-27T14:00:00Z");
 

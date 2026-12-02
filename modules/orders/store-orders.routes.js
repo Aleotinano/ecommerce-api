@@ -20,7 +20,7 @@ export const storeOrdersRouter = Router();
 // OrderController.create es compartido con la ruta admin (modules/orders/orders.routes.js), que
 // crea órdenes ya validadas por un humano. Las que entran por acá las carga el
 // cliente: quedan como STORE y no pasan a producción sin review (ver el guard
-// ORDER_NOT_REVIEWED en modules/orders/state.js).
+// ORDER_NOT_REVIEWED en modules/orders/lib/state.js).
 function markStoreOrigin(req, _res, next) {
   req.orderOrigin = "STORE";
   next();

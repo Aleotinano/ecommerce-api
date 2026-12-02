@@ -1,7 +1,7 @@
 import prisma from "../../shared/infra/prisma.js";
 import { createError } from "../../shared/utils/error.js";
 import { hashPassword } from "../../shared/utils/password.js";
-import { PANEL_ROLES, STAFF_ROLES } from "../auth/permissions.js";
+import { PANEL_ROLES, STAFF_ROLES } from "../auth/lib/permissions.js";
 
 /**
  * «Personal → Equipo»: las cuentas del panel que da de alta el admin del tenant.
