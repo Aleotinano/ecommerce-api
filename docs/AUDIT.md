@@ -148,8 +148,8 @@ el `export` es seguro y no cambia comportamiento.
 | b4 ✅ | (Resuelto 2026-12-01: sin caja, el tablero corta lo terminado por día, `buildAdminOrdersWhere({ terminalSince })`.) `modules/orders/lib/archive.js` solo se dispara al **cerrar caja** (`modules/_frozen/cash-register/use-cases/session.js:173`). Con caja apagada, las órdenes terminadas no se archivan nunca y el tablero crece sin límite | `modules/orders/lib/archive.js:62` | Medio para el MVP | [L] |
 | b5 ✅ | (Resuelto 2026-12-02: el controller se partió en `orders`, `order-delivery` y `order-payments`, y las vistas pasaron a `modules/orders/lib/order-view.js`.) `modules/orders/orders.controller.js` (1079 l.) arma 5 vistas distintas de una orden (cliente, staff, lista, mostrador, tracking) con helpers locales (`fulfillmentOf`, `comboOf`, `serviceBookingOf`, …). Es lógica de presentación en el controller, no duplicada, pero difícil de seguir | `modules/orders/orders.controller.js:1-275` | Bajo | [L] |
 | b6 | El webhook de MercadoPago no es idempotente: un reintento con la orden todavía no `COMPLETED` registra el cobro de nuevo [R#5] | `modules/payments/mercadopago.service.js:110-160` | Bajo (MP apagado) | [L] |
-| b7 | Textos rotos por encoding (`"Pago no aprobado todav�a"`, `"inv�lida"`) y `console.log` en vez del logger | `modules/payments/mercadopago.service.js:117`, `:124`, `:145` | Cosmético | [V] (salida de `sed`) |
-| b8 | 9 archivos con BOM UTF-8 (`app.js`, `modules/stats/stats.routes.js`, `modules/stats/stats.controller.js`, `services/stats*.js`, `modules/stats/stats.schema.js`) | — | Cosmético | [V standard `unicode-bom`] |
+| b7 ✅ | (Resuelto en la tarea 5.) Textos rotos por encoding (`"Pago no aprobado todav�a"`, `"inv�lida"`) y `console.log` en vez del logger | `modules/payments/mercadopago.service.js:117`, `:124`, `:145` | Cosmético | [V] (salida de `sed`) |
+| b8 ✅ | (Resuelto en la tarea 5.) 9 archivos con BOM UTF-8 (`app.js`, `modules/stats/stats.routes.js`, `modules/stats/stats.controller.js`, `services/stats*.js`, `modules/stats/stats.schema.js`) | — | Cosmético | [V standard `unicode-bom`] |
 | b9 | `import` duplicado de `express` | `modules/_beta/whatsapp/whatsapp.routes.js:1-2` | Cosmético | [V standard] |
 
 No encontré funciones de negocio viejas compitiendo con las nuevas en el núcleo: el
@@ -361,7 +361,7 @@ importa: seguridad y herramientas primero, porque todo lo demás se apoya en los
 | 13 ✅ | Desmontar `/cart` del panel si el front no lo usa (b3) | 0,5 | Grep en el front sin llamadas; ruta fuera de `app.js` |
 | 14 ✅ | Lecturas del panel con permiso (`catalogo`/`ordenes`) en productos, categorías y promos | 0,5 | Un COURIER recibe 403 |
 | 15 ✅ | Cambio de tipo de producto con carritos vivos: 409 o limpieza [R#45]. Hecho 2026-12-02: limpieza de las líneas del producto y de los combos que lo llevan (`modules/catalog/products/use-cases/edit.js`) | 1 | Test: `tests/product-type-change-carts.test.js` |
-| 16 | Revisar en el panel el ciclo completo de una orden de tienda: revisar → confirmar transferencia → preparar → completar, con seña y sin seña | 1 | Checklist E2E manual escrito en `docs/` |
+| 16 ✅ | Revisar en el panel el ciclo completo de una orden de tienda: destrabar la plata si hace falta → preparar (acepta la orden) → lista → entregada, con seña y sin seña. Hecho 2026-12-03 | 1 | Checklist E2E manual en `docs/CHECKLIST-CICLO-ORDEN.md`; versión automática en `tests/order-cycle-e2e.test.js` |
 | 17 | Buffer | 1 | — |
 
 ### Semana 4 — Demo y portfolio (4 días)
