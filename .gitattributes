@@ -1,0 +1,2 @@
+# Los hooks los corre sh: con CRLF (autocrlf en Windows) el "$1" llega con .
+.githooks/* text eol=lf
