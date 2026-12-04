@@ -22,6 +22,7 @@ docker-compose*.yml
 
 .claude
 .agents
+.githooks
 *.log
 
 # excepciones VEX de Docker Scout: se consumen desde el host con

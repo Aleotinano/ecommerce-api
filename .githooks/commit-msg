@@ -1,0 +1,4 @@
+#!/bin/sh
+# Valida el formato de checkit (ver CLAUDE.md § Git). Se activa con
+# `git config core.hooksPath .githooks`.
+exec node scripts/checkit.js check "$1"
