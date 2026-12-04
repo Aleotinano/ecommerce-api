@@ -558,6 +558,23 @@ docker compose -f docker-compose.prod.yml exec backend node prisma/create-tenant
 > Hace un **TRUNCATE completo** antes de sembrar. En el server con datos del
 > cliente cargados, eso es la pérdida total.
 
+### La tienda de demo
+
+`prisma/demo/index.js` crea (o resetea) el tenant `demo`: una tostaduría inventada
+con catálogo, un combo y 8 órdenes repartidas en todos los estados del ciclo. Solo
+toca ese tenant, así que convive con los reales. La contraseña del admin
+(`admin@demo.test`, o `DEMO_ADMIN_EMAIL`) sale de `DEMO_ADMIN_PASSWORD`; sin ella se
+genera una y se imprime una sola vez.
+
+```bash
+docker compose -f docker-compose.prod.yml exec -e DEMO_ADMIN_PASSWORD backend node prisma/demo/index.js
+```
+
+Volver a correrlo es el **reset** de la demo: repone stock, reactiva lo que se haya
+desactivado, recrea sus órdenes con fechas de hoy y, con `DEMO_ADMIN_PASSWORD`,
+devuelve la contraseña. Las órdenes que hayan hecho visitantes desde la tienda
+quedan. Los productos van sin fotos: se suben desde el panel (Cloudinary del tenant).
+
 ## 8. Lo que NO entra en la V1
 
 **Tres módulos quedan apagados en este deploy.** Están implementados —no hay nada

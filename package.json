@@ -17,6 +17,7 @@
     "seed:stats": "node prisma/seed-stats.js",
     "seed:config": "node prisma/seed-tenant-config.js",
     "seed:catalog": "node prisma/seed-catalog.js",
+    "seed:demo": "node prisma/demo/index.js",
     "seed:caja": "node prisma/seed-caja.js",
     "seed:reparto": "node prisma/seed-reparto.js",
     "seed:mesa-dulce": "node prisma/mesa-dulce/index.js",
