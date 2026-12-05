@@ -112,8 +112,11 @@ services:
     # El bind explícito a 127.0.0.1 es la mitad importante de la línea: publica
     # sólo en loopback, así que lo alcanza `tailscaled` y nadie más — ni la LAN
     # de casa ni la red del router. Un `"3001:3001"` pelado lo abriría a 0.0.0.0.
+    #
+    # El puerto del host es variable porque en mica el 3001 lo ocupa otro proyecto
+    # (editflow): ahí va HOST_PORT=3002 en `.env` y el Funnel apunta a ese.
     ports:
-      - "127.0.0.1:3001:3001"
+      - "127.0.0.1:${HOST_PORT:-3001}:3001"
     depends_on:
       postgres:
         condition: service_healthy
