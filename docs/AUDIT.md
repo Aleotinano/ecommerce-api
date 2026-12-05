@@ -370,7 +370,7 @@ importa: seguridad y herramientas primero, porque todo lo demás se apoya en los
 |---|---|---|---|
 | 18 ✅ | (Seed listo 2026-12-03: `pnpm seed:demo`, ver DEPLOY §7; la URL pública sale con la 20.) Tenant demo con datos lindos (seed propio, **no** `pnpm seed` que hace TRUNCATE) y usuario admin de solo-demo | 1 | URL pública de tienda y panel con credenciales de demo |
 | 19 ✅ | (README nuevo 2026-12-04; la URL y credenciales de la demo se completan con la 20.) README de portfolio: qué es, stack, diagrama (copiar de ARCHITECTURE §9), decisiones (multi-tenant por slug, precio server-side, módulos congelados) | 1 | README nuevo |
-| 20 | Deploy y smoke test en producción (skill `deploy`) | 1 | `/health` OK, compra de punta a punta en la demo |
+| 20 ✅ | (Hecho 2026-12-05: deploy desde cero en mica, backend en el 3002, demo con reset nocturno; compra de invitado → COMPLETED por HTTPS y 403 del modo demo verificados. Falta la URL del front.) Deploy y smoke test en producción (skill `deploy`) | 1 | `/health` OK, compra de punta a punta en la demo |
 | 21 | Buffer final | 1 | — |
 
 **Total: 17 días** + buffers incluidos. Si algo se atrasa, se cae en este orden: 15, 13,

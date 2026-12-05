@@ -322,7 +322,9 @@ docker compose -f docker-compose.prod.yml up -d backend
 ```
 
 Publica en `127.0.0.1:3001` — sólo loopback, así que hasta acá no lo alcanza nadie
-de la red de casa. Comprobalo **antes** de exponerlo:
+de la red de casa. Si el 3001 ya está ocupado en el host (en mica lo usa editflow),
+poné `HOST_PORT=3002` en `.env` y usá ese puerto en el `curl` y en el Funnel.
+Comprobalo **antes** de exponerlo:
 
 ```bash
 curl http://127.0.0.1:3001/health

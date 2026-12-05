@@ -8,9 +8,12 @@ pastelería, una carta de bar) y está desplegada en un server propio.
 Este repo es **solo el backend**. La tienda y el panel son un front Next.js en otro
 repo.
 
-<!-- Tarea 20 de docs/AUDIT.md: completar con la URL pública y las credenciales de la demo. -->
-**Demo:** tienda y panel de un comercio de ejemplo, un tostadero, con pedidos en
-todos los estados. Próximamente.
+**Demo:** un comercio de ejemplo, un tostadero, con pedidos en todos los estados.
+La API está en `https://micahost.tail4e0ff0.ts.net` (`GET /health`; la tienda con el
+header `X-Tenant-Slug: demo`). El panel entra con `admin@demo.test` /
+`demo-14bbfe79`: en la demo, Equipo y Configuración son de solo lectura y no se
+suben archivos, y todo vuelve a cero cada noche. La tienda y el panel visuales
+salen con el deploy del front.
 
 ## Qué hace
 

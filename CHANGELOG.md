@@ -10,9 +10,21 @@ corrigen a mano: el borrador sale de los commits.
 
 ## [Sin publicar]
 
-Cierre del MVP de portfolio (plan en [docs/AUDIT.md](docs/AUDIT.md) §g). Va a ser la
-`v1.0.0` con el deploy de la tarea 20. Resumen de lo hecho, previo al formato de
+## [1.0.0] — 2026-12-05
+
+Cierre del MVP de portfolio (plan en [docs/AUDIT.md](docs/AUDIT.md) §g), desplegado
+en mica con la tienda de demo. Resumen de lo hecho, en parte previo al formato de
 commits con trailers:
+
+### Cambios de API
+
+- `GET /auth/me` agrega `tenant.isDemo`; nuevo error `403 DEMO_READ_ONLY` en el
+  tenant demo (ad0c0df).
+
+### Infraestructura
+
+- **compose de prod**: puerto del host configurable con `HOST_PORT` (default 3001;
+  en mica, 3002) (d6e33ca).
 
 ### Cambiado
 
