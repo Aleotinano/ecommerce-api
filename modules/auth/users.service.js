@@ -431,7 +431,7 @@ export const UserModel = {
         email: true,
         role: true,
         isActive: true,
-        tenant: { select: { slug: true } },
+        tenant: { select: { slug: true, isDemo: true } },
       },
     });
 
@@ -447,6 +447,7 @@ export const UserModel = {
       permissions: permissionsOf(user.role),
       tenantId: decoded.tenantId,
       tenantSlug: user.tenant?.slug ?? null,
+      tenantIsDemo: user.tenant?.isDemo ?? false,
     };
   },
 };

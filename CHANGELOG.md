@@ -30,7 +30,11 @@ commits con trailers:
 
 ### Agregado
 
-- **seed:demo**: tenant `demo` para el portfolio (`pnpm seed:demo`).
+- **seed:demo**: tenant `demo` para el portfolio (`pnpm seed:demo`), con reset
+  nocturno que también limpia lo que cargan los visitantes.
+- **auth**: modo demo (`Tenant.isDemo`). El panel de la demo pública no puede tocar
+  Equipo ni Configuración ni subir archivos (`403 DEMO_READ_ONLY`), y `GET /auth/me`
+  devuelve `tenant.isDemo`.
 - **scripts**: `checkit.js`, chequeo de commits con resumen por módulo,
   borrador de CHANGELOG y un hook `commit-msg` que valida el formato.
 - **tests**: ciclo de una orden de la tienda de punta a punta por HTTP (5e65e2c).

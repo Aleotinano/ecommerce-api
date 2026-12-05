@@ -68,8 +68,22 @@ export function uploadImage(req, res, next) {
       return;
     }
 
+    if (!error && req.isDemo && getUploadedImageFile(req)) {
+      rejectDemoFile(cleanupUploadedImage(req), next);
+      return;
+    }
+
     next(error);
   });
+}
+
+// En la demo pública cualquiera podría subir archivos a la cuenta de Cloudinary
+// del comercio. Se rechaza después de multer, cuando ya se sabe si vino archivo,
+// para que editar un producto sin foto siga andando.
+function rejectDemoFile(cleanup, next) {
+  cleanup.finally(() =>
+    next(createError("En la demo no se pueden subir archivos", "DEMO_READ_ONLY", 403))
+  );
 }
 
 export function getUploadedImageFile(req) {
@@ -217,6 +231,11 @@ export const uploadReceipt = [
         }
 
         next(createError(error.message, "UPLOAD_ERROR", 400));
+        return;
+      }
+
+      if (!error && req.isDemo && getUploadedReceiptFile(req)) {
+        rejectDemoFile(cleanupUploadedReceipt(req), next);
         return;
       }
 

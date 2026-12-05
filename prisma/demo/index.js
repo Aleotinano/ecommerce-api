@@ -8,11 +8,17 @@
 // Re-correrlo es la forma de "resetear" la demo después de que la usen visitantes:
 //   - catálogo y config vuelven a lo de este archivo (upsert por SKU / nombre),
 //     con los productos reactivados y el stock repuesto;
-//   - las órdenes de este seed (marca `seed-demo-` en `paymentId`) se borran y se
-//     recrean con fechas relativas a hoy, para que el tablero nunca se vea viejo.
-//     Las que hayan cargado visitantes desde la tienda quedan;
+//   - lo que hayan creado los visitantes (productos, variantes, categorías) queda
+//     desactivado, y sus carritos se borran;
+//   - todas las órdenes del tenant se borran y las del seed se recrean con fechas
+//     relativas a hoy, para que el tablero nunca se vea viejo;
 //   - con DEMO_ADMIN_PASSWORD, la contraseña del admin vuelve a esa, por si alguien
 //     la cambió desde el panel.
+//
+// El tenant queda con `isDemo`: el panel no deja tocar equipo ni configuración ni
+// subir archivos. Para cargar las fotos del catálogo, correrlo una vez con
+// DEMO_UNLOCK=1, subirlas desde el panel y volver a correrlo sin la variable: las
+// fotos sobreviven al reset porque el upsert no toca `imageUrl`.
 //
 // La contraseña nunca va por argumento (queda en el historial del shell). Sin
 // DEMO_ADMIN_PASSWORD, el alta genera una y la imprime una sola vez.
@@ -234,6 +240,12 @@ async function ensureTenant() {
   return { tenant: existing, admin };
 }
 
+async function setDemoLock(tenantId) {
+  const isDemo = process.env.DEMO_UNLOCK !== "1";
+  await prisma.tenant.update({ where: { id: tenantId }, data: { isDemo } });
+  console.log(isDemo ? "  modo demo: activo" : "  modo demo: DESBLOQUEADO (volver a correr sin DEMO_UNLOCK)");
+}
+
 async function seedConfig(tenantId) {
   await prisma.tenantConfig.upsert({
     where: { tenantId },
@@ -280,6 +292,7 @@ async function seedCategorias(tenantId) {
 
 async function seedProductos(tenantId, categoryIds) {
   let variantes = 0;
+  const productIds = [];
   for (const spec of PRODUCTOS) {
     const categoryId = categoryIds.get(spec.category);
     const principal = spec.variants.find((v) => v.isDefault);
@@ -304,6 +317,7 @@ async function seedProductos(tenantId, categoryIds) {
             isActive: true,
           },
         });
+    productIds.push(product.id);
 
     for (const variant of spec.variants) {
       const data = { attributes: variant.attributes, price: variant.price, stock: STOCK, isActive: true };
@@ -316,6 +330,7 @@ async function seedProductos(tenantId, categoryIds) {
     }
   }
   console.log(`  ${PRODUCTOS.length} productos, ${variantes} variantes (stock ${STOCK} cada una)`);
+  return productIds;
 }
 
 async function seedCombo(tenantId, categoryIds) {
@@ -342,18 +357,40 @@ async function seedCombo(tenantId, categoryIds) {
   // Por el service y no por Prisma: es el que arma y valida la whitelist igual que
   // si el combo se hubiera cargado desde el panel.
   const existing = await prisma.product.findFirst({ where: { tenantId, name: COMBO.name } });
-  if (existing) {
-    await ProductModel.edit({ tenantId, id: existing.id }, { ...fields, isActive: true });
-  } else {
-    await ProductModel.create({ tenantId, name: COMBO.name, ...fields });
-  }
+  const combo = existing
+    ? await ProductModel.edit({ tenantId, id: existing.id }, { ...fields, isActive: true })
+    : await ProductModel.create({ tenantId, name: COMBO.name, ...fields });
   console.log(`  combo "${COMBO.name}"`);
+  return combo.id;
+}
+
+// Se desactiva y no se borra: lo creado por visitantes puede estar referenciado por
+// combos u órdenes, y desactivado ya no aparece ni en la tienda ni en el reset siguiente.
+async function limpiarVisitantes(tenantId, { productIds, categoryIds }) {
+  const skus = PRODUCTOS.flatMap((p) => p.variants.map((v) => v.sku));
+  const [productos, variantes, categorias] = await Promise.all([
+    prisma.product.updateMany({
+      where: { tenantId, id: { notIn: productIds }, isActive: true },
+      data: { isActive: false },
+    }),
+    prisma.productVariant.updateMany({
+      where: { tenantId, productId: { in: productIds }, sku: { notIn: skus }, isActive: true },
+      data: { isActive: false },
+    }),
+    prisma.categories.updateMany({
+      where: { tenantId, id: { notIn: categoryIds }, isActive: true },
+      data: { isActive: false },
+    }),
+  ]);
+  await prisma.cartItem.deleteMany({ where: { cart: { tenantId } } });
+  const carritos = await prisma.cart.deleteMany({ where: { tenantId } });
+  console.log(
+    `  de visitantes: ${productos.count} productos, ${variantes.count} variantes y ${categorias.count} categorías desactivados; ${carritos.count} carritos borrados`
+  );
 }
 
 async function seedOrdenes(tenantId, adminId) {
-  const { count } = await prisma.order.deleteMany({
-    where: { tenantId, paymentId: { startsWith: ORDER_TAG } },
-  });
+  const { count } = await prisma.order.deleteMany({ where: { tenantId } });
 
   const created = await seedOrdersForUser({
     tenantId,
@@ -381,18 +418,20 @@ async function seedOrdenes(tenantId, adminId) {
     data: { changedById: adminId },
   });
 
-  console.log(`  ${created.length} órdenes (${count} de la corrida anterior borradas)`);
+  console.log(`  ${created.length} órdenes (${count} anteriores borradas)`);
 }
 
 async function main() {
   console.log(`== Tenant demo (${TENANT_SLUG}) ==`);
   const { tenant, admin } = await ensureTenant();
 
+  await setDemoLock(tenant.id);
   await seedConfig(tenant.id);
   await seedAtributos(tenant.id);
   const categoryIds = await seedCategorias(tenant.id);
-  await seedProductos(tenant.id, categoryIds);
-  await seedCombo(tenant.id, categoryIds);
+  const productIds = await seedProductos(tenant.id, categoryIds);
+  productIds.push(await seedCombo(tenant.id, categoryIds));
+  await limpiarVisitantes(tenant.id, { productIds, categoryIds: [...categoryIds.values()] });
   await invalidateProductsCache(tenant.id);
   await delPattern(`${tenantNs(tenant.id)}:cat:*`);
   await seedOrdenes(tenant.id, admin.id);

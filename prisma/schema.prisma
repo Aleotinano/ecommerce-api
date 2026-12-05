@@ -12,6 +12,10 @@ model Tenant {
   slug      String   @unique
   name      String
   isActive  Boolean  @default(true)
+  // La demo pública del portfolio: su admin tiene credenciales publicadas, así que
+  // el panel no le deja tocar equipo ni configuración ni subir archivos
+  // (permission.middleware.js). Lo pone `pnpm seed:demo`, nunca la API.
+  isDemo    Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

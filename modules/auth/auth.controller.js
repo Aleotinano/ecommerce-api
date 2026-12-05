@@ -147,7 +147,9 @@ export class AuthController {
           permissions: data.permissions,
           tenantId: data.tenantId,
         },
-        tenant: { slug: data.tenantSlug },
+        // El panel muestra el aviso de demo y apaga lo que el server igual rechaza
+        // con DEMO_READ_ONLY.
+        tenant: { slug: data.tenantSlug, isDemo: data.tenantIsDemo },
       });
     } catch (error) {
       if (

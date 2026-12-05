@@ -2,6 +2,16 @@ import prisma from "../../shared/infra/prisma.js";
 import { createError } from "../../shared/utils/error.js";
 import { can, PERMISSIONS } from "./lib/permissions.js";
 
+// Con las credenciales de la demo publicadas, cualquiera podría cambiarle la
+// contraseña al admin, sumar cuentas o cargar credenciales propias en la config.
+// Se bloquea solo la escritura que pide únicamente estos permisos: una ruta que
+// también acepta ÓRDENES (p. ej. cotizar envío) sigue andando.
+const LOCKED_IN_DEMO = new Set([PERMISSIONS.EQUIPO, PERMISSIONS.CONFIGURACION]);
+
+function lockedInDemo(req, permissions) {
+  return req.method !== "GET" && permissions.every((permission) => LOCKED_IN_DEMO.has(permission));
+}
+
 /**
  * Deja pasar si el usuario tiene ALGUNO de los permisos pedidos (modules/auth/lib/permissions.js).
  * Va después de `verifyToken`.
@@ -20,7 +30,7 @@ export const requirePermission = (...permissions) => {
 
       const user = await prisma.user.findFirst({
         where: { id: req.user.id, tenantId: req.tenantId },
-        select: { role: true, isActive: true },
+        select: { role: true, isActive: true, tenant: { select: { isDemo: true } } },
       });
 
       if (!user || !user.isActive) {
@@ -31,6 +41,13 @@ export const requirePermission = (...permissions) => {
         const error = createError("No tenés acceso a esta sección", "FORBIDDEN", 403);
         error.details = { required: permissions, role: user.role };
         return next(error);
+      }
+
+      if (user.tenant.isDemo) {
+        if (lockedInDemo(req, permissions)) {
+          return next(createError("En la demo esta sección es de solo lectura", "DEMO_READ_ONLY", 403));
+        }
+        req.isDemo = true;
       }
 
       req.user.role = user.role;

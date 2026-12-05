@@ -564,16 +564,40 @@ docker compose -f docker-compose.prod.yml exec backend node prisma/create-tenant
 con catálogo, un combo y 8 órdenes repartidas en todos los estados del ciclo. Solo
 toca ese tenant, así que convive con los reales. La contraseña del admin
 (`admin@demo.test`, o `DEMO_ADMIN_EMAIL`) sale de `DEMO_ADMIN_PASSWORD`; sin ella se
-genera una y se imprime una sola vez.
+genera una y se imprime una sola vez. Conviene dejarla en el `.env` del server: el
+contenedor la recibe por `env_file` y el cron de abajo no necesita pasarla.
 
 ```bash
-docker compose -f docker-compose.prod.yml exec -e DEMO_ADMIN_PASSWORD backend node prisma/demo/index.js
+docker compose -f docker-compose.prod.yml exec backend node prisma/demo/index.js
 ```
 
-Volver a correrlo es el **reset** de la demo: repone stock, reactiva lo que se haya
-desactivado, recrea sus órdenes con fechas de hoy y, con `DEMO_ADMIN_PASSWORD`,
-devuelve la contraseña. Las órdenes que hayan hecho visitantes desde la tienda
-quedan. Los productos van sin fotos: se suben desde el panel (Cloudinary del tenant).
+**Modo demo.** El tenant queda con `Tenant.isDemo`, y como las credenciales del admin
+son públicas, el panel le rechaza con `403 DEMO_READ_ONLY`:
+- escribir en Equipo y en Configuración (incluye credenciales, logo, costos de envío
+  y atributos);
+- subir archivos: fotos de productos y categorías, logo y comprobantes.
+
+Pedidos, catálogo (sin fotos nuevas) y la tienda andan normal. El guard está en
+`modules/auth/permission.middleware.js` y `shared/middleware/upload.js`.
+
+**Reset.** Volver a correr el seed deja la demo como recién creada:
+- catálogo y config vuelven a lo del seed, con stock repuesto;
+- lo que crearon los visitantes (productos, variantes, categorías) queda desactivado;
+- se borran todas las órdenes y los carritos del tenant, y se recrean las 8 de ejemplo
+  con fechas de hoy;
+- con `DEMO_ADMIN_PASSWORD`, la contraseña del admin vuelve a esa.
+
+Va en el crontab, cada noche:
+
+```cron
+30 4 * * * cd /home/<usuario>/omise-api && docker compose -f docker-compose.prod.yml exec -T backend node prisma/demo/index.js >> /home/<usuario>/demo-reset.log 2>&1
+```
+
+**Fotos.** Con el modo demo activo no se pueden subir. Para cargarlas una vez:
+1. Correr el seed con `-e DEMO_UNLOCK=1`: el tenant queda sin el modo demo.
+2. Configurar el Cloudinary del tenant y subir las fotos desde el panel.
+3. Volver a correr el seed sin la variable. Las fotos sobreviven a los resets porque
+   el seed no toca `imageUrl`.
 
 ## 8. Lo que NO entra en la V1
 
