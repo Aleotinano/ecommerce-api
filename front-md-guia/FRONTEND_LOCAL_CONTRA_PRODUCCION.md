@@ -13,7 +13,7 @@ deployado en el mini PC, sin levantar nada local del lado del server.
 > [!note] `pastaia` sigue estando
 > Este deploy es multi-tenant y no tiene un tenant "por defecto" del lado del backend:
 > el que se ve es el que el front nombre en `X-Tenant-Slug`. Cambiando ese header (o la
-> variable `NEXT_PUBLIC_DEFAULT_TENANT`) volvés a `pastaia` —4 categorías, 15 productos,
+> variable `NEXT_PUBLIC_DEFAULT_TENANT`, con `NEXT_PUBLIC_TENANT_SOURCE=fixed`) volvés a `pastaia` —4 categorías, 15 productos,
 > 111 variantes— sin tocar nada del server.
 
 > [!important] Esto **no** es el modo dev de siempre
@@ -80,15 +80,25 @@ Corrélo en **`http://localhost:3000`**, que es el origen ya habilitado.
 ```ini
 # .env.local del storefront
 NEXT_PUBLIC_API_URL=https://micahost.tail4e0ff0.ts.net
+NEXT_PUBLIC_TENANT_SOURCE=fixed
 NEXT_PUBLIC_DEFAULT_TENANT=mesa-dulce
+NEXT_PUBLIC_ROOT_DOMAIN=omise.com.ar
 ```
 
-El cliente HTTP manda el header en **todas** las requests, y **no** usa cookies:
+`TENANT_SOURCE=fixed` es lo que hace que `DEFAULT_TENANT` sea la tienda servida: el
+front no mira el host. Es el modo de **local contra producción**, no el diseño final. En
+producción el storefront corre con `TENANT_SOURCE=subdomain` y saca el slug de
+`{tenant}.omise.com.ar`; ahí `DEFAULT_TENANT` es solo el último recurso. La política
+completa está en `resolveTenant()` (`apps/storefront/lib/tenant.ts`), ver
+[FRONTEND_INTEGRATION.md §0](FRONTEND_INTEGRATION.md).
+
+El cliente HTTP (`apps/storefront/lib/storeApi.ts`) manda el header en **todas** las
+requests, y **no** usa cookies. Esquema:
 
 ```js
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL,
-  headers: { "X-Tenant-Slug": process.env.NEXT_PUBLIC_DEFAULT_TENANT },
+  headers: { "X-Tenant-Slug": resolveTenant() },
   // NADA de withCredentials acá: el storefront va con Bearer
 });
 

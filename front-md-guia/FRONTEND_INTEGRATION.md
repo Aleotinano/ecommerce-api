@@ -41,26 +41,25 @@ Son **dos frontends separados**, NO un solo sitio con un menú. Cada uno vive en
 
 ### Cómo el cliente llega directo a su tienda (sin pasar por la raíz)
 
-El tenant se identifica por **subdominio** (lo resuelve el backend, ver §3). El frontend storefront no tiene que elegir tenant en una pantalla: el host ya lo dice.
+El storefront no elige tenant en una pantalla: lo deduce él mismo y lo manda como **header `X-Tenant-Slug`** en cada request a `/store/*`. El backend solo ve el host de la API (en producción, el del Funnel, que descarta a propósito), así que el header es el mecanismo real en todos los entornos (ver §3).
 
-- **Producción:** cada tienda se sirve en su subdominio. `acme.midominio.com` → el front lee `window.location.hostname`, saca el primer label (`acme`) y lo manda como `X-Tenant-Slug` en cada request a `/store/*`. (El backend igual lo deduce solo del subdominio, pero mandar el header lo hace robusto detrás de proxies.)
-- **Desarrollo:** los browsers resuelven cualquier `*.localhost` a loopback, así que `http://acme.localhost:3000` funciona igual que en producción y el CORS del backend lo acepta. El backend **no** saca el slug de ese host (`acme.localhost` tiene 2 labels y `extractSlugFromHost` pide 3), así que el front igual manda el **header `X-Tenant-Slug`** — que es el mecanismo real en dev. Alternativa sin subdominio: `?tenant=acme` en la URL del front y guardalo, o un selector solo-dev. Ej. de cliente:
+De dónde saca el slug el front lo decide una variable por deploy. La política vive en un solo lugar, `resolveTenant()` (`apps/storefront/lib/tenant.ts`), y la usan tanto el cliente HTTP (`apps/storefront/lib/storeApi.ts`) como el tema del lado del server (`lib/tenant-theme.ts`):
+
+| `NEXT_PUBLIC_TENANT_SOURCE` | Slug | Uso |
+|---|---|---|
+| `subdomain` (o sin la variable) | Del host, con `slugFromHostname(host, NEXT_PUBLIC_ROOT_DOMAIN)`: lo que queda a la izquierda del dominio raíz (`acme.omise.com.ar` → `acme`). Si el host no da slug, cae al valor guardado en `localStorage` y después a `NEXT_PUBLIC_DEFAULT_TENANT` | Producción: un solo deploy sirve a todas las tiendas |
+| `fixed` | Siempre `NEXT_PUBLIC_DEFAULT_TENANT`; no mira el host | Local contra la API de producción y previews en `*.vercel.app` (ahí el host daría el nombre del proyecto como slug) |
+
+Reglas de `slugFromHostname` con `ROOT_DOMAIN`: devuelve `null` para el dominio raíz pelado, para más de un label (`a.b.omise.com.ar`) y para cualquier dominio propio del cliente (el mapa dominio → slug no existe todavía en el backend). Ignora `www`, `api` y `app`. Sin `ROOT_DOMAIN` usa la heurística vieja: primer label si el host tiene 3 o más.
+
+> `NEXT_PUBLIC_DEFAULT_TENANT` no se lee sola: en `fixed` es la tienda que se sirve; en `subdomain` es solo el último recurso.
+
+El cliente HTTP del storefront va con Bearer. Esquema (el real es `storeApi.ts`):
 
 ```js
-// storefront/src/api.js
-const slug =
-  // prod: acme.midominio.com -> "acme"
-  (location.hostname.split(".").length >= 3 &&
-    !["www", "api", "app"].includes(location.hostname.split(".")[0])
-    ? location.hostname.split(".")[0]
-    : null) ||
-  // dev: ?tenant=acme  (persistido en localStorage)
-  new URLSearchParams(location.search).get("tenant") ||
-  localStorage.getItem("tenant");
-
 export const storeApi = axios.create({
-  baseURL: "http://localhost:4000",
-  headers: { "X-Tenant-Slug": slug },
+  baseURL: process.env.NEXT_PUBLIC_API_URL,
+  headers: { "X-Tenant-Slug": resolveTenant() },
   // storefront NO usa cookies → no withCredentials
 });
 storeApi.interceptors.request.use((cfg) => {
@@ -107,7 +106,7 @@ APP ADMIN (raíz)                  STOREFRONT (subdominio del tenant)
 > ⚠️ **Auth admin = cookie httpOnly.** Toda request al panel admin (incluido `/auth/login`) DEBE mandarse con credenciales, si no la cookie no viaja:
 > - `fetch(url, { credentials: "include" })`
 > - axios: `axios.create({ baseURL, withCredentials: true })`
-> En producción agregá a `ORIGINS` (CSV) el dominio del panel admin **y el de cada storefront**; si no, el CORS responde **403 `CORS_ORIGIN_NOT_ALLOWED`**.
+> En producción agregá a `ORIGINS` (CSV) el dominio del panel admin **y el de cada storefront** (o un patrón de un label, `https://*.omise.com.ar`, que cubre todas las tiendas a costa de autorizarlas también contra el panel: ver R#42 en `docs/AUDIT.md`); si no, el CORS responde **403 `CORS_ORIGIN_NOT_ALLOWED`**.
 
 **Usuarios de prueba** (password de todos: `password123`):
 
@@ -134,8 +133,8 @@ APP ADMIN (raíz)                  STOREFRONT (subdominio del tenant)
 
 Toda request a `/store/*` debe identificar el tenant por:
 
-- **Producción**: subdominio → primer label del hostname si hay 3+ partes, ignorando `www`/`api`/`app`. Ej: `acme.midominio.com` → slug `acme`.
-- **Dev/local**: header `X-Tenant-Slug: acme` (obligatorio en TODAS las requests `/store/*`).
+- **Header `X-Tenant-Slug: acme`**: obligatorio en TODAS las requests `/store/*`, en dev y en producción. Sin él: 400 `TENANT_REQUIRED`.
+- **Host de la request**: el backend también acepta el slug en el host de la API (primer label si hay 3+ partes, ignorando `www`/`api`/`app` y el host de `BASE_URL`), y si lo encuentra le gana al header. En el deploy actual nunca aplica: el storefront le pega al hostname del Funnel, que es el de la API. Ojo: esta regla no es la misma que usa el front (`slugFromHostname` con `ROOT_DOMAIN`, ver §0).
 
 ---
 
