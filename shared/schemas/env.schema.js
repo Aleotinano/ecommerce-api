@@ -102,6 +102,14 @@ const envShape = z.object({
     .transform((v) => v === "true"),
   MAIL_FROM: z.string().optional(),
 
+  // Abre el registro público de tiendas y de clientes en producción. Va aparte del
+  // SMTP: antes el registro se abría solo al configurar el mail, y prenderlo para
+  // otra cosa dejaba a cualquiera crear una tienda.
+  ALLOW_SIGNUP: z
+    .union([z.literal("true"), z.literal("false")])
+    .optional()
+    .transform((v) => v === "true"),
+
   // Módulos que existen pero todavía no se ofrecen: el editor del storefront
   // (`/page-spec`) y las sugerencias de contenido (`/content-suggestions`). Con
   // esto apagado sus routers responden `404 MODULE_DISABLED` (middleware/

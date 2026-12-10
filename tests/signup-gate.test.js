@@ -24,15 +24,27 @@ afterEach(() => {
 
 describe("registro de tiendas por formulario", () => {
   it("en producción sin SMTP está cerrado", async () => {
-    const gate = await loadGate({ NODE_ENV: "production", TRUST_PROXY: "1", SMTP_HOST: undefined, SMTP_PORT: undefined });
+    const gate = await loadGate({ NODE_ENV: "production", TRUST_PROXY: "1", SMTP_HOST: undefined, SMTP_PORT: undefined, ALLOW_SIGNUP: undefined });
 
     const err = run(gate);
 
     expect(err).toMatchObject({ code: "SIGNUP_CLOSED", statusCode: 404 });
   });
 
-  it("en producción con SMTP se abre", async () => {
-    const gate = await loadGate({ NODE_ENV: "production", TRUST_PROXY: "1", SMTP_HOST: "smtp.test", SMTP_PORT: "587" });
+  it("en producción, configurar el SMTP solo no lo abre", async () => {
+    const gate = await loadGate({ NODE_ENV: "production", TRUST_PROXY: "1", SMTP_HOST: "smtp.test", SMTP_PORT: "587", ALLOW_SIGNUP: undefined });
+
+    expect(run(gate)).toMatchObject({ code: "SIGNUP_CLOSED", statusCode: 404 });
+  });
+
+  it("en producción, ALLOW_SIGNUP sin SMTP sigue cerrado (el alta se auto-verificaría)", async () => {
+    const gate = await loadGate({ NODE_ENV: "production", TRUST_PROXY: "1", SMTP_HOST: undefined, SMTP_PORT: undefined, ALLOW_SIGNUP: "true" });
+
+    expect(run(gate)).toMatchObject({ code: "SIGNUP_CLOSED", statusCode: 404 });
+  });
+
+  it("en producción con ALLOW_SIGNUP y SMTP se abre", async () => {
+    const gate = await loadGate({ NODE_ENV: "production", TRUST_PROXY: "1", SMTP_HOST: "smtp.test", SMTP_PORT: "587", ALLOW_SIGNUP: "true" });
 
     expect(run(gate)).toBeNull();
   });

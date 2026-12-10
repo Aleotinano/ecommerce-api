@@ -25,6 +25,12 @@ corrigen a mano: el borrador sale de los commits.
   categorías con `name`/`description` es `403 DEMO_READ_ONLY`, y las altas tienen un
   cupo diario (`429 DEMO_LIMIT_REACHED`). El reset borra lo que crean los visitantes.
 
+### Seguridad
+
+- **Registro**: en producción el registro público de tiendas y clientes solo se abre
+  con `ALLOW_SIGNUP=true` y SMTP configurado. Antes alcanzaba con el SMTP (#50 de la
+  revisión del 7/12).
+
 ## [1.0.0] — 2026-12-05
 
 Cierre del MVP de portfolio (plan en [docs/AUDIT.md](docs/AUDIT.md) §g), desplegado

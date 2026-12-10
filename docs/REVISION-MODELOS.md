@@ -128,7 +128,7 @@ nada.
 
 | # | Estado | Cómo quedó |
 |---|---|---|
-| T1 | ✅ | `modules/auth/signup.middleware.js`: en producción `POST /auth/register` responde 404 `SIGNUP_CLOSED` hasta que haya SMTP; ahí se abre solo. Fuera de producción sigue abierto. Test: `tests/signup-gate.test.js` |
+| T1 | ✅ | `modules/auth/signup.middleware.js`: en producción `POST /auth/register` responde 404 `SIGNUP_CLOSED` salvo con `ALLOW_SIGNUP=true` **y** SMTP (desde 2026-12-10; antes se abría solo con el SMTP, #50). Fuera de producción sigue abierto. Test: `tests/signup-gate.test.js` |
 | T2 | ✅ | `/store/config` devuelve solo `STOREFRONT_FIELDS` (`modules/tenants/tenant-config.service.js`); `GET /tenant-config/:id` pide login y que sea la tienda propia. Tests en `tests/tenant-config.test.js` («quién lee qué de la config») |
 | T3 | ✅ backend | Borrados `productVariantsEnabled` (el selector se decide por cantidad de variantes), `allowCartGuest` y `seoKeywords` (migración `20261201120000_tenant_config_drop_unused`). Las 7 columnas `theme*` **se quedan**: la tienda las lee y pisan al tema de la page-spec (`apps/storefront/lib/tenant-theme.ts`); estaban mal marcadas como sin efecto. Para la tarea 12 (front): sacar los toggles y el campo de keywords del panel, implementar `showOutOfStock`, SEO y páginas de políticas en la tienda, y ocultar Twitter/Pinterest del formulario |
 | T4 | ✅ tarea 8 | El perfil sigue naciendo con caja, pero con `CASH_DELIVERY_MODULES` apagado la caja no cuenta (`isCashRegisterOn`): no exige turno para cobrar. Al descongelar vuelve sola |

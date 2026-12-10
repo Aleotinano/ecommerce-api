@@ -43,6 +43,7 @@ export const DEFAULTS = {
     SECURE: env.SMTP_SECURE ?? false,
     FROM: env.MAIL_FROM || "no-reply@localhost",
   },
+  ALLOW_SIGNUP: env.ALLOW_SIGNUP ?? false,
   LOG_LEVEL:
     env.LOG_LEVEL || (env.NODE_ENV === "production" ? "info" : "debug"),
   REDIS_URL: env.REDIS_URL,
