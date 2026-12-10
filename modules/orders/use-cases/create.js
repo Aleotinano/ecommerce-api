@@ -123,6 +123,7 @@ export async function create({
         fulfillmentMethodsEnabled: true,
         depositEnabled: true,
         depositPercentage: true,
+        mercadoPagoUserId: true,
         // Envío por escalones de distancia. Mismo round-trip, sin query nueva.
         ...DELIVERY_CONFIG_SELECT,
       },
@@ -184,7 +185,19 @@ export async function create({
     );
   }
 
-  assertMethodEnabled(config?.paymentMethodsEnabled, paymentMethod, "PAYMENT");
+  // Mercado Pago no está en `paymentMethodsEnabled`: lo habilita conectar la cuenta,
+  // que es lo que el comercio hace desde su panel. Sin cuenta no hay a dónde cobrar.
+  if (paymentMethod === "MERCADOPAGO") {
+    if (!config?.mercadoPagoUserId) {
+      throw createError(
+        "Esta tienda no tiene Mercado Pago conectado",
+        "MERCADOPAGO_ACCOUNT_NOT_CONNECTED",
+        409
+      );
+    }
+  } else {
+    assertMethodEnabled(config?.paymentMethodsEnabled, paymentMethod, "PAYMENT");
+  }
   assertMethodEnabled(
     config?.fulfillmentMethodsEnabled,
     fulfillmentMethod,

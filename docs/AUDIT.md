@@ -85,7 +85,6 @@ Sin uso en ningún lado, ni en tests:
 | `buildCourierWhatsappMessage`, `buildCourierRouteMessage` | `modules/orders/lib/whatsapp-link.js:263`, `:361` |
 | `buildOrdersWorkbook` | `modules/orders/lib/export.js:89` |
 | `buildSessionWorkbook`, `buildPeriodWorkbook` | `modules/_frozen/cash-register/export.js:63`, `:240` |
-| `isMercadopagoConfigured` | `config/mercadopago.js:20` |
 | `tenantSlugSchema` | `modules/auth/auth.schema.js:3` |
 | `comboOption`, `comboCategoryOption`, `SERVICE_RECIPIENTS`, `productId` | `modules/catalog/products/products.schema.js:25`, `:49`, `:105`, `:460` |
 | `categoryId` / `variantId` | `modules/catalog/categories/categories.schema.js:93`, `modules/catalog/products/variants.schema.js:93` |
@@ -245,7 +244,7 @@ si el proyecto sigue (despacho → tabla `OrderDelivery`).
 | JWT sin revocación al cambiar password (mitigado: `requirePermission` relee rol e `isActive`) | Baja | [R#27] |
 | `TZ` sin fijar en el contenedor | Media (afecta "hoy" de servicios y stats) | [R#34] |
 | Backups en la misma máquina, sin restore probado | Alta para producción, irrelevante para la demo | [R#24] |
-| MercadoPago con **una sola cuenta de plataforma** (`config/mercadopago.js:33`); el webhook resuelve la orden por `external_reference` sin tenant | Fuera del MVP (apagado) | [L] |
+| ~~MercadoPago con **una sola cuenta de plataforma**; el webhook resuelve la orden sin tenant~~ | Resuelto 2026-12-10: cobro en la cuenta de cada comercio y webhook por tenant. Entra al MVP | — |
 | Lecturas del panel sin permiso: `GET /products/:id`, `/products/options`, `/categories`, `/promos` solo piden `verifyToken` | Baja (un COURIER puede leer el catálogo de su tenant) | [L] `modules/catalog/products/products.routes.js:40,47`, `modules/catalog/categories/categories.routes.js:25,27`, `modules/catalog/discounts/discounts.routes.js:20,22` |
 
 ---

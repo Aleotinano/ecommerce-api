@@ -614,7 +614,7 @@ credenciales en `.env` y listo.**
 
 | Módulo | Cómo queda inactivo | Qué pasa si algo lo invoca |
 |---|---|---|
-| MercadoPago | sin `ACCESS_TOKEN` | `MERCADOPAGO_NOT_CONFIGURED` (503) al crear una preferencia. El resto de la app arranca y funciona igual |
+| MercadoPago | no hay nada en `.env`: es por comercio. Sin cuenta conectada la tienda no ofrece pagar online (`mercadoPagoCheckout: false`) | elegirlo en el checkout es `409 MERCADOPAGO_ACCOUNT_NOT_CONNECTED` |
 | WhatsApp | sin `WHATSAPP_APP_SECRET` / `WHATSAPP_ACCESS_TOKEN` | el webhook responde inactivo; ya estaba diseñado así |
 | Sugerencias de contenido | sin la key del proveedor LLM | el endpoint falla; nada más del backoffice depende de él |
 
@@ -640,7 +640,7 @@ reiniciar: el código sigue ahí, no se borró nada. Ahí sí van estas URLs:
 
 | Proveedor | URL |
 |---|---|
-| MercadoPago — webhook | `https://<tu-host>.<tailnet>.ts.net/mercadopago/webhook` |
+| MercadoPago — webhook | `https://<tu-host>.<tailnet>.ts.net/mercadopago/webhook/<tenantId>`: lo arma solo cada link de pago, no se registra en MP |
 | MercadoPago — `back_url` | `https://<tu-host>.<tailnet>.ts.net/mercadopago/{success,failure,pending}` |
 | WhatsApp (Meta) | `https://<tu-host>.<tailnet>.ts.net/webhooks/whatsapp` (GET verify + POST) |
 
@@ -708,6 +708,22 @@ crontab, cada 15 minutos:
 
 Solo loguea cuando vence algo. Para ver qué vencería sin tocar nada, agregá
 `--dry-run` al final.
+
+### Renovación de Mercado Pago (OAuth)
+
+Las cuentas conectadas con el botón "Conectar Mercado Pago" tienen un token que
+vence a los 180 días. Este cron lo renueva cuando le falta menos de un mes; si
+Mercado Pago rechaza la renovación (el comercio revocó el acceso), desconecta la
+cuenta y la tienda deja de ofrecer el pago online. Una vez por día:
+
+```cron
+15 5 * * * cd /home/<usuario>/omise-api && docker compose -f docker-compose.prod.yml exec -T backend node scripts/refresh-mp-tokens.js >> /home/<usuario>/refresh-mp-tokens.log 2>&1
+```
+
+Para que el botón funcione hacen falta `MERCADOPAGO_CLIENT_ID` y
+`MERCADOPAGO_CLIENT_SECRET` (la app de la plataforma en Mercado Pago Developers),
+con `https://<tu-host>.<tailnet>.ts.net/mercadopago/oauth/callback` como URL de
+redirección. Sin ellas el comercio puede igual pegar su token a mano.
 
 ---
 

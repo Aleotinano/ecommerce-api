@@ -213,7 +213,6 @@ El storefront NO usa cookies. Cada request protegida necesita `Authorization: Be
 | POST | `/store/orders` | crea orden desde carrito · body **obligatorio** (entrega + pago) y respuesta con deep-link de WhatsApp → [FRONTEND_CHECKOUT.md](FRONTEND_CHECKOUT.md) |
 | GET | `/store/orders` | órdenes del customer · query: `status, limit, offset` |
 | GET | `/store/orders/:id` | incluye `timeline` (seguimiento del pedido) |
-| POST | `/store/mercadopago/:id` | crea preferencia → `{ init_point }` |
 
 > **Productos y carrito por tipo (UNIDAD/VARIANTE/COMBO):** desde 2026-07-08 las rutas de carrito son
 > por `:productId` (antes `:variantId`) y todo alta/edición de producto exige `type`. Contrato completo,

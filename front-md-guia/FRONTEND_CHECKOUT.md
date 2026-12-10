@@ -65,7 +65,7 @@ describe entrega y pago.
 {
   // --- Obligatorios ---
   "fulfillmentMethod": "DELIVERY",   // "DELIVERY" | "PICKUP"
-  "paymentMethod": "MIXED",          // "CASH" | "TRANSFER" | "MIXED"
+  "paymentMethod": "MIXED",          // "CASH" | "TRANSFER" | "MIXED" | "MERCADOPAGO"
 
   // --- Ubicación: solo si DELIVERY. Hace falta addressText y/o addressMapsUrl ---
   "addressText": "Av. Siempre Viva 742",              // ≤ 300 chars
@@ -95,6 +95,8 @@ describe entrega y pago.
 | `cashAmount + transferAmount` debe igualar el total del carrito | 400 `PAYMENT_AMOUNTS_MISMATCH` |
 | El método de pago tiene que estar habilitado para **este tenant** | 400 `PAYMENT_METHOD_NOT_ENABLED` |
 | La forma de entrega tiene que estar habilitada para **este tenant** | 400 `FULFILLMENT_METHOD_NOT_ENABLED` |
+| `MERCADOPAGO` solo si `GET /store/config` trae `mercadoPagoCheckout: true` | 409 `MERCADOPAGO_ACCOUNT_NOT_CONNECTED` |
+| `cashChangeFor` solo con `CASH` o `MIXED` | 400 (Zod) |
 
 > [!important] No hardcodees los métodos (2026-07-29)
 > Los tres pagos y las dos entregas son los valores *posibles* del sistema, no los que acepta cada
@@ -274,3 +276,26 @@ storefront no lo recibe.
       mensajes claros para los 409 de la tabla de arriba (mejor: leer `blockers` y no llegar al 409).
 - [ ] Panel admin: tras `review` o cualquier `confirm-*`, refrescar con el `status` que devuelve la
       respuesta — la orden puede haber pasado sola a `PROCESSING`.
+
+## Pagar con Mercado Pago (2026-12-10)
+
+Se ofrece cuando `GET /store/config` trae `mercadoPagoCheckout: true`: el comercio conectó su
+cuenta y la plata entra directo a ella. No sale en `paymentMethodsEnabled`.
+
+1. `POST /store/orders` con `paymentMethod: "MERCADOPAGO"`. La respuesta trae `tracking.token`, como
+   cualquier pedido de la tienda.
+2. `POST /store/mercadopago/track/:token` (sin login, con `X-Tenant-Slug`) → `201 { init_point, amount }`.
+   `amount` es lo que falta cobrar, con el envío incluido.
+3. Redirigir al `init_point`. Al volver, la página de seguimiento (`GET /store/orders/track/:token`)
+   muestra el pago cuando llegó el aviso: el cobro aparece en el resumen de dinero del pedido.
+
+| Error del paso 2 | Qué significa |
+|---|---|
+| 409 `PAYMENT_METHOD_NOT_MERCADOPAGO` | El pedido se hizo con otro medio de pago |
+| 409 `ORDER_ALREADY_PAID` | Ya entró el pago: no mostrar el botón |
+| 409 `ORDER_CANCELLED` | El pedido venció o se canceló |
+| 409 `MERCADOPAGO_ACCOUNT_NOT_CONNECTED` | El comercio desconectó la cuenta |
+| 502 `PAYMENT_PROCESSING_ERROR` | Mercado Pago no respondió: reintentar |
+
+Pagar no acepta el pedido: la casa lo sigue aceptando a mano, como los demás. Mientras no se pague,
+el botón se puede volver a pedir desde la página de seguimiento.

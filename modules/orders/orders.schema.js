@@ -18,7 +18,7 @@ const ORDER_STATUSES = [
 ];
 const ORDER_STATUS_LIST = ORDER_STATUSES.join(", ");
 const FULFILLMENT_METHODS = ["DELIVERY", "PICKUP"];
-const ORDER_PAYMENT_METHODS = ["CASH", "TRANSFER", "MIXED"];
+const ORDER_PAYMENT_METHODS = ["CASH", "TRANSFER", "MIXED", "MERCADOPAGO"];
 
 // Hosts de Google Maps que aceptamos en addressMapsUrl. No hay resolución del
 // link (no seguimos redirects ni geocodificamos): solo evitamos que entre
@@ -126,11 +126,11 @@ function checkFulfillmentConsistency(data, ctx) {
 function checkCashChangeFor(data, ctx) {
   if (data.cashChangeFor == null) return;
 
-  if (data.paymentMethod === "TRANSFER") {
+  if (data.paymentMethod === "TRANSFER" || data.paymentMethod === "MERCADOPAGO") {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["cashChangeFor"],
-      message: "cashChangeFor no aplica cuando el pago es solo por transferencia",
+      message: "cashChangeFor solo aplica cuando se paga en efectivo",
     });
   }
 }
@@ -256,7 +256,7 @@ export const orderCreate = z
     }),
     paymentMethod: z.enum(ORDER_PAYMENT_METHODS, {
       errorMap: () => ({
-        message: "paymentMethod debe ser CASH, TRANSFER o MIXED",
+        message: "paymentMethod debe ser CASH, TRANSFER, MIXED o MERCADOPAGO",
       }),
     }),
     items: z
@@ -328,7 +328,7 @@ export const orderReview = z
     paymentMethod: z
       .enum(ORDER_PAYMENT_METHODS, {
         errorMap: () => ({
-          message: "paymentMethod debe ser CASH, TRANSFER o MIXED",
+          message: "paymentMethod debe ser CASH, TRANSFER, MIXED o MERCADOPAGO",
         }),
       })
       .optional(),

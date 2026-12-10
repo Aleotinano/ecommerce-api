@@ -28,9 +28,6 @@ export const DEFAULTS = {
   APP_URL: env.APP_URL || env.BASE_URL,
   STORE_APP_URL: env.STORE_APP_URL || "http://localhost:3000",
   DATABASE_URL: env.DATABASE_URL,
-  PUBLIC_KEY: env.PUBLIC_KEY,
-  ACCESS_TOKEN: env.ACCESS_TOKEN,
-  MP_WEBHOOK_SECRET: env.MP_WEBHOOK_SECRET,
   CLOUDINARY_FOLDER: env.CLOUDINARY_FOLDER,
   SALT_ROUNDS: 10,
   LIMIT: 10,
@@ -44,6 +41,10 @@ export const DEFAULTS = {
     FROM: env.MAIL_FROM || "no-reply@localhost",
   },
   ALLOW_SIGNUP: env.ALLOW_SIGNUP ?? false,
+  MERCADOPAGO_OAUTH: {
+    CLIENT_ID: env.MERCADOPAGO_CLIENT_ID,
+    CLIENT_SECRET: env.MERCADOPAGO_CLIENT_SECRET,
+  },
   LOG_LEVEL:
     env.LOG_LEVEL || (env.NODE_ENV === "production" ? "info" : "debug"),
   REDIS_URL: env.REDIS_URL,

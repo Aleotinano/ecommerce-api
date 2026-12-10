@@ -39,6 +39,9 @@ const TENANT_CONFIG_PUBLIC_SELECT = {
   // Lo escribe el server al validar el token, no el panel: es la forma de saber si
   // hay cuenta de MP conectada sin devolver el token.
   mercadoPagoUserId: true,
+  // Solo con la cuenta conectada por OAuth: el panel puede avisar si la
+  // renovación falla antes de que venza.
+  mercadoPagoTokenExpiresAt: true,
   ...Object.fromEntries(
     [...UPDATABLE_TENANT_CONFIG_FIELDS, ...READONLY_TENANT_CONFIG_FIELDS]
       .filter((field) => !SECRET_TENANT_CONFIG_FIELDS.includes(field))
@@ -155,7 +158,7 @@ function tenantConfigKey(tenantId) {
   return `${tenantNs(tenantId)}:config`;
 }
 
-async function invalidateTenantConfigCache(tenantId) {
+export async function invalidateTenantConfigCache(tenantId) {
   await del(tenantConfigKey(tenantId));
 }
 
@@ -182,7 +185,12 @@ export const TenantConfigModel = {
 
   async getStorefront({ tenantId }) {
     const config = await this.get({ tenantId });
-    return Object.fromEntries(STOREFRONT_FIELDS.map((field) => [field, config[field]]));
+    return {
+      ...Object.fromEntries(STOREFRONT_FIELDS.map((field) => [field, config[field]])),
+      // El id de la cuenta no sale a la calle: la tienda solo necesita saber si
+      // ofrecer el botón de pagar online.
+      mercadoPagoCheckout: Boolean(config.mercadoPagoUserId),
+    };
   },
 
   async update({ tenantId, data }) {
@@ -229,6 +237,10 @@ export const TenantConfigModel = {
       data = {
         ...data,
         mercadoPagoUserId: await resolveMercadoPagoAccount(data.mercadoPagoAccessToken),
+        // Un token pegado a mano no vence, y desconectar borra todo: en los dos
+        // casos lo que hubiera del OAuth ya no corresponde a este token.
+        mercadoPagoRefreshToken: null,
+        mercadoPagoTokenExpiresAt: null,
       };
     }
 

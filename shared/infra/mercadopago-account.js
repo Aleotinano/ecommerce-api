@@ -1,10 +1,9 @@
 /**
- * La cuenta de Mercado Pago DEL TENANT, la del alias al que le transfieren. No es
- * config/mercadopago.js: aquel es el checkout de la plataforma con el token global
- * (cobra comisión y está apagado); esto LEE las transferencias que entran a la
- * cuenta de cada cliente, con su propio token.
+ * La cuenta de Mercado Pago DEL TENANT: con su propio token se leen las
+ * transferencias que entran a su alias y se cobra el checkout online. No hay token
+ * de plataforma: la plata va directo a la cuenta del comercio.
  */
-import { MercadoPagoConfig, Payment } from "mercadopago";
+import { MercadoPagoConfig, Payment, Preference } from "mercadopago";
 
 const MP_API = "https://api.mercadopago.com";
 const TIMEOUT_MS = 5000;
@@ -51,9 +50,16 @@ export async function verifyAccessToken(accessToken) {
   return { ok: true, userId: String(me.id) };
 }
 
+function configFor(accessToken) {
+  return new MercadoPagoConfig({ accessToken, options: { timeout: TIMEOUT_MS } });
+}
+
 /** Cliente de pagos con el token (ya descifrado) de un tenant. */
 export function paymentClientFor(accessToken) {
-  return new Payment(
-    new MercadoPagoConfig({ accessToken, options: { timeout: TIMEOUT_MS } })
-  );
+  return new Payment(configFor(accessToken));
+}
+
+/** Cliente de preferencias de checkout con el token (ya descifrado) de un tenant. */
+export function preferenceClientFor(accessToken) {
+  return new Preference(configFor(accessToken));
 }

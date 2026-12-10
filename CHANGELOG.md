@@ -25,6 +25,20 @@ corrigen a mano: el borrador sale de los commits.
   categorías con `name`/`description` es `403 DEMO_READ_ONLY`, y las altas tienen un
   cupo diario (`429 DEMO_LIMIT_REACHED`). El reset borra lo que crean los visitantes.
 
+- **Mercado Pago por comercio**: el pedido de la tienda se puede pagar online con
+  `paymentMethod: "MERCADOPAGO"` cuando el comercio conectó su cuenta
+  (`mercadoPagoCheckout` en `/store/config`). El link se pide con el token de
+  seguimiento (`POST /store/mercadopago/track/:token`), cobra lo que falta en la
+  cuenta del comercio, y el aviso llega a `/mercadopago/webhook/:tenantId`, donde se
+  verifica contra la API de MP con el token del comercio. Cobrar no acepta el pedido.
+  Se quitan el link desde el panel, el webhook global y las variables `ACCESS_TOKEN`,
+  `PUBLIC_KEY` y `MP_WEBHOOK_SECRET`.
+- **Conectar Mercado Pago (OAuth)**: `POST /mercadopago/oauth/connect` devuelve la URL de
+  autorización y `/mercadopago/oauth/callback` guarda la cuenta y vuelve a
+  `/dashboard/config`. Un cron diario (`scripts/refresh-mp-tokens.js`) renueva los tokens
+  antes de los 180 días. Pegar el token a mano sigue andando. Variables nuevas:
+  `MERCADOPAGO_CLIENT_ID`, `MERCADOPAGO_CLIENT_SECRET`.
+
 ### Seguridad
 
 - **Registro**: en producción el registro público de tiendas y clientes solo se abre

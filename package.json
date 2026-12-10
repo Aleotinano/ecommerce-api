@@ -47,6 +47,7 @@
     "movements:import": "node scripts/import-mp-movements.js",
     "orders:clear": "node scripts/clear-orders.js",
     "orders:expire": "node scripts/expire-orders.js",
+    "mp:refresh-tokens": "node scripts/refresh-mp-tokens.js",
     "cloudinary:check": "node scripts/check-cloudinary.js"
   },
   "keywords": [],

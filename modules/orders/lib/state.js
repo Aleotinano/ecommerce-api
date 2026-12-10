@@ -75,6 +75,8 @@ export const MONEY_EPS = 0.005;
  * fórmula que hasta ahora estaba implícita en los ifs de `paymentMethod`:
  * MIXED reparte según el desglose, CASH/TRANSFER van al total, y una orden sin
  * método pactado (las que crea el bot) no espera nada por ninguna vía todavía.
+ * MERCADOPAGO tampoco espera nada a mano: lo cobra el webhook, y si no se paga
+ * online, lo que falta se ve en `pending` como en cualquier orden.
  */
 export function expectedByChannel(order) {
   const total = Number(order.total ?? 0);

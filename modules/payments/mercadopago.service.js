@@ -1,187 +1,192 @@
 import prisma from "../../shared/infra/prisma.js";
-import { getPreference, getPayment } from "../../config/mercadopago.js";
-import { getBackUrls, getPaymentMethods } from "./lib/mercadopago-signature.js";
+import {
+  paymentClientFor,
+  preferenceClientFor,
+} from "../../shared/infra/mercadopago-account.js";
+import { getBackUrls, getPaymentMethods } from "./lib/checkout-options.js";
+import { getTenantMercadoPagoAccount } from "./lib/tenant-account.js";
 import { createError } from "../../shared/utils/error.js";
 import { DEFAULTS } from "../../config.js";
 import { logger } from "../../shared/infra/logger.js";
 import { OrderModel } from "../orders/orders.service.js";
+import { MONEY_EPS, paymentSummary } from "../orders/lib/state.js";
 
 const log = logger.child({ module: "mercadopago" });
 
-// `attributeValues` son los valores de `variant.attributes` en el orden del catálogo
-// del tenant (la escritura los normaliza por `position`, ver TenantAttributeModel).
-const buildMpItemTitle = ({ productName, attributeValues = [] }) => {
-  const descriptors = [productName, ...attributeValues].filter(Boolean);
-  return descriptors.join(" - ") || "Variante";
+/** Lo que el webhook hizo con un aviso. Siempre se responde 200: MP no tiene que reintentar. */
+export const WEBHOOK_RESULT = {
+  IGNORED: "IGNORED",
+  NOT_APPROVED: "NOT_APPROVED",
+  ALREADY_RECORDED: "ALREADY_RECORDED",
+  PAID: "PAID",
+  PAID_ON_CANCELLED: "PAID_ON_CANCELLED",
 };
 
+const noteFor = (paymentId) => `Mercado Pago ${paymentId}`;
+
 export const MercadoPagoModel = {
-  async create({ tenantId, userId, orderId, payerEmail }) {
-    if (!payerEmail) {
-      throw createError("Email requerido", "PAYER_EMAIL_REQUIRED", 400);
-    }
+  /**
+   * Link de pago del pedido detrás de un token de seguimiento. Sin cuenta de
+   * cliente: el token del link es la prueba de que el pedido es de quien paga,
+   * igual que para verlo.
+   *
+   * Se cobra lo que FALTA, en un solo ítem: así el envío, la seña ya pagada y
+   * cualquier cobro previo quedan adentro sin repetir la cuenta del total, y el
+   * webhook nunca ve un monto distinto del que la orden esperaba.
+   */
+  async createCheckout({ tenantId, token }) {
+    const order = await OrderModel.getByTrackingToken({ tenantId, token });
 
-    const order = await prisma.order.findFirst({
-      where: { id: orderId, userId, tenantId },
-      include: {
-        user: { select: { email: true } },
-        orderItems: {
-          include: {
-            variant: {
-              include: {
-                product: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
-    if (!order)
-      throw createError("Orden no encontrada", "ORDER_NOT_FOUND", 404);
-    if (order.status === "CANCELLED")
+    if (order.paymentMethod !== "MERCADOPAGO") {
       throw createError(
-        "No se puede pagar una orden cancelada",
-        "ORDER_CANCELLED",
+        "Este pedido no se paga con Mercado Pago",
+        "PAYMENT_METHOD_NOT_MERCADOPAGO",
         409
       );
-    if (order.paymentStatus === "APPROVED")
-      throw createError("La orden ya fue pagada", "ORDER_ALREADY_PAID", 409);
+    }
+    if (order.status === "CANCELLED") {
+      throw createError("No se puede pagar un pedido cancelado", "ORDER_CANCELLED", 409);
+    }
 
-    const items = order.orderItems.map((item) => {
-      const variant = item.variant;
-      const productName = variant.product?.name ?? variant.sku;
+    const payments = await prisma.orderPayment.findMany({ where: { orderId: order.id } });
+    const { pending } = paymentSummary(order, payments);
 
-      return {
-        title: buildMpItemTitle({
-          productName,
-          attributeValues: Object.values(variant.attributes ?? {}),
-        }),
-        description: variant.product?.description ?? productName,
-        quantity: item.quantity,
-        unit_price: Number(item.price.toFixed(2)),
-        currency_id: "ARS",
-        sku: variant.sku,
-        picture_url: variant.img ?? variant.product?.img ?? undefined,
-      };
-    });
+    if (pending <= MONEY_EPS) {
+      throw createError("El pedido ya está pagado", "ORDER_ALREADY_PAID", 409);
+    }
 
-    const bodyMp = {
-      items,
-      payer: { email: payerEmail },
-      auto_return: "approved",
+    const account = await getTenantMercadoPagoAccount(tenantId);
+
+    const body = {
+      items: [
+        {
+          id: String(order.id),
+          title: `Pedido #${order.id}`,
+          quantity: 1,
+          unit_price: pending,
+          currency_id: "ARS",
+        },
+      ],
+      external_reference: String(order.id),
+      // El tenant va en la URL porque cada cuenta es de un comercio distinto: el
+      // webhook necesita saber con qué token preguntarle a MP por el pago.
+      notification_url: `${DEFAULTS.BASE_URL}/mercadopago/webhook/${tenantId}`,
       back_urls: getBackUrls(),
+      auto_return: "approved",
       payment_methods: getPaymentMethods(),
-      external_reference: Number(order.id),
-      notification_url: `${DEFAULTS.BASE_URL}/mercadopago/webhook`,
     };
 
-    // Fuera del try: adentro, el catch convierte CUALQUIER error en un 502
-    // PAYMENT_PROCESSING_ERROR, y eso enmascararía el MERCADOPAGO_NOT_CONFIGURED
-    // (503) —que no es un fallo del gateway sino de configuración— haciendo
-    // parecer que MercadoPago se cayó cuando en realidad nunca se configuró.
-    const preference = getPreference();
-
+    let preference;
     try {
-      const mpResponse = await preference.create({
-        body: bodyMp,
-      });
-
-      await prisma.order.update({
-        where: { id: order.id },
-        data: {
-          mercadoPagoId: mpResponse?.id ? String(mpResponse.id) : null,
-          preferenceId: mpResponse?.id ? String(mpResponse.id) : null,
-          paymentStatus: "IN_PROCESS",
-        },
-      });
-
-      return mpResponse;
+      preference = await preferenceClientFor(account.accessToken).create({ body });
     } catch (error) {
-      logger.error({ err: error }, "mercadopago: no se pudo crear la preferencia");
+      log.error({ err: error, orderId: order.id }, "no se pudo crear la preferencia");
       throw createError(
-        "Error processing payment",
+        "Mercado Pago no pudo generar el link de pago. Probá de nuevo en un rato",
         "PAYMENT_PROCESSING_ERROR",
         502
       );
     }
+
+    await prisma.order.update({
+      where: { id: order.id },
+      data: { preferenceId: String(preference.id) },
+    });
+
+    return { initPoint: preference.init_point, amount: pending };
   },
 
-  async getWebhook({ paymentId }) {
-    const paymentInfo = await getPayment().get({
-      id: paymentId,
-    });
-
-    if (paymentInfo.status !== "approved") {
-      logger.info({ paymentId, status: paymentInfo.status }, "mercadopago: pago no aprobado todavía");
-      return;
+  /**
+   * Aviso de pago de Mercado Pago para un tenant.
+   *
+   * No se le cree al cuerpo del aviso: se le pregunta a MP por el pago con el token
+   * del comercio. Un aviso inventado solo puede nombrar un pago que exista en ESA
+   * cuenta, aprobado, cobrado por ese comercio y con una orden suya como
+   * referencia; eso es lo que lo vuelve auténtico, sin un secreto por comercio.
+   *
+   * Cobrar no mueve el estado: el pedido sigue esperando que la casa lo acepte,
+   * como cualquier otro. El cobro queda en el libro y eso evita que venza.
+   */
+  async handleWebhook({ tenantId, paymentId }) {
+    let account;
+    try {
+      account = await getTenantMercadoPagoAccount(tenantId);
+    } catch (error) {
+      if (error.code !== "MERCADOPAGO_ACCOUNT_NOT_CONNECTED") throw error;
+      log.warn({ tenantId, paymentId }, "aviso para un tenant sin cuenta conectada");
+      return WEBHOOK_RESULT.IGNORED;
     }
 
-    const orderId = Number(paymentInfo.external_reference);
-
-    if (!orderId) {
-      throw createError(
-        "External reference inválida",
-        "INVALID_EXTERNAL_REFERENCE",
-        400
-      );
+    let payment;
+    try {
+      payment = await paymentClientFor(account.accessToken).get({ id: paymentId });
+    } catch (error) {
+      // Un 404 es un pago que esta cuenta no tiene: aviso inventado o de otra cuenta.
+      // Cualquier otra cosa es MP sin responder, y ahí sí conviene que reintente.
+      if (error?.status === 404) {
+        log.warn({ tenantId, paymentId }, "aviso de un pago que la cuenta no tiene");
+        return WEBHOOK_RESULT.IGNORED;
+      }
+      throw error;
     }
 
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
-    });
+    if (String(payment.collector_id) !== String(account.userId)) {
+      log.warn({ tenantId, paymentId }, "el pago no lo cobró la cuenta del comercio");
+      return WEBHOOK_RESULT.IGNORED;
+    }
+
+    if (payment.status !== "approved") {
+      log.info({ tenantId, paymentId, status: payment.status }, "pago no aprobado todavía");
+      return WEBHOOK_RESULT.NOT_APPROVED;
+    }
+
+    const orderId = Number(payment.external_reference);
+    const order = Number.isInteger(orderId)
+      ? await prisma.order.findFirst({
+          where: { id: orderId, tenantId },
+          include: { payments: { select: { channel: true, note: true } } },
+        })
+      : null;
 
     if (!order) {
-      throw createError("Orden no encontrada", "ORDER_NOT_FOUND", 404);
+      log.warn({ tenantId, paymentId }, "pago aprobado sin una orden del tenant como referencia");
+      return WEBHOOK_RESULT.IGNORED;
     }
 
-    if (order.status === "COMPLETED") {
-      throw createError("Orden ya pagada", "ORDER_ALREADY_PAID", 409);
+    // MP repite el aviso aunque se le conteste 200 (y a veces manda dos a la vez):
+    // la nota con el id del pago es lo que impide anotar el mismo cobro dos veces.
+    const note = noteFor(payment.id);
+    if (order.payments.some((p) => p.channel === "GATEWAY" && p.note === note)) {
+      return WEBHOOK_RESULT.ALREADY_RECORDED;
     }
 
-    if (Number(order.total) !== Number(paymentInfo.transaction_amount)) {
-      throw createError("Monto inválido", "AMOUNT_MISMATCH", 409);
+    try {
+      await OrderModel.registerPayment({
+        tenantId,
+        orderId,
+        kind: "PAYMENT",
+        channel: "GATEWAY",
+        amount: Number(payment.transaction_amount),
+        note,
+      });
+    } catch (error) {
+      // El cliente pagó un link abierto de un pedido que ya venció o se canceló.
+      // La plata entró igual y el libro no la acepta: alguien la tiene que devolver.
+      if (error.code === "ORDER_ALREADY_CANCELLED") {
+        log.error(
+          { tenantId, orderId, paymentId, amount: payment.transaction_amount },
+          "pago aprobado sobre un pedido cancelado: devolverlo desde Mercado Pago"
+        );
+        return WEBHOOK_RESULT.PAID_ON_CANCELLED;
+      }
+      throw error;
     }
-
-    // El cobro se registra SIEMPRE, pase lo que pase con el estado: la plata
-    // entró y eso es un hecho, independiente de si la orden está en condiciones
-    // de producirse.
-    await OrderModel.registerPayment({
-      tenantId: order.tenantId,
-      orderId,
-      kind: "PAYMENT",
-      channel: "GATEWAY",
-      amount: Number(paymentInfo.transaction_amount),
-      note: `MercadoPago ${paymentInfo.id}`,
-    });
 
     await prisma.order.update({
       where: { id: orderId },
-      data: { paymentId: String(paymentInfo.id) },
+      data: { paymentId: String(payment.id) },
     });
 
-    // Completar es lo que se intenta, no lo que se garantiza. Antes esto era un
-    // `updateOrderStatus` pelado: si la orden venía del storefront y nadie la
-    // había revisado, lanzaba ORDER_NOT_REVIEWED, el error salía como 500 y
-    // MercadoPago reintentaba el webhook para siempre — con el cobro sin
-    // registrar. Ahora el cobro ya quedó anotado y el estado avanza si puede.
-    try {
-      await OrderModel.updateOrderStatus({
-        tenantId: order.tenantId,
-        orderId,
-        status: "COMPLETED",
-        trigger: "GATEWAY",
-        note: "Pago aprobado por MercadoPago",
-      });
-
-      return "COMPLETED";
-    } catch (error) {
-      log.warn(
-        { err: error, orderId, code: error.code },
-        "pago registrado, pero la orden no está en condiciones de completarse"
-      );
-
-      return "PAID";
-    }
+    return WEBHOOK_RESULT.PAID;
   },
 };

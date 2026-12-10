@@ -32,7 +32,7 @@ una sola base de datos compartida.
 | Auth | JWT (`jsonwebtoken`) + argon2 para passwords |
 | Cache / rate limit | Redis (`ioredis`, `shared/infra/redis.js`, `shared/infra/cache.js`) + `express-rate-limit` |
 | Imágenes | Cloudinary por tenant (`shared/storage/credentials.js`, `lib/storage/`) |
-| Pagos | MercadoPago (implementado, **apagado** en producción) |
+| Pagos | MercadoPago en la cuenta de cada comercio (se ofrece con la cuenta conectada) |
 | Tests | Vitest + supertest contra una DB real `omise_test` (`vitest.config.js`, `tests/global-setup.js`) |
 | Deploy | Server casero + Tailscale Funnel; fronts en Vercel. Ver [DEPLOY.md](DEPLOY.md) |
 
@@ -48,7 +48,7 @@ en el service.
 | Carpeta | Responsabilidad |
 |---|---|
 | `app.js` | Arma Express: middlewares globales, monta cada router, `/health`, error handler |
-| `config.js`, `config/` | Lee y valida el `.env` (`shared/schemas/env.schema.js`) → `DEFAULTS`. `config/mercadopago.js` crea el cliente de MP |
+| `config.js`, `config/` | Lee y valida el `.env` (`shared/schemas/env.schema.js`) → `DEFAULTS`. Los clientes de MP son por comercio: `shared/infra/mercadopago-account.js` |
 | `modules/<dominio>/` | Un módulo por dominio del MVP: `auth`, `staff`, `tenants`, `catalog/{products,categories,combos,discounts}`, `cart`, `addresses`, `orders`, `payments`, `shipping`, `stats`, `storefront` |
 | `modules/_frozen/` | **Caja** y **despacho**: congelados, no se tocan |
 | `modules/_beta/` | Chat con LLM, bot de WhatsApp, page-spec y sugerencias de contenido. Fuera del MVP |
@@ -109,7 +109,7 @@ modules/orders/
 | **Caja (POS)** | `/cash-register` | **Congelado** (apagado por tenant: `TenantConfig.cashRegisterEnabled=false`) |
 | **Delivery / despacho** | `/delivery`, `/couriers`, `/delivery-runs`, `/me`, `/orders/:id/dispatch`, `/orders/:id/delivery/*`, `/store/delivery` | **Congelado** |
 | Mostrador (venta cargada por el admin) | `POST /orders` con `items` | Fuera del MVP (es el POS sin caja) |
-| MercadoPago | `/mercadopago`, `/store/mercadopago` | Apagado (sin credenciales en prod) |
+| MercadoPago | `/mercadopago`, `/store/mercadopago` | Por comercio: link con el token de seguimiento, webhook por tenant |
 | Movimientos MP | `/movements` | Fuera del MVP |
 | WhatsApp bot, chat LLM | `/webhooks/whatsapp`, `/store/chat` | Fuera del MVP |
 | Sugerencias de contenido, page-spec | `/content-suggestions`, `/page-spec` | **Beta apagado** por `BETA_MODULES` (`app.js:102-103`, `shared/middleware/betaModules.js`) |
@@ -197,7 +197,7 @@ mano.
 |---|---|---|
 | Panel admin (`/orders`, `/products`, …) | Claim `tenantId` del **JWT** de la cookie `access_token` | `modules/auth/auth.middleware.js:12-39` (`verifyToken` → `req.tenantId`) |
 | Storefront (`/store/*`) | **Slug**: subdominio del host o header `X-Tenant-Slug`; se busca el `Tenant` en DB | `modules/tenants/tenant.middleware.js:66-107` (`resolveTenantFromSlug`), montado en `modules/storefront/store.routes.js:26` |
-| Webhooks | Del payload (WhatsApp: `phone_number_id` → `TenantConfig.whatsappPhoneNumberId`; MP: `external_reference` = id de orden) | `modules/_beta/whatsapp/whatsapp.routes.js`, `modules/payments/mercadopago.service.js:131` |
+| Webhooks | Del payload (WhatsApp: `phone_number_id` → `TenantConfig.whatsappPhoneNumberId`; MP: `:tenantId` de la URL, y la orden por `external_reference` dentro de ese tenant) | `modules/_beta/whatsapp/whatsapp.routes.js`, `modules/payments/mercadopago.service.js` |
 
 Reglas del slug (`modules/tenants/tenant.middleware.js:29-49`): el subdominio gana sobre el header; se
 ignoran hosts locales, `www`/`api`/`app` y el host propio de la API (derivado de

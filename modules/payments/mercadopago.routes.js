@@ -1,17 +1,15 @@
 import { Router } from "express";
-import { MercadoPagoController } from "./mercadopago.controller.js";
+import { MercadoPagoController, MercadoPagoOAuthController } from "./mercadopago.controller.js";
 import { verifyToken } from "../auth/auth.middleware.js";
 import { requirePermission } from "../auth/permission.middleware.js";
 import { PERMISSIONS } from "../auth/lib/permissions.js";
+import { z } from "zod";
 import { validate } from "../../shared/middleware/validate.js";
 import { webhookLimiter } from "../../shared/middleware/rateLimit.js";
-import { validateId } from "../../shared/schemas/id.schema.js";
 
 export const mercadopagoRouter = Router();
 
-const validation = {
-  id: validate({ params: validateId }),
-};
+const webhookParams = z.object({ tenantId: z.coerce.number().int().positive() });
 
 mercadopagoRouter.get("/success", (req, res) => {
   console.log("[MP][back_url][success]", req.query);
@@ -28,12 +26,25 @@ mercadopagoRouter.get("/pending", (req, res) => {
   return res.status(200).send("Pago pendiente.");
 });
 
-mercadopagoRouter.post("/webhook", webhookLimiter, MercadoPagoController.getWebhook);
-
+// Un webhook por tenant: la URL dice de qué comercio es la cuenta, y con su token
+// se verifica el pago (ver MercadoPagoModel.handleWebhook). Sin login, como todo
+// webhook; lo que lo protege es esa verificación, no la URL.
 mercadopagoRouter.post(
-  "/:id",
-  verifyToken,
-  requirePermission(PERMISSIONS.ORDENES),
-  validation.id,
-  MercadoPagoController.create
+  "/webhook/:tenantId",
+  webhookLimiter,
+  validate({ params: webhookParams }),
+  MercadoPagoController.webhook
 );
+
+// "Conectar Mercado Pago" desde Configuración. POST y no GET para que la demo lo
+// frene como al resto de la escritura de Configuración (`lockedInDemo`).
+mercadopagoRouter.post(
+  "/oauth/connect",
+  verifyToken,
+  requirePermission(PERMISSIONS.CONFIGURACION),
+  MercadoPagoOAuthController.connect
+);
+
+// La vuelta desde MP. Sin login: lo que dice de qué tenant es la cuenta es el
+// `state` firmado que armó `/oauth/connect`.
+mercadopagoRouter.get("/oauth/callback", webhookLimiter, MercadoPagoOAuthController.callback);

@@ -27,29 +27,6 @@ const envShape = z.object({
   APP_URL: z.string().url().optional(),
   STORE_APP_URL: z.string().url().optional(),
 
-  // MercadoPago. OPCIONALES: la integración existe pero hoy no la usa ningún
-  // tenant — todos cobran en efectivo o por transferencia, que es un flujo
-  // enteramente manual (ver `paymentConfirmedById` en el schema de Prisma y
-  // MANUAL_CHANNELS en modules/orders/orders.schema.js). Sin `ACCESS_TOKEN` el módulo
-  // queda inactivo y la app arranca igual; sólo falla el request que intente
-  // crear una preferencia, con `MERCADOPAGO_NOT_CONFIGURED` (503).
-  //
-  // Eran requeridas y eso obligaba a inventar un token falso para poder
-  // deployar. `PUBLIC_KEY` además no la lee nadie: se declara acá, se expone en
-  // DEFAULTS y no la consume ninguna línea del código.
-  PUBLIC_KEY: z.string().min(1).optional(),
-  ACCESS_TOKEN: z.string().min(1).optional(),
-
-  // Con el que se verifica que un webhook de pago viene de verdad de MercadoPago.
-  // Opcional porque el módulo entero lo es: sin `ACCESS_TOKEN` no se pueden crear
-  // preferencias, así que no hay pagos de los que recibir aviso.
-  //
-  // Que falte NO abre un agujero. `MercadoPagoController.getWebhook` corta con 500
-  // ANTES de verificar nada: no saltea la verificación, la niega. Un POST inventado
-  // contra la URL pública no puede marcar una orden como pagada. Estaba sólo en
-  // `.env.test` y se leía con `process.env` directo, salteando este schema; entra
-  // acá para que exista en un solo lugar y aparezca en `.env.example`.
-  MP_WEBHOOK_SECRET: z.string().min(1).optional(),
   // Cuenta de Cloudinary de la PLATAFORMA. Opcionales a propósito: cada cliente de
   // producción carga la suya en `TenantConfig` (ver shared/storage/credentials.js), así que un
   // deploy donde todas las tiendas tienen cuenta propia no necesita ninguna acá — y
@@ -101,6 +78,12 @@ const envShape = z.object({
     .optional()
     .transform((v) => v === "true"),
   MAIL_FROM: z.string().optional(),
+
+  // App de Mercado Pago de la plataforma, para el botón "Conectar Mercado Pago"
+  // (OAuth). Sin ellas el botón responde 503 y el comercio puede pegar su token a
+  // mano. En la app de MP la URL de redirección es `${BASE_URL}/mercadopago/oauth/callback`.
+  MERCADOPAGO_CLIENT_ID: z.string().min(1).optional(),
+  MERCADOPAGO_CLIENT_SECRET: z.string().min(1).optional(),
 
   // Abre el registro público de tiendas y de clientes en producción. Va aparte del
   // SMTP: antes el registro se abría solo al configurar el mail, y prenderlo para

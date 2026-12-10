@@ -223,6 +223,7 @@ describe("etiquetas de la planilla", () => {
     ]);
     expect(Object.keys(PAYMENT_METHOD_LABELS).sort()).toEqual([
       "CASH",
+      "MERCADOPAGO",
       "MIXED",
       "TRANSFER",
     ]);

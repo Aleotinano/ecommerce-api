@@ -1,70 +1,69 @@
 import { MercadoPagoModel } from "./mercadopago.service.js";
-import { validateWebhookSignature } from "./lib/mercadopago-signature.js";
+import { MercadoPagoOAuthModel } from "./oauth.service.js";
 import { DEFAULTS } from "../../config.js";
-import { logger } from "../../shared/infra/logger.js";
 
 export class MercadoPagoController {
-  static async create(req, res, next) {
+  static async createCheckout(req, res, next) {
     try {
-      const { id: userId, email: payerEmail } = req.user;
-      const { id: orderId } = req.params;
-
-      const mpOrder = await MercadoPagoModel.create({
+      const { initPoint, amount } = await MercadoPagoModel.createCheckout({
         tenantId: req.tenantId,
-        userId,
-        orderId,
-        payerEmail,
+        token: req.params.token,
       });
 
-      return res.status(201).json({
-        message: "Link de pago creado",
-        init_point: mpOrder.init_point,
-      });
+      return res.status(201).json({ init_point: initPoint, amount });
     } catch (error) {
       next(error);
     }
   }
-  static async getWebhook(req, res, next) {
+
+  static async webhook(req, res, next) {
     try {
-      const paymentId = req.body?.data?.id;
-      const eventType = req.body?.type;
+      // MP manda el id en el cuerpo y, según la versión del aviso, también en la query.
+      const paymentId = req.body?.data?.id ?? req.query?.["data.id"];
+      const type = req.body?.type ?? req.query?.type;
 
-      if (!paymentId) return res.sendStatus(204);
-      if (eventType !== "payment") return res.sendStatus(200);
+      if (!paymentId || type !== "payment") return res.sendStatus(200);
 
-      const webhookSecret = DEFAULTS.MP_WEBHOOK_SECRET;
-
-      // Sin secreto NO se procesa: se corta antes de verificar. Es lo que impide
-      // que un POST inventado contra la URL pública marque una orden como pagada.
-      // El 500 hace que MercadoPago reintente, que es lo correcto — el aviso no se
-      // pierde y llega cuando el secreto esté puesto.
-      if (!webhookSecret) {
-        logger.error(
-          { module: "mercadopago:webhook", paymentId },
-          "MP_WEBHOOK_SECRET no configurado: el webhook se rechaza sin procesar"
-        );
-        return res.sendStatus(500);
-      }
-
-      const isValid = validateWebhookSignature({
-        signature: req.headers["x-signature"],
-        requestId: req.headers["x-request-id"],
-        dataId: paymentId,
-        secret: webhookSecret,
+      const result = await MercadoPagoModel.handleWebhook({
+        tenantId: Number(req.params.tenantId),
+        paymentId: String(paymentId),
       });
-
-      if (!isValid) {
-        logger.warn(
-          { module: "mercadopago:webhook", paymentId },
-          "firma de webhook invalida"
-        );
-        return res.sendStatus(401);
-      }
-
-      const orderStatus = await MercadoPagoModel.getWebhook({ paymentId });
-      return res.json({ orderStatus });
+      return res.json({ result });
     } catch (error) {
       next(error);
+    }
+  }
+}
+
+export class MercadoPagoOAuthController {
+  static async connect(req, res, next) {
+    try {
+      const url = MercadoPagoOAuthModel.connectUrl({ tenantId: req.tenantId, userId: req.user.id });
+      return res.json({ url });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Es la vuelta desde MP en el navegador del comercio: siempre termina en una
+  // redirección al panel, nunca en un JSON que la persona vería pelado.
+  static async callback(req, res) {
+    const back = (params) => {
+      const url = new URL("/dashboard/config", DEFAULTS.APP_URL);
+      for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+      return res.redirect(302, url.toString());
+    };
+
+    const { code, state, error } = req.query;
+    if (error || !code || !state) {
+      return back({ mercadopago: "error", code: error === "access_denied" ? "ACCESS_DENIED" : "MISSING_CODE" });
+    }
+
+    try {
+      await MercadoPagoOAuthModel.completeConnection({ code: String(code), state: String(state) });
+      return back({ mercadopago: "connected" });
+    } catch (err) {
+      return back({ mercadopago: "error", code: err.code ?? "UNKNOWN" });
     }
   }
 }

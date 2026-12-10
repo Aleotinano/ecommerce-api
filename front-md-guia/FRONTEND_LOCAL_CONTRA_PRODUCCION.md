@@ -234,11 +234,11 @@ Application → Cookies. Es el punto más frágil de todo este setup.
 
 ## 5. Lo que no va a andar, y está bien
 
-Tres módulos están **apagados a propósito** en este deploy. No son bugs:
+Estos módulos están **apagados a propósito** en este deploy. No son bugs:
 
 | Módulo | Qué pasa |
 |---|---|
-| MercadoPago | `503 MERCADOPAGO_NOT_CONFIGURED` al crear una preferencia. El cobro es efectivo/transferencia, flujo manual |
+| MercadoPago | Por comercio: sin cuenta conectada `/store/config` trae `mercadoPagoCheckout: false` y no hay botón de pago online |
 | WhatsApp | El webhook responde inactivo |
 | Emails | SMTP apagado: no salen mails de verificación ni de nada |
 | Registro de admin por HTTP | `POST /auth/register` está deshabilitado; las altas son por consola en el server |

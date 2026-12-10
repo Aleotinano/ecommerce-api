@@ -256,11 +256,10 @@ model TenantConfig {
   cloudinaryApiKey    String?
   cloudinaryApiSecret String?
 
-  // Cuenta de Mercado Pago DEL CLIENTE, la del alias al que le transfieren sus
-  // clientes. No es para cobrar con checkout (eso usa el ACCESS_TOKEN global y
-  // cobra comisión): es para LEER las transferencias que entran y traerlas como
-  // `AccountMovement`. Sin fallback a la cuenta global a propósito: leer la cuenta
-  // de la plataforma le mostraría a un tenant plata que no es suya.
+  // Cuenta de Mercado Pago DEL CLIENTE. Sirve para dos cosas: LEER las
+  // transferencias que entran a su alias (`AccountMovement`) y COBRAR con el
+  // checkout online, que con la cuenta conectada se ofrece en la tienda. Sin
+  // fallback a una cuenta de la plataforma a propósito: la plata es del comercio.
   //
   // El token va cifrado AES-256-GCM. `mercadoPagoUserId` lo llena el server con
   // el `/users/me` que valida el token al guardarlo: es el `collector_id` con el
@@ -268,6 +267,11 @@ model TenantConfig {
   // ninguno (CHECK en la migración).
   mercadoPagoAccessToken String?
   mercadoPagoUserId      String?
+  // Solo con la cuenta conectada por OAuth ("Conectar Mercado Pago"): el token
+  // vence y se renueva con el refresh token (cifrado). Un token pegado a mano no
+  // vence y deja estos dos en null.
+  mercadoPagoRefreshToken   String?
+  mercadoPagoTokenExpiresAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1621,11 +1625,13 @@ enum FulfillmentMethod {
 
 // Forma de pago ACORDADA para la orden entera. No confundir con `PaymentChannel`,
 // que es la vía por la que entró CADA cobro: una orden MIXED genera dos filas de
-// `OrderPayment`, una CASH y una TRANSFER.
+// `OrderPayment`, una CASH y una TRANSFER. MERCADOPAGO es el checkout online en la
+// cuenta del comercio: el cobro entra con canal GATEWAY por el webhook.
 enum OrderPaymentMethod {
   CASH
   TRANSFER
   MIXED
+  MERCADOPAGO
 }
 
 // Vía por la que se movió la plata de un cobro concreto. `GATEWAY` es MercadoPago:

@@ -59,8 +59,9 @@ POST /staff/:id/password :: logProxyChainOnce > helmetMiddleware > corsMiddlewar
 GET /mercadopago/success :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > <anonymous>
 GET /mercadopago/failure :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > <anonymous>
 GET /mercadopago/pending :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > <anonymous>
-POST /mercadopago/webhook :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > <anonymous> > getWebhook
-POST /mercadopago/:id :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > <anonymous> > create
+POST /mercadopago/webhook/:tenantId :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > <anonymous> > <anonymous> > webhook
+POST /mercadopago/oauth/connect :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > connect
+GET /mercadopago/oauth/callback :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > <anonymous> > callback
 GET /stats/dashboard :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > <anonymous> > get
 GET /cash-register/current :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > requireCashDeliveryModules > verifyToken > <anonymous> > current
 POST /cash-register/open :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > requireCashDeliveryModules > verifyToken > <anonymous> > <anonymous> > open
@@ -155,7 +156,7 @@ PATCH /store/addresses/:id :: logProxyChainOnce > helmetMiddleware > corsMiddlew
 DELETE /store/addresses/:id :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > corsMiddleware > storeCacheHeaders > resolveTenantFromSlug > verifyStoreToken > <anonymous> > delete
 GET /store/config/ :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > corsMiddleware > storeCacheHeaders > resolveTenantFromSlug > <anonymous> > <anonymous> > get
 GET /store/page/ :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > corsMiddleware > storeCacheHeaders > resolveTenantFromSlug > <anonymous> > <anonymous> > get
-POST /store/mercadopago/:id :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > corsMiddleware > storeCacheHeaders > resolveTenantFromSlug > verifyStoreToken > <anonymous> > create
+POST /store/mercadopago/track/:token :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > corsMiddleware > storeCacheHeaders > resolveTenantFromSlug > <anonymous> > <anonymous> > createCheckout
 POST /store/chat/message :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > corsMiddleware > storeCacheHeaders > resolveTenantFromSlug > <anonymous> > optionalStoreAuth > <anonymous> > sendMessage
 GET /health :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > <anonymous>"
 `;

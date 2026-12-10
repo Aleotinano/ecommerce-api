@@ -36,6 +36,7 @@ const PAYMENT_METHOD_LABELS = {
   CASH: "Efectivo",
   TRANSFER: "Transferencia",
   MIXED: "Mixto",
+  MERCADOPAGO: "Mercado Pago",
 };
 
 const ORIGIN_LABELS = {

@@ -14,6 +14,31 @@ orden queda cobrada. Ya no hace falta abrir la app del banco para confirmar una 
 
 ## 1. Conectar la cuenta (Configuración)
 
+La misma cuenta sirve para la bandeja y para cobrar online en la tienda.
+
+### Botón "Conectar Mercado Pago" (OAuth, la forma principal)
+
+1. `POST /mercadopago/oauth/connect` (cookie, permiso `configuracion`) → `{ url }`.
+2. `window.location.href = url`. El comercio inicia sesión en Mercado Pago y autoriza.
+3. Mercado Pago vuelve al backend, y el backend redirige a **`/dashboard/config`** con:
+   - `?mercadopago=connected`: listo; volver a pedir la config.
+   - `?mercadopago=error&code=...`: mostrar el mensaje y dejar reintentar.
+
+| `code` en la vuelta | Qué decirle al usuario |
+|---|---|
+| `ACCESS_DENIED` | Cancelaste en Mercado Pago |
+| `MERCADOPAGO_OAUTH_STATE_INVALID` | El link venció (dura 10 min). Volvé a apretar el botón |
+| `MERCADOPAGO_OAUTH_REJECTED` | Mercado Pago no aceptó la conexión. Reintentá |
+| `MERCADOPAGO_UNREACHABLE` | Mercado Pago no respondió. Reintentá en un rato |
+
+- `POST /mercadopago/oauth/connect` responde `503 MERCADOPAGO_OAUTH_NOT_CONFIGURED` si el servidor
+  no tiene la app de la plataforma: ahí mostrar solo el campo para pegar el token (abajo).
+- En la demo responde `403 DEMO_READ_ONLY`.
+- Conectada por OAuth, la config trae **`mercadoPagoTokenExpiresAt`**: el backend lo renueva solo un
+  mes antes. Si está a menos de 7 días, algo falló: mostrar "Volvé a conectar Mercado Pago".
+
+### Pegar el Access Token (alternativa)
+
 `PATCH /tenant-config/:tenantId` con `{ "mercadoPagoAccessToken": "APP_USR-..." }`.
 
 - Es el **Access Token de producción** de la cuenta de MP **que recibe las transferencias**. No es la
