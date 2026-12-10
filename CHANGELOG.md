@@ -20,6 +20,10 @@ corrigen a mano: el borrador sale de los commits.
   1–720). `scripts/expire-orders.js` cancela con trigger `AUTO` los pedidos de la
   tienda sin aceptar ni cobrar. Requiere migración y la línea de cron de
   DEPLOY §9.
+- **Demo**: `POST /auth/demo` entra como el admin de la demo sin contraseña (404
+  `DEMO_NOT_AVAILABLE` si no hay). En la demo, `PATCH` de productos, variantes y
+  categorías con `name`/`description` es `403 DEMO_READ_ONLY`, y las altas tienen un
+  cupo diario (`429 DEMO_LIMIT_REACHED`). El reset borra lo que crean los visitantes.
 
 ## [1.0.0] — 2026-12-05
 

@@ -10,9 +10,10 @@ repo.
 
 **Demo:** un comercio de ejemplo, un tostadero, con pedidos en todos los estados.
 La API está en `https://micahost.tail4e0ff0.ts.net` (`GET /health`; la tienda con el
-header `X-Tenant-Slug: demo`). El panel entra con `admin@demo.test` /
-`demo-14bbfe79`: en la demo, Equipo y Configuración son de solo lectura y no se
-suben archivos, y todo vuelve a cero cada noche. La tienda y el panel visuales
+header `X-Tenant-Slug: demo`). Al panel se entra como invitado, sin contraseña
+(`POST /auth/demo`): en la demo, Equipo y Configuración son de solo lectura, no se
+suben archivos ni se cambian nombres o descripciones, las altas tienen un cupo
+diario y todo vuelve a cero cada noche. La tienda y el panel visuales
 salen con el deploy del front.
 
 ## Qué hace

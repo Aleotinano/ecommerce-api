@@ -20,6 +20,8 @@ vi.mock("../shared/storage/credentials.js", () => ({
 const prisma = (await import("../shared/infra/prisma.js")).default;
 const { app } = await import("../app.js");
 const { seedTenants, seedTenantConfig, cookieFor } = await import("./helpers.js");
+const { DEMO_DAILY_LIMIT_PER_IP } = await import("../modules/auth/demo.middleware.js");
+const { getRedis } = await import("../shared/infra/redis.js");
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("x")]);
 
@@ -38,6 +40,14 @@ beforeAll(async () => {
   admin = acme.users.find((u) => u.role === "ADMIN");
   cookie = cookieFor(admin);
   product = acme.categories[0].products[0];
+
+  // El cupo vive en Redis por día: sin esto, una corrida anterior del mismo día
+  // ya lo dejó gastado.
+  const redis = getRedis();
+  if (redis) {
+    const keys = await redis.keys("demo:quota:*");
+    if (keys.length) await redis.del(...keys);
+  }
 });
 
 afterAll(async () => {
@@ -89,18 +99,60 @@ describe("modo demo", () => {
     const edit = await request(app)
       .patch(`/products/${product.id}`)
       .set("Cookie", cookie)
-      .send({ description: "Editado desde la demo" });
+      .send({ isActive: true });
     expect(edit.status).toBe(200);
 
     uploadMock.mockClear();
     const conFoto = await request(app)
       .patch(`/products/${product.id}`)
       .set("Cookie", cookie)
-      .field("description", "Con foto")
+      .field("isActive", "true")
       .attach("image", PNG, { filename: "foto.png", contentType: "image/png" });
 
     expectDemoReadOnly(conFoto);
     expect(uploadMock).not.toHaveBeenCalled();
+  });
+
+  it("no se cambian nombres ni descripciones de lo que ya existe", async () => {
+    expectDemoReadOnly(
+      await request(app)
+        .patch(`/products/${product.id}`)
+        .set("Cookie", cookie)
+        .send({ description: "spam" })
+    );
+    expectDemoReadOnly(
+      await request(app)
+        .patch(`/categories/${acme.categories[0].id}`)
+        .set("Cookie", cookie)
+        .send({ name: "spam" })
+    );
+  });
+
+  it("las altas tienen un cupo diario; una que rebota por validación no lo gasta", async () => {
+    const crear = (body) => request(app).post("/categories").set("Cookie", cookie).send(body);
+
+    expect((await crear({})).status).toBe(400);
+
+    for (let i = 1; i <= DEMO_DAILY_LIMIT_PER_IP; i++) {
+      const res = await crear({ name: `Categoría demo ${i}` });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+    }
+
+    const pasada = await crear({ name: "Una más" });
+    expect(pasada.status).toBe(429);
+    expect(pasada.body.error.code).toBe("DEMO_LIMIT_REACHED");
+  });
+
+  it("POST /auth/demo entra como el admin de la demo, sin contraseña", async () => {
+    const res = await request(app).post("/auth/demo");
+
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.usuario.id).toBe(admin.id);
+    expect(res.body.tenant.slug).toBe(acme.slug);
+
+    const sessionCookie = res.headers["set-cookie"].find((c) => c.startsWith("access_token="));
+    const me = await request(app).get("/auth/me").set("Cookie", sessionCookie.split(";")[0]);
+    expect(me.body.tenant.isDemo).toBe(true);
   });
 
   it("tampoco se suben comprobantes a las órdenes", async () => {
@@ -115,11 +167,28 @@ describe("modo demo", () => {
   });
 
   it("un tenant normal no se entera", async () => {
+    const shopcoCookie = cookieFor(shopco.users.find((u) => u.role === "ADMIN"));
     const res = await request(app)
       .patch(`/tenant-config/${shopco.id}`)
-      .set("Cookie", cookieFor(shopco.users.find((u) => u.role === "ADMIN")))
+      .set("Cookie", shopcoCookie)
       .send({ storeName: "Shopco" });
-
     expect(res.status).toBe(200);
+
+    const texto = await request(app)
+      .patch(`/categories/${shopco.categories[0].id}`)
+      .set("Cookie", shopcoCookie)
+      .send({ name: "Renombrada" });
+    expect(texto.status, JSON.stringify(texto.body)).toBe(200);
+  });
+
+  it("sin tenant demo, POST /auth/demo responde 404", async () => {
+    await prisma.tenant.update({ where: { id: acme.id }, data: { isDemo: false } });
+    try {
+      const res = await request(app).post("/auth/demo");
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe("DEMO_NOT_AVAILABLE");
+    } finally {
+      await prisma.tenant.update({ where: { id: acme.id }, data: { isDemo: true } });
+    }
   });
 });

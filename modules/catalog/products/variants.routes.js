@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { VariantController } from "./variants.controller.js";
 import { requirePermission } from "../../auth/permission.middleware.js";
+import { demoDailyQuota, demoLockFreeText } from "../../auth/demo.middleware.js";
 import { PERMISSIONS } from "../../auth/lib/permissions.js";
 import { verifyToken } from "../../auth/auth.middleware.js";
 import { validate } from "../../../shared/middleware/validate.js";
@@ -50,6 +51,7 @@ variantsRouter.post(
   uploadImage,
   normalizeMultipartBody,
   validation.create,
+  demoDailyQuota("variants"),
   VariantController.create
 );
 
@@ -60,6 +62,7 @@ variantsRouter.patch(
   uploadImage,
   normalizeMultipartBody,
   requireBodyOrImage,
+  demoLockFreeText,
   validation.update,
   VariantController.edit
 );

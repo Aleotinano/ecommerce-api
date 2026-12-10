@@ -8,8 +8,8 @@
 // Re-correrlo es la forma de "resetear" la demo después de que la usen visitantes:
 //   - catálogo y config vuelven a lo de este archivo (upsert por SKU / nombre),
 //     con los productos reactivados y el stock repuesto;
-//   - lo que hayan creado los visitantes (productos, variantes, categorías) queda
-//     desactivado, y sus carritos se borran;
+//   - lo que hayan creado los visitantes (productos, variantes, categorías) se
+//     borra, igual que sus carritos;
 //   - todas las órdenes del tenant se borran y las del seed se recrean con fechas
 //     relativas a hoy, para que el tablero nunca se vea viejo;
 //   - con DEMO_ADMIN_PASSWORD, la contraseña del admin vuelve a esa, por si alguien
@@ -364,34 +364,31 @@ async function seedCombo(tenantId, categoryIds) {
   return combo.id;
 }
 
-// Se desactiva y no se borra: lo creado por visitantes puede estar referenciado por
-// combos u órdenes, y desactivado ya no aparece ni en la tienda ni en el reset siguiente.
+// Se borra y no se desactiva: desactivado seguía acumulando filas con lo que cada
+// visitante escribió. Las órdenes y los carritos van primero porque sus líneas
+// apuntan a esos productos; las del seed se recrean después en `seedOrdenes`.
 async function limpiarVisitantes(tenantId, { productIds, categoryIds }) {
-  const skus = PRODUCTOS.flatMap((p) => p.variants.map((v) => v.sku));
-  const [productos, variantes, categorias] = await Promise.all([
-    prisma.product.updateMany({
-      where: { tenantId, id: { notIn: productIds }, isActive: true },
-      data: { isActive: false },
-    }),
-    prisma.productVariant.updateMany({
-      where: { tenantId, productId: { in: productIds }, sku: { notIn: skus }, isActive: true },
-      data: { isActive: false },
-    }),
-    prisma.categories.updateMany({
-      where: { tenantId, id: { notIn: categoryIds }, isActive: true },
-      data: { isActive: false },
-    }),
-  ]);
+  const ordenes = await prisma.order.deleteMany({ where: { tenantId } });
   await prisma.cartItem.deleteMany({ where: { cart: { tenantId } } });
   const carritos = await prisma.cart.deleteMany({ where: { tenantId } });
+
+  const skus = PRODUCTOS.flatMap((p) => p.variants.map((v) => v.sku));
+  const variantes = await prisma.productVariant.deleteMany({
+    where: { tenantId, productId: { in: productIds }, sku: { notIn: skus } },
+  });
+  const productos = await prisma.product.deleteMany({
+    where: { tenantId, id: { notIn: productIds } },
+  });
+  const categorias = await prisma.categories.deleteMany({
+    where: { tenantId, id: { notIn: categoryIds } },
+  });
+
   console.log(
-    `  de visitantes: ${productos.count} productos, ${variantes.count} variantes y ${categorias.count} categorías desactivados; ${carritos.count} carritos borrados`
+    `  de visitantes: ${productos.count} productos, ${variantes.count} variantes y ${categorias.count} categorías borrados; ${ordenes.count} órdenes y ${carritos.count} carritos borrados`
   );
 }
 
 async function seedOrdenes(tenantId, adminId) {
-  const { count } = await prisma.order.deleteMany({ where: { tenantId } });
-
   const created = await seedOrdersForUser({
     tenantId,
     userId: null,
@@ -418,7 +415,7 @@ async function seedOrdenes(tenantId, adminId) {
     data: { changedById: adminId },
   });
 
-  console.log(`  ${created.length} órdenes (${count} anteriores borradas)`);
+  console.log(`  ${created.length} órdenes`);
 }
 
 async function main() {

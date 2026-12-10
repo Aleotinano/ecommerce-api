@@ -584,7 +584,7 @@ Pedidos, catálogo (sin fotos nuevas) y la tienda andan normal. El guard está e
 
 **Reset.** Volver a correr el seed deja la demo como recién creada:
 - catálogo y config vuelven a lo del seed, con stock repuesto;
-- lo que crearon los visitantes (productos, variantes, categorías) queda desactivado;
+- lo que crearon los visitantes (productos, variantes, categorías) se borra;
 - se borran todas las órdenes y los carritos del tenant, y se recrean las 8 de ejemplo
   con fechas de hoy;
 - con `DEMO_ADMIN_PASSWORD`, la contraseña del admin vuelve a esa.

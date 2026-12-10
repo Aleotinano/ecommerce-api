@@ -33,6 +33,7 @@ authRouter.post(
   validation.login,
   AuthController.login,
 );
+authRouter.post("/demo", loginLimiter, AuthController.demoLogin);
 authRouter.post("/logout", AuthController.logout);
 authRouter.get("/me", verifyToken, AuthController.me);
 

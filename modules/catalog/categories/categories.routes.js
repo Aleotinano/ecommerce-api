@@ -2,6 +2,7 @@ import { Router } from "express";
 import { CategoryController } from "./categories.controller.js";
 import { verifyToken } from "../../auth/auth.middleware.js";
 import { requirePermission } from "../../auth/permission.middleware.js";
+import { demoDailyQuota, demoLockFreeText } from "../../auth/demo.middleware.js";
 import { PERMISSIONS } from "../../auth/lib/permissions.js";
 import { validate } from "../../../shared/middleware/validate.js";
 import {
@@ -45,6 +46,7 @@ categoriesRouter.post(
   uploadImage,
   normalizeMultipartBody,
   validation.create,
+  demoDailyQuota("categories"),
   CategoryController.create
 );
 
@@ -55,6 +57,7 @@ categoriesRouter.patch(
   uploadImage,
   normalizeMultipartBody,
   requireBodyOrImage,
+  demoLockFreeText,
   validation.update,
   CategoryController.edit
 );

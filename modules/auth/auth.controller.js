@@ -52,6 +52,49 @@ const accessTokenCookieAttrs = (req) => {
   };
 };
 
+/**
+ * Firma el JWT del panel, lo deja en la cookie y responde lo que el panel guarda
+ * como sesión. Lo comparten el login con contraseña y la entrada a la demo.
+ */
+function startPanelSession(req, res, { user, tenant }) {
+  const dataPublic = {
+    username: user.username,
+    role: user.role,
+  };
+  const tokenData = {
+    id: user.id,
+    username: user.username,
+    role: user.role,
+    email: user.email,
+    tenantId: user.tenantId,
+  };
+
+  const token = jwt.sign(tokenData, DEFAULTS.SECRET_JWT_KEY, {
+    expiresIn: "8h",
+  });
+
+  return res
+    .cookie(ACCESS_TOKEN_COOKIE, token, {
+      ...accessTokenCookieAttrs(req),
+      maxAge: ACCESS_TOKEN_MAX_AGE,
+    })
+    .json({
+      message: `Bienvenido ${dataPublic.username}`,
+      // Con los permisos el panel arma el menú y elige a dónde entrar sin
+      // esperar a `/auth/me`: un repartidor no tiene que ver Caja ni un frame.
+      usuario: {
+        ...dataPublic,
+        id: user.id,
+        email: user.email,
+        permissions: permissionsOf(user.role),
+        // El panel guarda este objeto como sesión hasta el próximo /auth/me:
+        // sin tenantId, Configuración no carga justo después de entrar.
+        tenantId: user.tenantId,
+      },
+      tenant: { slug: tenant.slug },
+    });
+}
+
 export class AuthController {
   static async register(req, res, next) {
     try {
@@ -87,45 +130,17 @@ export class AuthController {
   static async login(req, res, next) {
     try {
       const { email, password } = req.body;
+      const session = await UserModel.login({ email, password });
+      return startPanelSession(req, res, session);
+    } catch (error) {
+      next(error);
+    }
+  }
 
-      const { user, tenant } = await UserModel.login({ email, password });
-
-      const dataPublic = {
-        username: user.username,
-        role: user.role,
-      };
-      const tokenData = {
-        id: user.id,
-        username: user.username,
-        role: user.role,
-        email: user.email,
-        tenantId: user.tenantId,
-      };
-
-      const token = jwt.sign(tokenData, DEFAULTS.SECRET_JWT_KEY, {
-        expiresIn: "8h",
-      });
-
-      return res
-        .cookie(ACCESS_TOKEN_COOKIE, token, {
-          ...accessTokenCookieAttrs(req),
-          maxAge: ACCESS_TOKEN_MAX_AGE,
-        })
-        .json({
-          message: `Bienvenido ${dataPublic.username}`,
-          // Con los permisos el panel arma el menú y elige a dónde entrar sin
-          // esperar a `/auth/me`: un repartidor no tiene que ver Caja ni un frame.
-          usuario: {
-            ...dataPublic,
-            id: user.id,
-            email: user.email,
-            permissions: permissionsOf(user.role),
-            // El panel guarda este objeto como sesión hasta el próximo /auth/me:
-            // sin tenantId, Configuración no carga justo después de entrar.
-            tenantId: user.tenantId,
-          },
-          tenant: { slug: tenant.slug },
-        });
+  static async demoLogin(req, res, next) {
+    try {
+      const session = await UserModel.demoAdmin();
+      return startPanelSession(req, res, session);
     } catch (error) {
       next(error);
     }
@@ -171,7 +186,6 @@ export class AuthController {
       .clearCookie(ACCESS_TOKEN_COOKIE, accessTokenCookieAttrs(req))
       .json({ message: "Sesion cerrada" });
   }
-
   static async verifyEmail(req, res, next) {
     try {
       const { token } = req.search;

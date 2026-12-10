@@ -335,6 +335,25 @@ export const UserModel = {
     return { user, tenant: { slug: user.tenant.slug } };
   },
 
+  /**
+   * El admin de la demo pública, para entrar sin contraseña. Solo existe para un
+   * tenant con `isDemo`, que ya rechaza lo que podría dejar afuera a los demás
+   * (permission.middleware.js): por eso no hace falta publicar la clave.
+   */
+  async demoAdmin() {
+    const user = await prisma.user.findFirst({
+      where: { role: "ADMIN", isActive: true, tenant: { isDemo: true, isActive: true } },
+      orderBy: { id: "asc" },
+      include: { tenant: { select: { slug: true } } },
+    });
+
+    if (!user) {
+      throw createError("La demo no está disponible", "DEMO_NOT_AVAILABLE", 404);
+    }
+
+    return { user, tenant: { slug: user.tenant.slug } };
+  },
+
   async verifyEmail({ token }) {
     if (!token || typeof token !== "string") {
       throw createError("Token inválido", "INVALID_VERIFICATION_TOKEN", 400);
