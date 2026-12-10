@@ -10,6 +10,8 @@ corrigen a mano: el borrador sale de los commits.
 
 ## [Sin publicar]
 
+## [1.0.1] — 2026-12-10
+
 ### Cambios de API
 
 - **Órdenes**: el stock se descuenta al aceptar la orden (primer paso a
@@ -38,12 +40,20 @@ corrigen a mano: el borrador sale de los commits.
   `/dashboard/config`. Un cron diario (`scripts/refresh-mp-tokens.js`) renueva los tokens
   antes de los 180 días. Pegar el token a mano sigue andando. Variables nuevas:
   `MERCADOPAGO_CLIENT_ID`, `MERCADOPAGO_CLIENT_SECRET`.
+- **Host de producción**: la API pasa a `https://api.omise.com.ar` (Cloudflare
+  Tunnel). El de `ts.net` sigue andando hasta que los fronts apunten al nuevo.
 
 ### Seguridad
 
 - **Registro**: en producción el registro público de tiendas y clientes solo se abre
   con `ALLOW_SIGNUP=true` y SMTP configurado. Antes alcanzaba con el SMTP (#50 de la
   revisión del 7/12).
+
+### Deploy
+
+- El `migrate` va con `run --build`: `build` no reconstruye los servicios con perfil
+  y sin eso corre la imagen vieja sin las migraciones nuevas.
+- `scripts/backup-db.sh` queda ejecutable para el cron.
 
 ## [1.0.0] — 2026-12-05
 
