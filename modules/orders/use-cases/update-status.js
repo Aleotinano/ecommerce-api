@@ -9,10 +9,12 @@ import { invalidateProductsCache } from "../../catalog/products/products.service
 import {
   assertAccepted,
   assertCanProduce,
+  assertTransferSettled,
   assertTransition,
   needsAcceptance,
   PRODUCTION_STATUSES,
 } from "../lib/state.js";
+import { decrementLineStock, restoreLineStock, stockLinesOf } from "../lib/stock.js";
 import { getStatusMeta } from "../lib/statuses.js";
 import { orderItemsInclude } from "../lib/query.js";
 import { completeOrderInTx } from "../lib/complete.js";
@@ -62,6 +64,8 @@ export async function updateOrderStatus({
 
   assertTransition(order, status);
 
+  if (status === "COMPLETED") assertTransferSettled(order);
+
   // Guard de "bueno para producir". CANCELLED queda libre: siempre se puede
   // cancelar. El detalle de qué se exige está en `modules/orders/lib/state.js`,
   // que es la misma fuente que consulta el panel para saber qué falta ANTES de
@@ -100,17 +104,40 @@ export async function updateOrderStatus({
   // No hace falta pasarle un canal a `completeOrderInTx`: `assertCanProduce` ya
   // corrió recién y `FULFILLMENT_INCOMPLETE` bloquea cualquier orden sin
   // `paymentMethod`, así que acá el canal siempre es derivable.
-  const { updated, stockDecremented } = await prisma.$transaction(async (tx) => {
+  // El stock baja cuando la orden entra a producción, no al entregarla: desde que
+  // la casa acepta, esa mercadería está comprometida y el catálogo no puede seguir
+  // vendiéndola. Una orden que se cancela después devuelve lo que había tomado.
+  const commitsStock =
+    PRODUCTION_STATUSES.includes(status) && !order.stockCommittedAt;
+  const releasesStock = status === "CANCELLED" && Boolean(order.stockCommittedAt);
+
+  const { updated, stockChanged } = await prisma.$transaction(async (tx) => {
+    if (commitsStock) {
+      for (const line of stockLinesOf(order)) {
+        await decrementLineStock(tx, line);
+      }
+      extraData = { ...extraData, stockCommittedAt: new Date() };
+    }
+
+    if (releasesStock) {
+      for (const line of stockLinesOf(order)) {
+        await restoreLineStock(tx, line);
+      }
+      extraData = { ...extraData, stockCommittedAt: null };
+    }
+
     if (status === "COMPLETED") {
       const done = await completeOrderInTx(tx, {
         tenantId,
-        order,
+        order: commitsStock
+          ? { ...order, stockCommittedAt: extraData.stockCommittedAt }
+          : order,
         changedById,
         note,
         trigger,
         extraData,
       });
-      return { updated: done.order, stockDecremented: done.stockDecremented };
+      return { updated: done.order, stockChanged: commitsStock };
     }
 
     const result = await tx.order.update({
@@ -134,14 +161,13 @@ export async function updateOrderStatus({
       },
     });
 
-    return { updated: result, stockDecremented: false };
+    return { updated: result, stockChanged: commitsStock || releasesStock };
   });
 
-  // COMPLETED bajó `ProductVariant.stock`: el catálogo cacheado (`prod:*`, TTL
-  // 180 s) quedaría mostrando stock viejo — y con `showOutOfStock=false` eso es
-  // un producto agotado que el cliente sigue viendo. Mismo criterio que el resto
-  // de las escrituras: invalidar en el write, no esperar al TTL.
-  if (stockDecremented) {
+  // El catálogo cacheado (`prod:*`, TTL 180 s) quedaría mostrando stock viejo — y
+  // con `showOutOfStock=false` eso es un producto agotado que el cliente sigue
+  // viendo. Mismo criterio que el resto de las escrituras: invalidar en el write.
+  if (stockChanged) {
     await invalidateProductsCache(tenantId);
   }
 

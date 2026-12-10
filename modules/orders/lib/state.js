@@ -399,6 +399,27 @@ export function needsAcceptance(order) {
   return order.origin !== "ADMIN" && order.reviewedById == null;
 }
 
+/**
+ * Completar registra como cobrado lo que falte. Para el efectivo eso es correcto
+ * (se cobra en mano al entregar), pero con seña la transferencia del saldo nunca
+ * pasaba por `moneyBlocker` y quedaba anotada como cobrada sin que nadie viera el
+ * comprobante. El tope en `pending` es porque una seña cobrada por otra vía ya
+ * achica lo que falta.
+ */
+export function assertTransferSettled(order) {
+  const summary = paymentSummary(order);
+  const falta = roundMoney(Math.min(summary.pendingByChannel.TRANSFER, summary.pending));
+  if (falta <= MONEY_EPS) return;
+
+  const error = createError(
+    "Confirmá la transferencia del saldo antes de entregar la orden",
+    "TRANSFER_NOT_CONFIRMED",
+    409
+  );
+  error.details = { falta, comprobantes: receiptCount(order) };
+  throw error;
+}
+
 export function assertAccepted(order) {
   if (!needsAcceptance(order)) return;
 

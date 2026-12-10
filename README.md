@@ -25,7 +25,9 @@ salen con el deploy del front.
   WhatsApp.
 - **Ciclo de la orden:** Nueva → Preparando → Lista → Entregada. Una orden no pasa a
   preparación mientras falte la plata que el comercio pide: seña o transferencia sin
-  confirmar. Al entregar se descuenta el stock y se registra el cobro de lo que falta.
+  confirmar. Al aceptarla se descuenta el stock (vuelve si se cancela); al entregar se
+  registra el cobro de lo que falta en efectivo, y el saldo por transferencia tiene que
+  estar confirmado.
 - **Panel:** pedidos con los motivos de bloqueo calculados en el server, catálogo,
   configuración de la tienda (marca, métodos de pago y entrega, costos de envío) y
   equipo con roles fijos (Admin, Encargado, Cajero, Repartidor).
@@ -68,7 +70,7 @@ sequenceDiagram
   A->>P: POST /orders/:id/confirm-transfer (si pagó por transferencia)
   A->>P: PATCH /orders/:id {status: PROCESSING} (la acepta)
   A->>P: PATCH /orders/:id {status: READY -> COMPLETED}
-  P->>DB: COMPLETED: descuenta stock + sella cobro
+  P->>DB: PROCESSING: descuenta stock / COMPLETED: sella cobro
   C->>S: GET /store/orders/track/:token
 ```
 

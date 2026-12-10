@@ -24,9 +24,9 @@ Referencia de API para integrar lo nuevo del servicio de órdenes:
 | Valor | Significado |
 |-------|-------------|
 | `NEW` | Orden creada, sin procesar (estado inicial). |
-| `PROCESSING` | En preparación. |
+| `PROCESSING` | En preparación (al pasar a este estado se **descuenta stock**). |
 | `READY` | **(nuevo, 2026-07-29)** Listo para retirar/enviar. Paso **opcional**: si no lo usás, `PROCESSING → COMPLETED` sigue funcionando igual. |
-| `COMPLETED` | Completada (al pasar a este estado se **descuenta stock**). |
+| `COMPLETED` | Completada. Si la orden salta de `NEW` a acá, el stock se descuenta en este paso. |
 | `CANCELLED` | Cancelada. |
 
 `paymentStatus` (`PaymentStatus`): `PENDING`, `APPROVED`, `REJECTED`, `IN_PROCESS`, `REFUNDED`,
@@ -39,7 +39,11 @@ Referencia de API para integrar lo nuevo del servicio de órdenes:
   Cualquier destino anterior (volver a `NEW`, o de `READY` a `PROCESSING`) devuelve 400
   `INVALID_STATUS_TRANSITION`.
 - Desde cualquier estado no terminal se puede pasar a `CANCELLED`.
-- Pasar a `COMPLETED` valida y descuenta stock; si falta stock devuelve 409 `INSUFFICIENT_STOCK`.
+- El primer paso a producción (`PROCESSING`, `READY` o `COMPLETED`) valida y descuenta stock; si falta
+  stock devuelve 409 `INSUFFICIENT_STOCK` y la orden sigue en `NEW`. Cancelar una orden ya aceptada
+  devuelve el stock.
+- Pasar a `COMPLETED` con saldo por transferencia sin confirmar devuelve 409 `TRANSFER_NOT_CONFIRMED`
+  (`details: { falta, comprobantes }`): primero `POST /orders/:id/confirm-transfer`.
 
 ### 1.1 Nada avanza solo
 
@@ -262,7 +266,8 @@ Los **chips de estado** solo cambian `?status=`; el chip "Todos" omite el param.
 | 404 `ORDER_NOT_FOUND` | la orden no existe / no es del usuario o tenant |
 | 409 `ORDER_ALREADY_COMPLETED` | se intentó modificar una orden ya completada |
 | 409 `ORDER_ALREADY_CANCELLED` | se intentó modificar una orden ya cancelada |
-| 409 `INSUFFICIENT_STOCK` | falta stock al pasar a `COMPLETED` (incluye `details`) |
+| 409 `INSUFFICIENT_STOCK` | falta stock al aceptar la orden (incluye `details`) |
+| 409 `TRANSFER_NOT_CONFIRMED` | se intentó completar con saldo por transferencia sin confirmar |
 | 400 `INVALID_STATUS_TRANSITION` | transición de estado no permitida |
 
 ---

@@ -19,8 +19,10 @@ Tienda: confirmar pedido ──► NEW ──(destrabar la plata, si hace falta)
 - **Nada avanza solo.** Confirmar la seña o la transferencia deja la orden en `NEW`
   con `canProduce: true`; alguien tiene que apretar *Preparar*.
 - **Lista es opcional**: `PROCESSING → COMPLETED` es válido.
-- **Entregada cobra lo que falta** (efectivo contraentrega o el resto de la
-  transferencia) y la orden termina `PAID_IN_FULL`.
+- **Preparar descuenta el stock**, y cancelar una orden aceptada lo devuelve.
+- **Entregada cobra lo que falta en efectivo** y la orden termina `PAID_IN_FULL`. El
+  resto por transferencia no: tiene que estar confirmado antes, o *Entregada* rebota con
+  `TRANSFER_NOT_CONFIRMED`.
 
 Qué bloquea *Preparar* (lo devuelve `GET /orders/:id` en `blockers` y el `PATCH` rebota
 con el mismo código, 409):
@@ -53,10 +55,12 @@ con el mismo código, 409):
 5. [ ] *Confirmar seña*. La orden **sigue en Nueva**, el pago pasa a *seña cobrada* y
        *Preparar* se habilita.
 6. [ ] *Preparar* → **Preparando**. En el detalle, la aceptación figura a nombre de
-       quien apretó.
+       quien apretó, y el stock del producto bajó.
 7. [ ] *Lista* → **Lista**.
-8. [ ] *Entregada* → **Entregada**. El pago queda **cobrado completo** y el libro de
-       cobros tiene la seña + el resto por transferencia.
+8. [ ] *Entregada* rebota con `TRANSFER_NOT_CONFIRMED`: falta el resto de la
+       transferencia. *Confirmar transferencia* y después *Entregada* → **Entregada**. El
+       pago queda **cobrado completo** y el libro tiene la seña + el resto por
+       transferencia.
 9. [ ] El link de seguimiento muestra *Completada* y el timeline con cada paso, sin
        datos internos (origen, aceptación). Ojo: la **nota** de cada cambio de estado
        sí le llega al cliente, así que no se usa para comentarios internos.

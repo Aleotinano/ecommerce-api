@@ -1,5 +1,5 @@
 /**
- * Descuento de stock al completar una orden. Vive aparte porque es el único punto
+ * Descuento de stock de una orden, al pasar a producción. Vive aparte porque es el único punto
  * del dominio que ESCRIBE en el catálogo, y su forma —un UPDATE condicional— es lo
  * que cierra la sobreventa por carrera.
  */
@@ -38,7 +38,7 @@ export async function decrementLineStock(tx, line) {
 
   if (count === 0) {
     const error = createError(
-      "Stock insuficiente al completar la orden",
+      "Stock insuficiente para la orden",
       "INSUFFICIENT_STOCK",
       409
     );

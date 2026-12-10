@@ -289,7 +289,9 @@ Fuente: `prisma/schema.prisma` (modelos `Order`, `OrderItem`, `OrderStatusHistor
   con `requiresDeposit: false` aunque el tenant cobrara seña y esquivaba el guard
   `DEPOSIT_NOT_CONFIRMED`. Es un **snapshot** por orden: cambiar el porcentaje después no altera
   pedidos ya tomados.
-- **El stock se descuenta solo al pasar a `COMPLETED`**, no al crear la orden. Las líneas con stock
+- **El stock se descuenta al pasar a producción** (`PROCESSING`, `READY` o `COMPLETED`, lo que llegue
+  primero; 2026-12-09), no al crear la orden ni al entregarla. Se sella `stockCommittedAt`, y cancelar
+  una orden con ese sello devuelve el stock. Las líneas con stock
   real son las hojas: para un combo son sus `childItems`, para una línea normal es ella misma. El
   decremento va siempre contra `ProductVariant.stock` de la variante de la línea
   (`decrementLineStock`, `services/orders/internal/stock.js`).
@@ -347,10 +349,12 @@ consumen por igual el servicio y el controller. Enum: `prisma/schema.prisma`
 - **Quién dispara:** la creación (`null → NEW`) la dispara el cliente al hacer checkout o el bot
   al crear un borrador; el resto lo mueve siempre **una persona** (`PATCH /:id`). La única excepción
   es el webhook de [[MercadoPago]], que intenta `COMPLETED` al aprobarse un pago.
-- **Efecto colateral por destino:** `COMPLETED` re-valida y descuenta stock, **y salda el libro de
-  cobros**. El resto no toca ninguna de las dos cosas.
-  *(El stock reservado en `NEW`/`PROCESSING`/`READY` no se descuenta hasta `COMPLETED`, y una
-  cancelación no lo "libera" porque nunca se descontó.)*
+- **Efecto colateral por destino:** el primer estado de producción descuenta el stock; `CANCELLED`
+  lo devuelve si ya se había descontado; `COMPLETED` **salda el libro de cobros**. Una orden en `NEW`
+  no retiene stock.
+- **El saldo por transferencia no se cobra solo (2026-12-09):** `COMPLETED` rebota con 409
+  `TRANSFER_NOT_CONFIRMED` si falta transferencia por confirmar (típico con seña). Lo que falta en
+  efectivo sí se registra al completar.
 
 > [!important] Entregar es cobrar (2026-07-29)
 > Al pasar a `COMPLETED`, `updateOrderStatus` registra en el libro **lo que falte** para llegar al

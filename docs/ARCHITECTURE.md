@@ -294,7 +294,8 @@ Los routers de compra (`/cart`, `/orders`, `/delivery`) llevan `requireShopMode`
 | Qué le falta a una orden para producirse (revisión, método de pago/entrega, dirección, seña/transferencia confirmada) | `modules/orders/lib/state.js:279-370` (`moneyBlocker`, `collectBlockers`), `:386` (`evaluateOrder`), `:445` (`assertCanProduce`) |
 | Transiciones de estado permitidas | `modules/orders/lib/state.js:414` (`assertTransition`) |
 | Cambio de estado manual: efectos, historial, mail | `modules/orders/use-cases/update-status.js:25` |
-| Completar orden: descuenta stock, sella el cobro pendiente, lo registra en caja si está prendida | `modules/orders/lib/complete.js` (+ `lib/stock.js`, `lib/payment-ledger.js`) |
+| Aceptar orden: descuenta stock (cancelar lo devuelve) | `modules/orders/use-cases/update-status.js` (+ `lib/stock.js`) |
+| Completar orden: sella el cobro pendiente en efectivo (la transferencia tiene que estar confirmada), lo registra en caja si está prendida | `modules/orders/lib/complete.js` (+ `lib/payment-ledger.js`) |
 | Cobros (`OrderPayment`) y `paymentStatus` derivado | `modules/orders/use-cases/payments.js`, `modules/orders/lib/state.js:246` |
 | Aceptación de órdenes de la tienda (al pasarlas a producción) y corrección con `review` | `modules/orders/use-cases/update-status.js`, `modules/orders/lib/state.js` (`needsAcceptance`), `modules/orders/use-cases/review.js` |
 | Catálogo de estados y textos (admin, cliente, mail) | `modules/orders/lib/statuses.js:45` |
@@ -332,7 +333,7 @@ sequenceDiagram
   A->>P: POST /orders/:id/confirm-transfer (si pagó por transferencia)
   A->>P: PATCH /orders/:id {status: PROCESSING} (la acepta)
   A->>P: PATCH /orders/:id {status: READY -> COMPLETED}
-  P->>DB: COMPLETED: descuenta stock + sella cobro (+ caja si está prendida)
+  P->>DB: PROCESSING: descuenta stock / COMPLETED: sella cobro (+ caja si está prendida)
   C->>S: GET /store/orders/track/:token
 ```
 
@@ -342,12 +343,12 @@ producirse (`assertCanProduce`) y, si es de la tienda, la deja aceptada (`needsA
 
 ```mermaid
 flowchart LR
-  NEW -->|"Preparar: la acepta (pago/entrega completos)"| PROCESSING
+  NEW -->|"Preparar: la acepta y descuenta stock"| PROCESSING
   NEW --> READY
   NEW --> COMPLETED
   PROCESSING --> READY
   PROCESSING --> COMPLETED
-  READY -->|"descuenta stock, sella cobro"| COMPLETED
+  READY -->|"sella cobro"| COMPLETED
   NEW --> CANCELLED
   PROCESSING --> CANCELLED
   READY --> CANCELLED

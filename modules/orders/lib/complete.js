@@ -36,8 +36,9 @@ export async function completeOrderInTx(
 ) {
   const orderId = order.id;
 
-  // Una orden entregada por el despacho ya bajó su stock al entregarse
-  // (`stockCommittedAt`): la mercadería se fue en ese momento, no al rendir.
+  // Lo normal es que el stock ya haya bajado al aceptar la orden o al entregarla
+  // el despacho (`stockCommittedAt`). Esto cubre al caller que completa sin pasar
+  // por ninguno de los dos, como la rendición de una orden vieja.
   const stockDecremented = !order.stockCommittedAt;
   if (stockDecremented) {
     for (const line of stockLinesOf(order)) {

@@ -95,6 +95,14 @@ describe("ciclo de una orden de la tienda", () => {
     expect(accepted.reviewedById).toBe(acmeAdmin.id);
 
     await advance(acmeAdmin, orderId, "READY");
+
+    // El saldo por transferencia no se da por cobrado solo al entregar.
+    const unpaid = await admin.patch(`/orders/${orderId}`, { status: "COMPLETED" });
+    expect(unpaid.status).toBe(409);
+    expect(unpaid.body.error.code).toBe("TRANSFER_NOT_CONFIRMED");
+
+    const transfer = await admin.post(`/orders/${orderId}/confirm-transfer`);
+    expect(transfer.status, JSON.stringify(transfer.body)).toBe(200);
     await advance(acmeAdmin, orderId, "COMPLETED");
 
     const done = await prisma.order.findUnique({
@@ -102,7 +110,6 @@ describe("ciclo de una orden de la tienda", () => {
       include: { statusHistory: { orderBy: { createdAt: "asc" } } },
     });
     expect(done.status).toBe("COMPLETED");
-    // Completar cobra lo que faltaba: la orden termina saldada, no con la seña sola.
     expect(done.paymentStatus).toBe("PAID_IN_FULL");
     expect(done.statusHistory.map((h) => h.toStatus)).toEqual(
       expect.arrayContaining(["PROCESSING", "READY", "COMPLETED"])

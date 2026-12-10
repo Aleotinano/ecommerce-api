@@ -10,6 +10,13 @@ corrigen a mano: el borrador sale de los commits.
 
 ## [Sin publicar]
 
+### Cambios de API
+
+- **Órdenes**: el stock se descuenta al aceptar la orden (primer paso a
+  `PROCESSING`/`READY`/`COMPLETED`) y vuelve si se cancela; `409
+  INSUFFICIENT_STOCK` sale al aceptar. Completar con saldo por transferencia sin
+  confirmar responde `409 TRANSFER_NOT_CONFIRMED` (#51 de la revisión del 7/12).
+
 ## [1.0.0] — 2026-12-05
 
 Cierre del MVP de portfolio (plan en [docs/AUDIT.md](docs/AUDIT.md) §g), desplegado
