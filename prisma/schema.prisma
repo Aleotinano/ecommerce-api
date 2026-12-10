@@ -227,6 +227,11 @@ model TenantConfig {
   // valida Zod al escribir.
   orderSlaTargets Json?
 
+  // Horas que un pedido de la tienda puede quedar en NEW sin que nadie
+  // lo acepte; después lo cancela `scripts/expire-orders.js`. Lo edita el tenant:
+  // es su tiempo de respuesta, y un pedido que nadie miró no retiene stock.
+  orderExpiryHours Int @default(24)
+
   // WhatsApp Business: el `phone_number_id` del numero de la marca (Meta Graph
   // API). Identifica al tenant cuando llega un mensaje por el webhook de WhatsApp.
   whatsappPhoneNumberId String? @unique

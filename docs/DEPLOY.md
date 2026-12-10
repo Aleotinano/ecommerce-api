@@ -695,6 +695,20 @@ Dockerfile). Solo loguea cuando entra algo o algo falla, así que el log no crec
 cada corrida. Para probar a mano sin escribir nada, agregá
 `--tenant=<slug> --dry-run` al final del comando.
 
+### Vencimiento de pedidos
+
+Los pedidos de la tienda que nadie acepta se cancelan solos pasado el
+vencimiento del tenant (`TenantConfig.orderExpiryHours`, 24 h por defecto, editable
+desde el panel). No se tocan los que ya tienen algún cobro anotado. Va en el mismo
+crontab, cada 15 minutos:
+
+```cron
+*/15 * * * * cd /home/<usuario>/omise-api && docker compose -f docker-compose.prod.yml exec -T backend node scripts/expire-orders.js >> /home/<usuario>/expire-orders.log 2>&1
+```
+
+Solo loguea cuando vence algo. Para ver qué vencería sin tocar nada, agregá
+`--dry-run` al final.
+
 ---
 
 ## Actualizar el deploy

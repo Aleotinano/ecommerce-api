@@ -522,6 +522,15 @@ const updateTenantConfigObject = z
       })
       .nullable()
       .optional(),
+
+    // El tope de 30 días es para que un error de tipeo (horas por minutos) no deje
+    // pedidos colgados un año.
+    orderExpiryHours: z.coerce
+      .number({ invalid_type_error: "El vencimiento debe ser un número de horas" })
+      .int("El vencimiento debe ser un número entero de horas")
+      .min(1, "El vencimiento tiene que ser de al menos 1 hora")
+      .max(720, "El vencimiento no puede pasar de 720 horas (30 días)")
+      .optional(),
   });
 
 export const updateTenantConfig = updateTenantConfigObject

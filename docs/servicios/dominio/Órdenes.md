@@ -348,7 +348,10 @@ consumen por igual el servicio y el controller. Enum: `prisma/schema.prisma`
   nada. Es un doble click, no un error.
 - **Quién dispara:** la creación (`null → NEW`) la dispara el cliente al hacer checkout o el bot
   al crear un borrador; el resto lo mueve siempre **una persona** (`PATCH /:id`). La única excepción
-  es el webhook de [[MercadoPago]], que intenta `COMPLETED` al aprobarse un pago.
+  es el webhook de [[MercadoPago]], que intenta `COMPLETED` al aprobarse un pago. Y el vencimiento
+  (2026-12-10): `scripts/expire-orders.js`, desde el cron, cancela con trigger `AUTO` los pedidos de
+  `STORE` en `NEW` (las del bot no: nunca se probó), sin aceptar y sin cobros, que superaron `TenantConfig.orderExpiryHours`
+  (24 h por defecto, lo edita el tenant entre 1 y 720).
 - **Efecto colateral por destino:** el primer estado de producción descuenta el stock; `CANCELLED`
   lo devuelve si ya se había descontado; `COMPLETED` **salda el libro de cobros**. Una orden en `NEW`
   no retiene stock.

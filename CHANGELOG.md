@@ -16,6 +16,10 @@ corrigen a mano: el borrador sale de los commits.
   `PROCESSING`/`READY`/`COMPLETED`) y vuelve si se cancela; `409
   INSUFFICIENT_STOCK` sale al aceptar. Completar con saldo por transferencia sin
   confirmar responde `409 TRANSFER_NOT_CONFIRMED` (#51 de la revisión del 7/12).
+- **Vencimiento de pedidos**: `TenantConfig.orderExpiryHours` (default 24, editable
+  1–720). `scripts/expire-orders.js` cancela con trigger `AUTO` los pedidos de la
+  tienda sin aceptar ni cobrar. Requiere migración y la línea de cron de
+  DEPLOY §9.
 
 ## [1.0.0] — 2026-12-05
 
