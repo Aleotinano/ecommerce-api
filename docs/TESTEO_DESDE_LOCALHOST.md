@@ -137,7 +137,7 @@ contenedor. No hace falta rebuildear: la variable entra por `env_file`, no por l
 Verificar, con el origen exacto que va a usar el browser:
 
 ```bash
-curl -i -X OPTIONS https://micahost.tail4e0ff0.ts.net/store/cart -H "Origin: http://localhost:3000" -H "Access-Control-Request-Method: POST"
+curl -i -X OPTIONS https://api.omise.com.ar/store/cart -H "Origin: http://localhost:3000" -H "Access-Control-Request-Method: POST"
 ```
 
 **204** con `access-control-allow-origin` repitiendo ese dominio = está en la lista.
@@ -160,7 +160,7 @@ docker compose -f docker-compose.prod.yml up -d --force-recreate backend
 Comprobá que quedó cerrado — esto **tiene** que dar 403:
 
 ```bash
-curl -i -X OPTIONS https://micahost.tail4e0ff0.ts.net/store/cart -H "Origin: http://localhost:3000" -H "Access-Control-Request-Method: POST"
+curl -i -X OPTIONS https://api.omise.com.ar/store/cart -H "Origin: http://localhost:3000" -H "Access-Control-Request-Method: POST"
 ```
 
 ---

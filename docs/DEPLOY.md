@@ -7,7 +7,9 @@ siempre, no una arquitectura distinta — lo que cambia respecto de dev está en
 
 La máquina de referencia es un **mini PC casero** (Intel Celeron J1900, 4 GB de
 RAM, disco mecánico) con Ubuntu Server 24.04 sin GUI, y se expone a internet con
-**Tailscale Funnel**. Los pasos son los mismos en cualquier Linux con Docker.
+**Tailscale Funnel** o, con dominio propio, con un **Cloudflare Tunnel**
+([§4.5](#45-dominio-propio-cloudflare-tunnel)). Los pasos son los mismos en
+cualquier Linux con Docker.
 
 > [!important] Por qué Funnel y no un reverse proxy propio
 > La conexión es hogareña y probablemente esté detrás de **CGNAT**: no hay IP
@@ -304,8 +306,13 @@ docker compose -f docker-compose.prod.yml exec \
 ### 4.2 Migraciones
 
 ```bash
-docker compose -f docker-compose.prod.yml run --rm migrate
+docker compose -f docker-compose.prod.yml run --build --rm migrate
 ```
+
+> `--build` es obligatorio: `migrate` está bajo el perfil `tools` y `docker compose build`
+> no reconstruye los servicios con perfil. Sin él corre la imagen vieja, que no trae las
+> migraciones nuevas, y contesta `No pending migrations to apply` aunque falten: el backend
+> nuevo arranca `healthy` y la tienda da 500 `P2022` (pasó el 2026-12-10).
 
 > Esperado, en un deploy nuevo: la lista de migraciones aplicadas y
 > `All migrations have been successfully applied`. En uno que ya corrió:
@@ -393,6 +400,48 @@ Repetilo por cada storefront y por el panel.
 >
 > Postgres y Redis siguen sin `ports:` — se hablan por la red de compose. Un
 > Redis alcanzable es RCE directa (`CONFIG SET dir` + `authorized_keys`).
+
+### 4.5 Dominio propio: Cloudflare Tunnel
+
+Funnel no admite dominios propios: solo sirve `*.ts.net`. Para que la API viva en
+`api.<tu-dominio>` (lo que pide, por ejemplo, la URL de redirección del OAuth de
+Mercado Pago, que conviene que no cambie), el dominio va con DNS en Cloudflare y un
+**túnel `cloudflared`** en el host. Igual que Funnel, sale por conexión saliente: el
+CGNAT no importa y el TLS lo pone Cloudflare.
+
+El túnel se **gestiona localmente** (`/etc/cloudflared/config.yml`, servicio systemd
+`cloudflared`): las rutas no se editan desde el panel de Cloudflare.
+
+```yaml
+tunnel: <id-del-túnel>
+credentials-file: /etc/cloudflared/<id-del-túnel>.json
+
+ingress:
+  - hostname: api.<tu-dominio>
+    service: http://localhost:<HOST_PORT>
+  - service: http_status:404
+```
+
+Validar antes de reiniciar, y reiniciar recién si dice `OK`:
+
+```bash
+sudo cloudflared tunnel --config /etc/cloudflared/config.yml ingress validate
+sudo systemctl restart cloudflared
+```
+
+> [!warning] Lo que corre es lo que se cargó al arrancar
+> `cloudflared` lee el archivo solo al iniciar. Si el archivo se pisa después (un
+> respaldo restaurado de más), el túnel sigue sirviendo lo viejo en memoria y el
+> próximo reinicio de la máquina carga otra cosa. Lo que está cargado se ve en
+> `curl -s http://127.0.0.1:20241/config`: tiene que coincidir con el archivo.
+
+Después, en `.env`, `BASE_URL=https://api.<tu-dominio>` (de ahí salen el callback del
+OAuth, el webhook y las `back_urls` de Mercado Pago) y `docker compose ... up -d
+--force-recreate backend`.
+
+`TRUST_PROXY` se queda en `1`: medido el 2026-12-10, con el túnel `req.ip` es la IP
+real del visitante, igual que con Funnel. Funnel y el túnel pueden convivir apuntando
+al mismo puerto mientras haya fronts que todavía usan el hostname `ts.net`.
 
 ## 5. Verificar `TRUST_PROXY` — una vez, mirando
 
@@ -640,8 +689,8 @@ reiniciar: el código sigue ahí, no se borró nada. Ahí sí van estas URLs:
 
 | Proveedor | URL |
 |---|---|
-| MercadoPago — webhook | `https://<tu-host>.<tailnet>.ts.net/mercadopago/webhook/<tenantId>`: lo arma solo cada link de pago, no se registra en MP |
-| MercadoPago — `back_url` | `https://<tu-host>.<tailnet>.ts.net/mercadopago/{success,failure,pending}` |
+| MercadoPago — webhook | `<BASE_URL>/mercadopago/webhook/<tenantId>`: lo arma solo cada link de pago, no se registra en MP |
+| MercadoPago — `back_url` | `<BASE_URL>/mercadopago/{success,failure,pending}` |
 | WhatsApp (Meta) | `https://<tu-host>.<tailnet>.ts.net/webhooks/whatsapp` (GET verify + POST) |
 
 > [!note] El arreglo de CORS sigue haciendo falta igual
@@ -722,8 +771,9 @@ cuenta y la tienda deja de ofrecer el pago online. Una vez por día:
 
 Para que el botón funcione hacen falta `MERCADOPAGO_CLIENT_ID` y
 `MERCADOPAGO_CLIENT_SECRET` (la app de la plataforma en Mercado Pago Developers),
-con `https://<tu-host>.<tailnet>.ts.net/mercadopago/oauth/callback` como URL de
-redirección. Sin ellas el comercio puede igual pegar su token a mano.
+con `<BASE_URL>/mercadopago/oauth/callback` como URL de redirección: tiene que
+coincidir exacta con la cargada en la app, así que `BASE_URL` es mejor que sea un
+dominio propio ([§4.5](#45-dominio-propio-cloudflare-tunnel)) y no un `ts.net`. Sin ellas el comercio puede igual pegar su token a mano.
 
 ---
 
@@ -738,7 +788,7 @@ redirección. Sin ellas el comercio puede igual pegar su token a mano.
 ```bash
 git pull
 docker compose -f docker-compose.prod.yml build
-docker compose -f docker-compose.prod.yml run --rm migrate
+docker compose -f docker-compose.prod.yml run --build --rm migrate
 docker compose -f docker-compose.prod.yml up -d
 ```
 

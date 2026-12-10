@@ -5,7 +5,7 @@ deployado en el mini PC, sin levantar nada local del lado del server.
 
 | Dato | Valor |
 |---|---|
-| API | `https://micahost.tail4e0ff0.ts.net` |
+| API | `https://api.omise.com.ar` (el `https://micahost.tail4e0ff0.ts.net` de antes sigue andando mientras tanto) |
 | Tenant del host principal | slug `mesa-dulce` |
 | Catálogo cargado | 5 categorías, 21 productos (16 sueltos + 5 combos) |
 | Admin | el email con el que se creó el tenant |
@@ -57,7 +57,7 @@ browser descarta una cookie `Secure`. Sirven:
 
 ### 1.3 El tenant va **sólo** por header
 
-El deploy usa Tailscale Funnel, y un nodo de Tailscale = **un solo hostname**. No hay
+La API tiene **un solo hostname** (`api.omise.com.ar`). No hay
 subdominio por tienda. La lógica de "sacar el slug del primer label del hostname" no
 aplica acá: el host es el de la API y el backend lo descarta a propósito.
 
@@ -79,7 +79,7 @@ Corrélo en **`http://localhost:3000`**, que es el origen ya habilitado.
 
 ```ini
 # .env.local del storefront
-NEXT_PUBLIC_API_URL=https://micahost.tail4e0ff0.ts.net
+NEXT_PUBLIC_API_URL=https://api.omise.com.ar
 NEXT_PUBLIC_TENANT_SOURCE=fixed
 NEXT_PUBLIC_DEFAULT_TENANT=mesa-dulce
 NEXT_PUBLIC_ROOT_DOMAIN=omise.com.ar
@@ -130,7 +130,7 @@ esto importa más para el panel que para el storefront.
 
 ```ini
 # .env.local del panel
-NEXT_PUBLIC_API_URL=https://micahost.tail4e0ff0.ts.net
+NEXT_PUBLIC_API_URL=https://api.omise.com.ar
 ```
 
 ```js
@@ -165,8 +165,8 @@ headers: { "X-SSR-Key": process.env.SSR_SHARED_SECRET }
 > viajaría a cada visitante.
 
 Si el backend no tiene la variable seteada, salteá esto: sin secreto la separación se
-infiere por el header `Origin` y funciona igual mientras el front le pegue directo al
-Funnel (que es el caso hoy).
+infiere por el header `Origin` y funciona igual mientras el front le pegue directo a
+la API (que es el caso hoy).
 
 ---
 
@@ -177,7 +177,7 @@ Hacelos en este orden: cada uno descarta una capa distinta.
 **1. La API responde**
 
 ```bash
-curl https://micahost.tail4e0ff0.ts.net/health
+curl https://api.omise.com.ar/health
 ```
 
 Esperado: `{"status":"ok"}`.
@@ -185,7 +185,7 @@ Esperado: `{"status":"ok"}`.
 **2. El tenant resuelve**
 
 ```bash
-curl -H "X-Tenant-Slug: mesa-dulce" https://micahost.tail4e0ff0.ts.net/store/config
+curl -H "X-Tenant-Slug: mesa-dulce" https://api.omise.com.ar/store/config
 ```
 
 Esperado: un JSON con `"storeName":"Mesa Dulce"` y `"storeMode":"SHOP"`.
@@ -193,7 +193,7 @@ Esperado: un JSON con `"storeName":"Mesa Dulce"` y `"storeMode":"SHOP"`.
 **3. Tu origen está permitido** — cambiá el `Origin` por el que uses:
 
 ```bash
-curl -i -X OPTIONS https://micahost.tail4e0ff0.ts.net/store/cart -H "Origin: http://localhost:3000" -H "Access-Control-Request-Method: POST"
+curl -i -X OPTIONS https://api.omise.com.ar/store/cart -H "Origin: http://localhost:3000" -H "Access-Control-Request-Method: POST"
 ```
 
 Esperado: **204** y un header `access-control-allow-origin` que repita ese dominio exacto.
@@ -202,7 +202,7 @@ Si da **403**, ese origen no está en `ORIGINS`.
 **4. El catálogo llega** — ojo con la paginación, el default es 10:
 
 ```bash
-curl -H "X-Tenant-Slug: mesa-dulce" "https://micahost.tail4e0ff0.ts.net/store/products?limit=100"
+curl -H "X-Tenant-Slug: mesa-dulce" "https://api.omise.com.ar/store/products?limit=100"
 ```
 
 Esperado: 21 productos (16 sueltos + 5 combos). Ninguno queda oculto por falta de stock:

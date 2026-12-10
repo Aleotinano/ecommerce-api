@@ -9,7 +9,7 @@ Este repo es **solo el backend**. La tienda y el panel son un front Next.js en o
 repo.
 
 **Demo:** un comercio de ejemplo, un tostadero, con pedidos en todos los estados.
-La API está en `https://micahost.tail4e0ff0.ts.net` (`GET /health`; la tienda con el
+La API está en `https://api.omise.com.ar` (`GET /health`; la tienda con el
 header `X-Tenant-Slug: demo`). Al panel se entra como invitado, sin contraseña
 (`POST /auth/demo`): en la demo, Equipo y Configuración son de solo lectura, no se
 suben archivos ni se cambian nombres o descripciones, las altas tienen un cupo
@@ -44,7 +44,7 @@ salen con el deploy del front.
 | Auth | JWT en cookie httpOnly para el panel, argon2 para contraseñas |
 | Imágenes | Cloudinary, con credenciales propias de cada comercio cifradas en la base |
 | Tests | Vitest + supertest contra una base real: unos 1500 tests de integración |
-| Deploy | Docker Compose en un server casero expuesto con Tailscale Funnel; los fronts en Vercel |
+| Deploy | Docker Compose en un server casero expuesto con un Cloudflare Tunnel en `api.omise.com.ar`; los fronts en Vercel |
 
 ## Flujo principal
 

@@ -1,6 +1,6 @@
 # La cookie del panel cross-site — cómo mirarla
 
-El panel corre en `http://localhost:4001` y la API en el hostname del Funnel. Son **sitios
+El panel corre en `http://localhost:4001` y la API en `api.omise.com.ar`. Son **sitios
 distintos**, así que la cookie de sesión es cross-site y puede morir en tres lugares
 diferentes. Esta guía separa cuál.
 
@@ -10,7 +10,7 @@ El backend ya está del lado correcto: `modules/auth/auth.controller.js` emite l
 
 > [!note] También aplica contra el backend LOCAL
 > Los atributos se derivan del `Origin` de cada request, no de `NODE_ENV`. Si el panel
-> corre en un site distinto de `localhost` —el hostname del Funnel, un deploy de
+> corre en un site distinto de `localhost` —`api.omise.com.ar`, un deploy de
 > Vercel, `panel.localhost:4001`— apuntado a `http://localhost:4000`, la cookie sale
 > igual `Secure; SameSite=None`, y `Secure` sobre `http://localhost` funciona porque los
 > browsers tratan a localhost como contexto seguro. Sólo un panel en `localhost:<puerto>`
@@ -53,7 +53,7 @@ media respuesta al problema.
 **Application → Storage → Cookies**, y elegí el origen de la API:
 
 ```
-https://micahost.tail4e0ff0.ts.net
+https://api.omise.com.ar
 ```
 
 > Acá es donde casi todos se confunden: la cookie **no** aparece bajo
@@ -124,7 +124,7 @@ Para confirmar que el server emite bien la cookie, sin browser de por medio (ree
 credenciales, no las dejes escritas en ningún archivo):
 
 ```bash
-curl -i -X POST https://micahost.tail4e0ff0.ts.net/auth/login -H "Content-Type: application/json" -H "Origin: http://localhost:4001" -d '{"email":"TU_EMAIL","password":"TU_PASSWORD"}' | grep -i "set-cookie\|access-control-allow-credentials"
+curl -i -X POST https://api.omise.com.ar/auth/login -H "Content-Type: application/json" -H "Origin: http://localhost:4001" -d '{"email":"TU_EMAIL","password":"TU_PASSWORD"}' | grep -i "set-cookie\|access-control-allow-credentials"
 ```
 
 Esperado: un `Set-Cookie` con `HttpOnly; Secure; SameSite=None` y el

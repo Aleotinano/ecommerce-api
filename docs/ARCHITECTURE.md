@@ -34,7 +34,7 @@ una sola base de datos compartida.
 | Imágenes | Cloudinary por tenant (`shared/storage/credentials.js`, `lib/storage/`) |
 | Pagos | MercadoPago en la cuenta de cada comercio (se ofrece con la cuenta conectada) |
 | Tests | Vitest + supertest contra una DB real `omise_test` (`vitest.config.js`, `tests/global-setup.js`) |
-| Deploy | Server casero + Tailscale Funnel; fronts en Vercel. Ver [DEPLOY.md](DEPLOY.md) |
+| Deploy | Server casero + Cloudflare Tunnel (`api.omise.com.ar`; Funnel `ts.net` como respaldo); fronts en Vercel. Ver [DEPLOY.md](DEPLOY.md) |
 
 ---
 
