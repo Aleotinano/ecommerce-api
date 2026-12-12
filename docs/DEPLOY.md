@@ -157,7 +157,8 @@ compose**: lo que pongas en `.env` para esas cinco no se usa en producción.
 > [!important] `APP_URL` y `STORE_APP_URL` son los frontends, no la API
 > Con ellas se arman los links que abre una persona: `APP_URL/verify-email` y
 > `STORE_APP_URL/me/verify-email` en los emails de verificación, y
-> `APP_URL/dashboard/config` a la vuelta del OAuth de Mercado Pago. Van sin ruta. Si
+> `APP_URL/dashboard/config` a la vuelta del OAuth de Mercado Pago, y
+> `STORE_APP_URL/pedido/<token>` a la vuelta de pagar un pedido. Van sin ruta. Si
 > faltan, el arranque **no** falla: `APP_URL` cae a `BASE_URL` (esas páginas no existen
 > en la API, dan 404) y `STORE_APP_URL` a `http://localhost:3000`.
 
@@ -444,7 +445,7 @@ sudo systemctl restart cloudflared
 > `curl -s http://127.0.0.1:20241/config`: tiene que coincidir con el archivo.
 
 Después, en `.env`, `BASE_URL=https://api.<tu-dominio>` (de ahí salen el callback del
-OAuth, el webhook y las `back_urls` de Mercado Pago) y `docker compose ... up -d
+OAuth y el webhook de Mercado Pago) y `docker compose ... up -d
 --force-recreate backend`.
 
 `TRUST_PROXY` se queda en `1`: medido el 2026-12-10, con el túnel `req.ip` es la IP
@@ -698,7 +699,7 @@ reiniciar: el código sigue ahí, no se borró nada. Ahí sí van estas URLs:
 | Proveedor | URL |
 |---|---|
 | MercadoPago — webhook | `<BASE_URL>/mercadopago/webhook/<tenantId>`: lo arma solo cada link de pago, no se registra en MP |
-| MercadoPago — `back_url` | `<BASE_URL>/mercadopago/{success,failure,pending}` |
+| MercadoPago — `back_url` | `<STORE_APP_URL>/pedido/<token>` |
 | WhatsApp (Meta) | `https://<tu-host>.<tailnet>.ts.net/webhooks/whatsapp` (GET verify + POST) |
 
 > [!note] El arreglo de CORS sigue haciendo falta igual

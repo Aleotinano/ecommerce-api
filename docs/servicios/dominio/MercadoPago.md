@@ -1,7 +1,7 @@
 ---
 tags: [servicio, dominio/pagos]
 estado: estable
-ultima-revision: 2026-12-10
+ultima-revision: 2026-12-12
 lado: backend
 ---
 
@@ -48,6 +48,9 @@ comercio**. Arma el link de pago y procesa el aviso de pago para anotar el cobro
   envío y descuenta cualquier cobro previo, así el monto del aviso coincide con lo esperado.
 - `notification_url` = `${BASE_URL}/mercadopago/webhook/:tenantId`: el tenant va en la URL porque
   cada cuenta es de un comercio distinto.
+- **Vuelta del comprador**: las tres `back_urls` van a `${STORE_APP_URL}/pedido/:token`, el seguimiento
+  del pedido, que muestra el estado real. `auto_return` se manda solo si esa URL es https. Hay una sola
+  `STORE_APP_URL` para todos los comercios: con una tienda por dominio, va a tener que salir del tenant.
 - **Webhook** (`MercadoPagoModel.handleWebhook`): no le cree al cuerpo del aviso. Le pregunta a MP por
   el pago **con el token del comercio** y solo anota si el pago existe en esa cuenta, lo cobró esa
   cuenta (`collector_id`), está `approved` y su `external_reference` es una orden de ese tenant. Eso
@@ -70,7 +73,7 @@ comercio**. Arma el link de pago y procesa el aviso de pago para anotar el cobro
 | POST | `/mercadopago/webhook/:tenantId` | Aviso de pago; se verifica contra la API de MP | `webhookLimiter`, sin login |
 | POST | `/mercadopago/oauth/connect` | URL para conectar la cuenta → `{ url }` | Panel, permiso `configuracion` (bloqueado en la demo) |
 | GET | `/mercadopago/oauth/callback` | Vuelta de MP: guarda los tokens y redirige al panel | `state` firmado |
-| GET | `/mercadopago/success` \| `/failure` \| `/pending` | Back-urls informativas: texto plano | Público |
+| GET | `/mercadopago/success` \| `/failure` \| `/pending` | Texto plano. Ya no se usan en links nuevos; quedan para los emitidos antes | Público |
 
 ## Dependencias
 - [[Órdenes]] — `OrderModel.getByTrackingToken` y `registerPayment`.
@@ -78,6 +81,4 @@ comercio**. Arma el link de pago y procesa el aviso de pago para anotar el cobro
   `shared/infra/mercadopago-account.js`).
 
 ## Pendiente
-- `back_urls` todavía apuntan a las páginas de texto del backend; lo natural es volver a la página de
-  seguimiento de la tienda.
 - Probado con mocks de la API de MP; falta la prueba E2E con una cuenta real.

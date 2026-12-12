@@ -14,11 +14,14 @@ corrigen a mano: el borrador sale de los commits.
 
 - **Emails de verificación**: los links van a las páginas que existen,
   `APP_URL/verify-email` en el panel y `STORE_APP_URL/me/verify-email` en la tienda.
+- **Mercado Pago**: después de pagar, el comprador vuelve al seguimiento de su pedido
+  (`STORE_APP_URL/pedido/:token`) y no a una página de texto de la API.
 
 ### Deploy
 
 - `APP_URL` y `STORE_APP_URL` tienen que estar en el `.env` de producción **antes** de
-  desplegar: sin `APP_URL` el link del panel cae a la API y da 404.
+  desplegar: sin `APP_URL` el link del panel cae a la API y da 404, y sin
+  `STORE_APP_URL` los emails y la vuelta de Mercado Pago apuntan a `localhost`.
 
 ## [1.0.1] — 2026-12-10
 

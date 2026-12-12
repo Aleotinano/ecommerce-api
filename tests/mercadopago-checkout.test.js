@@ -126,6 +126,7 @@ describe("checkout con Mercado Pago", () => {
     expect(body.items[0].unit_price).toBe(Number(order.total));
     expect(body.external_reference).toBe(String(order.id));
     expect(body.notification_url).toMatch(new RegExp(`/mercadopago/webhook/${shopco.id}$`));
+    expect(new URL(body.back_urls.success).pathname).toBe(`/pedido/${token}`);
   });
 
   it("un pedido que no es de Mercado Pago no genera link", async () => {

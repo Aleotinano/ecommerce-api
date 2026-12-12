@@ -3,7 +3,7 @@ import {
   paymentClientFor,
   preferenceClientFor,
 } from "../../shared/infra/mercadopago-account.js";
-import { getBackUrls, getPaymentMethods } from "./lib/checkout-options.js";
+import { getPaymentMethods, getReturnOptions } from "./lib/checkout-options.js";
 import { getTenantMercadoPagoAccount } from "./lib/tenant-account.js";
 import { createError } from "../../shared/utils/error.js";
 import { DEFAULTS } from "../../config.js";
@@ -71,8 +71,7 @@ export const MercadoPagoModel = {
       // El tenant va en la URL porque cada cuenta es de un comercio distinto: el
       // webhook necesita saber con qué token preguntarle a MP por el pago.
       notification_url: `${DEFAULTS.BASE_URL}/mercadopago/webhook/${tenantId}`,
-      back_urls: getBackUrls(),
-      auto_return: "approved",
+      ...getReturnOptions(token),
       payment_methods: getPaymentMethods(),
     };
 
