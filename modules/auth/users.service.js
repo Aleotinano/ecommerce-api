@@ -28,13 +28,13 @@ const tenantSlugExists = async (slug) =>
     select: { id: true },
   }));
 
-function buildVerifyUrl(token, { audience = "admin" } = {}) {
+export function buildVerifyUrl(token, { audience = "admin" } = {}) {
   if (audience === "customer") {
     const base = DEFAULTS.STORE_APP_URL.replace(/\/$/, "");
-    return `${base}/cuenta/verify-email?token=${encodeURIComponent(token)}`;
+    return `${base}/me/verify-email?token=${encodeURIComponent(token)}`;
   }
   const base = DEFAULTS.APP_URL.replace(/\/$/, "");
-  return `${base}/auth/verify-email?token=${encodeURIComponent(token)}`;
+  return `${base}/verify-email?token=${encodeURIComponent(token)}`;
 }
 
 async function dispatchVerificationEmail({ user, tenantName, audience = "admin" }) {

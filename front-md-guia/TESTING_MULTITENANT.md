@@ -26,7 +26,7 @@ pnpm dev
 ### Variables de entorno relevantes
 
 ```env
-APP_URL=http://localhost:3001          # se usa para construir el link de verificación
+APP_URL=http://localhost:4001          # URL del panel: de acá sale el link de verificación
 MAIL_FROM="No Reply <no-reply@localhost>"
 # SMTP (opcionales — si faltan, el email se loguea por consola en vez de enviarse)
 # SMTP_HOST=smtp.tu-proveedor.com
@@ -242,7 +242,7 @@ En los logs del server vas a ver algo así (cuando no hay SMTP configurado):
 [DEV] Email no enviado (SMTP no configurado) — log local
   to: "f@new.com"
   subject: "Verificá tu email para Mi tienda nueva"
-  preview: "Para activar tu cuenta hacé clic en el siguiente link:\nhttp://localhost:3001/auth/verify-email?token=..."
+  preview: "Para activar tu cuenta hacé clic en el siguiente link:\nhttp://localhost:4001/verify-email?token=..."
 ```
 
 Repetir el mismo `tenantName` debe dar 409 `TENANT_EXISTS` con sugerencias:
@@ -285,7 +285,8 @@ curl -X POST $BASE_URL/auth/login \
 # }
 ```
 
-Verificar (copiá el link de los logs o del email real):
+Verificar (abrí el link de los logs o del email real, que va al panel, o pegale a la API
+con el mismo token):
 
 ```bash
 curl "$BASE_URL/auth/verify-email?token=<TOKEN>"

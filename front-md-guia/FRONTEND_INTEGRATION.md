@@ -88,7 +88,8 @@ APP ADMIN (raíz)                  STOREFRONT (subdominio del tenant)
   /dashboard         (cookie)       /carrito           (Bearer)
   /dashboard/productos              /cuenta/login      store login
   /dashboard/ordenes                /cuenta/registro   store register
-  /dashboard/config  (solo ADMIN)   /cuenta/verify-email?token=...
+  /dashboard/config  (solo ADMIN)   /me/verify-email?token=...
+  /verify-email?token=...
 ```
 
 > Dos apps = dos builds/deploys separados. No mezclar los `axios`: el admin usa `withCredentials`, el storefront usa `Bearer`. Mezclarlos es la causa #1 de bugs de auth.
@@ -199,7 +200,7 @@ El storefront NO usa cookies. Cada request protegida necesita `Authorization: Be
 | POST | `/store/auth/login` | `{ email, password }` (devuelve `token`) |
 | GET | `/store/auth/me` | Bearer |
 | POST | `/store/auth/logout` | — |
-| GET | `/store/auth/verify-email?token=...` | el link del email apunta a `STORE_APP_URL/cuenta/verify-email?token=...` |
+| GET | `/store/auth/verify-email?token=...` | el link del email apunta a `STORE_APP_URL/me/verify-email?token=...` |
 | POST | `/store/auth/resend-verification` | `{ email }` |
 
 ### Autenticadas (Bearer + X-Tenant-Slug)

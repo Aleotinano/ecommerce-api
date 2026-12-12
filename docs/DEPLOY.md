@@ -128,6 +128,7 @@ Editá `.env`. Lo mínimo que **tiene** que cambiar respecto del ejemplo:
 ```ini
 NODE_ENV=production
 BASE_URL=https://<tu-host>.<tailnet>.ts.net
+APP_URL=https://panel.midominio.com
 STORE_APP_URL=https://tienda.midominio.com
 ORIGINS=https://panel.midominio.com,https://tienda.midominio.com
 
@@ -152,6 +153,13 @@ SECRET_ENC_KEY=<un hex de 32>
 
 `DATABASE_URL`, `REDIS_URL`, `PORT`, `NODE_ENV` y `TRUST_PROXY` **los pisa el
 compose**: lo que pongas en `.env` para esas cinco no se usa en producción.
+
+> [!important] `APP_URL` y `STORE_APP_URL` son los frontends, no la API
+> Con ellas se arman los links que abre una persona: `APP_URL/verify-email` y
+> `STORE_APP_URL/me/verify-email` en los emails de verificación, y
+> `APP_URL/dashboard/config` a la vuelta del OAuth de Mercado Pago. Van sin ruta. Si
+> faltan, el arranque **no** falla: `APP_URL` cae a `BASE_URL` (esas páginas no existen
+> en la API, dan 404) y `STORE_APP_URL` a `http://localhost:3000`.
 
 > [!important] `BASE_URL` tiene que ser **exactamente** el host por el que entran
 > las requests

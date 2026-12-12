@@ -10,6 +10,16 @@ corrigen a mano: el borrador sale de los commits.
 
 ## [Sin publicar]
 
+### Arreglos
+
+- **Emails de verificación**: los links van a las páginas que existen,
+  `APP_URL/verify-email` en el panel y `STORE_APP_URL/me/verify-email` en la tienda.
+
+### Deploy
+
+- `APP_URL` y `STORE_APP_URL` tienen que estar en el `.env` de producción **antes** de
+  desplegar: sin `APP_URL` el link del panel cae a la API y da 404.
+
 ## [1.0.1] — 2026-12-10
 
 ### Cambios de API
