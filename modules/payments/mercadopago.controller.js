@@ -7,6 +7,7 @@ export class MercadoPagoController {
     try {
       const { initPoint, amount } = await MercadoPagoModel.createCheckout({
         tenantId: req.tenantId,
+        tenantSlug: req.tenantSlug,
         token: req.params.token,
       });
 

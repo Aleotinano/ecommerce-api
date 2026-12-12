@@ -1,4 +1,4 @@
-import { DEFAULTS } from "../../../config.js";
+import { storeUrlFor } from "../../../shared/utils/store-url.js";
 
 /**
  * A dónde vuelve el comprador: al seguimiento de su pedido en la tienda, que lee el
@@ -7,9 +7,8 @@ import { DEFAULTS } from "../../../config.js";
  * La vuelta automática va solo con https: Mercado Pago rechaza la preferencia entera
  * si la pide con una URL que no acepta (localhost), y eso dejaría sin cobrar.
  */
-export function getReturnOptions(trackingToken) {
-  const base = DEFAULTS.STORE_APP_URL.replace(/\/$/, "");
-  const url = `${base}/pedido/${encodeURIComponent(trackingToken)}`;
+export function getReturnOptions(trackingToken, tenantSlug) {
+  const url = `${storeUrlFor(tenantSlug)}/pedido/${encodeURIComponent(trackingToken)}`;
 
   return {
     back_urls: { success: url, failure: url, pending: url },

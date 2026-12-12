@@ -18,6 +18,7 @@ import { logger } from "../../shared/infra/logger.js";
 import jwt from "jsonwebtoken";
 import { DEFAULTS } from "../../config.js";
 import { TENANT_NAME_SELECT, tenantDisplayName } from "../tenants/lib/tenant-name.js";
+import { storeUrlFor } from "../../shared/utils/store-url.js";
 import { assertPanelEmailAvailable } from "../staff/staff.service.js";
 
 const log = logger.child({ module: "users" });
@@ -28,16 +29,15 @@ const tenantSlugExists = async (slug) =>
     select: { id: true },
   }));
 
-export function buildVerifyUrl(token, { audience = "admin" } = {}) {
+export function buildVerifyUrl(token, { audience = "admin", tenantSlug } = {}) {
   if (audience === "customer") {
-    const base = DEFAULTS.STORE_APP_URL.replace(/\/$/, "");
-    return `${base}/me/verify-email?token=${encodeURIComponent(token)}`;
+    return `${storeUrlFor(tenantSlug)}/me/verify-email?token=${encodeURIComponent(token)}`;
   }
   const base = DEFAULTS.APP_URL.replace(/\/$/, "");
   return `${base}/verify-email?token=${encodeURIComponent(token)}`;
 }
 
-async function dispatchVerificationEmail({ user, tenantName, audience = "admin" }) {
+async function dispatchVerificationEmail({ user, tenantName, tenantSlug, audience = "admin" }) {
   const { token, tokenHash, expiresAt } = generateEmailVerificationToken();
 
   await prisma.user.update({
@@ -48,7 +48,7 @@ async function dispatchVerificationEmail({ user, tenantName, audience = "admin" 
     },
   });
 
-  const verifyUrl = buildVerifyUrl(token, { audience });
+  const verifyUrl = buildVerifyUrl(token, { audience, tenantSlug });
   const { subject, html, text } = buildVerificationEmail({
     verifyUrl,
     tenantName,
@@ -241,11 +241,16 @@ export const UserModel = {
 
     const tenant = await prisma.tenant.findUnique({
       where: { id: tenantId },
-      select: TENANT_NAME_SELECT,
+      select: { ...TENANT_NAME_SELECT, slug: true },
     });
 
     if (!autoVerify) {
-      await dispatchVerificationEmail({ user, tenantName: tenantDisplayName(tenant), audience: "customer" });
+      await dispatchVerificationEmail({
+        user,
+        tenantName: tenantDisplayName(tenant),
+        tenantSlug: tenant.slug,
+        audience: "customer",
+      });
     }
 
     return { user };
@@ -407,7 +412,7 @@ export const UserModel = {
       : undefined;
 
     const user = tenantId
-      ? await prisma.user.findUnique({ where, include: { tenant: { select: TENANT_NAME_SELECT } } })
+      ? await prisma.user.findUnique({ where, include: { tenant: { select: { ...TENANT_NAME_SELECT, slug: true } } } })
       : // Sin tenant es el reenvío del panel, que busca en todos los tenants: sin el
         // filtro de rol, el primer cliente de cualquier tienda con ese email recibía el link.
         await prisma.user.findFirst({
@@ -422,6 +427,7 @@ export const UserModel = {
     await dispatchVerificationEmail({
       user,
       tenantName: tenantDisplayName(user.tenant),
+      tenantSlug: user.tenant.slug,
       audience: user.role === "CUSTOMER" ? "customer" : "admin",
     });
 

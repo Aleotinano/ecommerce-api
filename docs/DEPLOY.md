@@ -161,6 +161,9 @@ compose**: lo que pongas en `.env` para esas cinco no se usa en producción.
 > `STORE_APP_URL/pedido/<token>` a la vuelta de pagar un pedido. Van sin ruta. Si
 > faltan, el arranque **no** falla: `APP_URL` cae a `BASE_URL` (esas páginas no existen
 > en la API, dan 404) y `STORE_APP_URL` a `http://localhost:3000`.
+>
+> Con una tienda por subdominio, `STORE_APP_URL=https://{slug}.midominio.com`, con
+> `{slug}` escrito tal cual. Ver «Una entrada por tienda» más abajo.
 
 > [!important] `BASE_URL` tiene que ser **exactamente** el host por el que entran
 > las requests
@@ -206,14 +209,23 @@ compose**: lo que pongas en `.env` para esas cinco no se usa en producción.
 ### Una entrada por tienda, o un patrón de subdominio
 
 Con las tiendas en `{tenant}.midominio.com`, enumerar una por una significa editar
-el `.env` y **reiniciar el backend** cada vez que entra un cliente. Para eso una
-entrada de `ORIGINS` puede ser un patrón:
+el `.env` y **reiniciar el backend** cada vez que entra un cliente. Eso lo resuelve
+`STORE_APP_URL` con `{slug}`:
 
 ```ini
-ORIGINS=https://panel.midominio.com,https://*.midominio.com
+STORE_APP_URL=https://{slug}.midominio.com
+ORIGINS=https://panel.midominio.com
 ```
 
-El patrón vale por **un** label y respeta esquema y puerto. Lo único que se afloja
+De ahí salen los links de cada comercio y también el permiso de CORS de sus
+subdominios, que alcanza **solo a `/store` y `/order-statuses`**. Un script metido en
+una tienda no puede operar el panel con la sesión del admin.
+
+> [!caution] No pongas el comodín en `ORIGINS`
+> `ORIGINS=…,https://*.midominio.com` también funciona, pero le da a **cada** tienda
+> permiso de escritura sobre el panel. Queda para orígenes que de verdad son del panel.
+
+El patrón, en cualquiera de las dos variables, vale por **un** label y respeta esquema y puerto. Lo único que se afloja
 es el subdominio:
 
 | origen | `https://*.midominio.com` |

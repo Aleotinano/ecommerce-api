@@ -25,6 +25,8 @@ const envShape = z.object({
 
   BASE_URL: z.string().url(),
   APP_URL: z.string().url().optional(),
+  // Una URL fija o, con una tienda por subdominio, `https://{slug}.midominio.com`.
+  // Ver shared/utils/store-url.js.
   STORE_APP_URL: z.string().url().optional(),
 
   // Cuenta de Cloudinary de la PLATAFORMA. Opcionales a propósito: cada cliente de
@@ -191,6 +193,23 @@ export const envSchema = envShape.superRefine((env, ctx) => {
     const { error } = parseOriginPattern(entry);
     if (error) {
       ctx.addIssue({ code: "custom", path: ["ORIGINS"], message: error });
+    }
+  }
+
+  // De la plantilla sale el patrón de CORS de las tiendas, así que pasa por la misma
+  // guarda que `ORIGINS`: `https://{slug}.com.ar` también abriría un sufijo público.
+  if (env.STORE_APP_URL && /[{}*]/.test(env.STORE_APP_URL)) {
+    const { error } = parseOriginPattern(
+      env.STORE_APP_URL.replace(/\/+$/, "").replace("{slug}", "*")
+    );
+    if (error || !env.STORE_APP_URL.includes("{slug}")) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["STORE_APP_URL"],
+        message:
+          "STORE_APP_URL con una tienda por subdominio tiene que ser " +
+          `"https://{slug}.midominio.com", sobre un dominio propio y sin ruta. Llegó "${env.STORE_APP_URL}".`,
+      });
     }
   }
 

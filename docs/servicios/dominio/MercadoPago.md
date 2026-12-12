@@ -49,8 +49,8 @@ comercio**. Arma el link de pago y procesa el aviso de pago para anotar el cobro
 - `notification_url` = `${BASE_URL}/mercadopago/webhook/:tenantId`: el tenant va en la URL porque
   cada cuenta es de un comercio distinto.
 - **Vuelta del comprador**: las tres `back_urls` van a `${STORE_APP_URL}/pedido/:token`, el seguimiento
-  del pedido, que muestra el estado real. `auto_return` se manda solo si esa URL es https. Hay una sola
-  `STORE_APP_URL` para todos los comercios: con una tienda por dominio, va a tener que salir del tenant.
+  del pedido, que muestra el estado real. `auto_return` se manda solo si esa URL es https. Con
+  `STORE_APP_URL=https://{slug}.midominio.com`, la URL es la del comercio que cobra.
 - **Webhook** (`MercadoPagoModel.handleWebhook`): no le cree al cuerpo del aviso. Le pregunta a MP por
   el pago **con el token del comercio** y solo anota si el pago existe en esa cuenta, lo cobró esa
   cuenta (`collector_id`), está `approved` y su `external_reference` es una orden de ese tenant. Eso

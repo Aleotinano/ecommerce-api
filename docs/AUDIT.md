@@ -238,7 +238,7 @@ si el proyecto sigue (despacho → tabla `OrderDelivery`).
 
 | Riesgo | Severidad para el MVP | Fuente |
 |---|---|---|
-| Panel y tiendas comparten `ORIGINS`; con `https://*.dominio` cualquier subdominio de tienda puede operar el panel | Media (solo si se usan subdominios) | [R#42] |
+| ~~Panel y tiendas comparten `ORIGINS`; con `https://*.dominio` cualquier subdominio de tienda puede operar el panel~~ | Resuelto 2026-12-12: los subdominios salen de `STORE_APP_URL` y entran solo a `/store`. Vuelve si alguien pone el comodín en `ORIGINS` | [R#42] |
 | Plata en `Float` | Baja para un MVP (todo pasa por `roundMoney`) | [R#6] |
 | Sin reserva de stock | Media | [R#26] |
 | JWT sin revocación al cambiar password (mitigado: `requirePermission` relee rol e `isActive`) | Baja | [R#27] |

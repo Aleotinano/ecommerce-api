@@ -10,6 +10,12 @@ corrigen a mano: el borrador sale de los commits.
 
 ## [Sin publicar]
 
+### Novedades
+
+- **Una tienda por subdominio**: `STORE_APP_URL` acepta `https://{slug}.midominio.com`.
+  Los emails y la vuelta de Mercado Pago salen con la URL de cada comercio, y los
+  subdominios entran por CORS solo a `/store` y `/order-statuses`, sin tocar `ORIGINS`.
+
 ### Arreglos
 
 - **Emails de verificación**: los links van a las páginas que existen,

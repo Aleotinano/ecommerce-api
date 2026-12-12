@@ -34,7 +34,7 @@ export const MercadoPagoModel = {
    * cualquier cobro previo quedan adentro sin repetir la cuenta del total, y el
    * webhook nunca ve un monto distinto del que la orden esperaba.
    */
-  async createCheckout({ tenantId, token }) {
+  async createCheckout({ tenantId, tenantSlug, token }) {
     const order = await OrderModel.getByTrackingToken({ tenantId, token });
 
     if (order.paymentMethod !== "MERCADOPAGO") {
@@ -71,7 +71,7 @@ export const MercadoPagoModel = {
       // El tenant va en la URL porque cada cuenta es de un comercio distinto: el
       // webhook necesita saber con qué token preguntarle a MP por el pago.
       notification_url: `${DEFAULTS.BASE_URL}/mercadopago/webhook/${tenantId}`,
-      ...getReturnOptions(token),
+      ...getReturnOptions(token, tenantSlug),
       payment_methods: getPaymentMethods(),
     };
 

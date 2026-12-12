@@ -107,7 +107,7 @@ APP ADMIN (raíz)                  STOREFRONT (subdominio del tenant)
 > ⚠️ **Auth admin = cookie httpOnly.** Toda request al panel admin (incluido `/auth/login`) DEBE mandarse con credenciales, si no la cookie no viaja:
 > - `fetch(url, { credentials: "include" })`
 > - axios: `axios.create({ baseURL, withCredentials: true })`
-> En producción agregá a `ORIGINS` (CSV) el dominio del panel admin **y el de cada storefront** (o un patrón de un label, `https://*.omise.com.ar`, que cubre todas las tiendas a costa de autorizarlas también contra el panel: ver R#42 en `docs/AUDIT.md`); si no, el CORS responde **403 `CORS_ORIGIN_NOT_ALLOWED`**.
+> En producción agregá a `ORIGINS` (CSV) el dominio del panel admin **y el de cada storefront** (salvo que la tienda viva en un subdominio cubierto por `STORE_APP_URL=https://{slug}.omise.com.ar`: esos entran solos, y solo a `/store` y `/order-statuses`); si no, el CORS responde **403 `CORS_ORIGIN_NOT_ALLOWED`**.
 
 **Usuarios de prueba** (password de todos: `password123`):
 

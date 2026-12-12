@@ -6,6 +6,7 @@ import {
   isLocalhostOrigin,
   matchesOrigin,
 } from "../utils/origin.js";
+import { STORE_ORIGINS } from "../utils/store-url.js";
 
 const ACCEPTED_ORIGINS = DEFAULTS.ORIGINS;
 const isProd = DEFAULTS.NODE_ENV === "production";
@@ -48,12 +49,21 @@ const PREFLIGHT_MAX_AGE = 86400;
 // panel, no sólo de lectura.
 const NO_ORIGIN = false;
 
-export const middleWare = ({ acceptedOrigins = ACCEPTED_ORIGINS } = {}) => {
+// Lo único que una tienda le pide a la API. Los subdominios de tienda entran solo acá
+// y no por `ORIGINS`: ahí, un script metido en una tienda podría operar el panel con
+// la sesión del admin (R#42 de docs/AUDIT.md).
+const STORE_PATHS = /^\/(?:store|order-statuses)(?:\/|$)/;
+
+export const middleWare = ({
+  acceptedOrigins = ACCEPTED_ORIGINS,
+  storeOrigins = STORE_ORIGINS,
+} = {}) => {
   // Los orígenes exactos se separan de los patrones UNA vez, al montar el
   // middleware, y no en cada request. Ver shared/utils/origin.js.
   const compiled = compileOrigins(acceptedOrigins);
+  const compiledStore = compileOrigins(storeOrigins);
 
-  return cors({
+  return cors((req, done) => done(null, {
     origin: (origin, callback) => {
       if (!origin) return callback(null, isProd ? NO_ORIGIN : true);
 
@@ -66,6 +76,10 @@ export const middleWare = ({ acceptedOrigins = ACCEPTED_ORIGINS } = {}) => {
       // `.env` y reiniciar el backend. El patrón vale por UN label y respeta
       // esquema y puerto: lo que se afloja es el subdominio, nada más.
       if (matchesOrigin(origin, compiled)) {
+        return callback(null, true);
+      }
+
+      if (STORE_PATHS.test(req.path) && matchesOrigin(origin, compiledStore)) {
         return callback(null, true);
       }
 
@@ -94,7 +108,7 @@ export const middleWare = ({ acceptedOrigins = ACCEPTED_ORIGINS } = {}) => {
     },
     credentials: true,
     maxAge: PREFLIGHT_MAX_AGE,
-  });
+  }));
 };
 
 export const storeCors = () => {
