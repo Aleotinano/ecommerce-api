@@ -60,6 +60,7 @@ GET /mercadopago/success :: logProxyChainOnce > helmetMiddleware > corsMiddlewar
 GET /mercadopago/failure :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > <anonymous>
 GET /mercadopago/pending :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > <anonymous>
 POST /mercadopago/webhook/:tenantId :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > <anonymous> > <anonymous> > webhook
+GET /mercadopago/account :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > account
 POST /mercadopago/oauth/connect :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > connect
 GET /mercadopago/oauth/callback :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > <anonymous> > callback
 GET /stats/dashboard :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > <anonymous> > get

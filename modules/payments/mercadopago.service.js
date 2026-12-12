@@ -2,6 +2,7 @@ import prisma from "../../shared/infra/prisma.js";
 import {
   paymentClientFor,
   preferenceClientFor,
+  verifyAccessToken,
 } from "../../shared/infra/mercadopago-account.js";
 import { getPaymentMethods, getReturnOptions } from "./lib/checkout-options.js";
 import { getTenantMercadoPagoAccount } from "./lib/tenant-account.js";
@@ -25,6 +26,30 @@ export const WEBHOOK_RESULT = {
 const noteFor = (paymentId) => `Mercado Pago ${paymentId}`;
 
 export const MercadoPagoModel = {
+  /**
+   * Qué cuenta quedó conectada. Mercado Pago autoriza la que esté abierta en el
+   * navegador, a veces sin preguntar, y dos comercios terminaron cobrando en la misma
+   * sin que nada lo dijera. Compartirla es válido (un dueño con dos tiendas): se avisa,
+   * no se bloquea, y sin decir de qué otra tienda se trata.
+   */
+  async getAccount({ tenantId }) {
+    const { accessToken, userId } = await getTenantMercadoPagoAccount(tenantId);
+
+    const [check, others] = await Promise.all([
+      verifyAccessToken(accessToken),
+      prisma.tenantConfig.count({
+        where: { mercadoPagoUserId: userId, tenantId: { not: tenantId } },
+      }),
+    ]);
+
+    return {
+      userId,
+      nickname: check.ok ? check.nickname : null,
+      email: check.ok ? check.email : null,
+      usedByOtherStore: others > 0,
+    };
+  },
+
   /**
    * Link de pago del pedido detrás de un token de seguimiento. Sin cuenta de
    * cliente: el token del link es la prueba de que el pedido es de quien paga,

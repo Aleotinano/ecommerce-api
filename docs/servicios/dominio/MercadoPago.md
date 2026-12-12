@@ -72,6 +72,7 @@ comercio**. Arma el link de pago y procesa el aviso de pago para anotar el cobro
 | POST | `/store/mercadopago/track/:token` | Link de pago del pedido → `{ init_point, amount }` | Token de seguimiento (`orderTrackLimiter`) |
 | POST | `/mercadopago/webhook/:tenantId` | Aviso de pago; se verifica contra la API de MP | `webhookLimiter`, sin login |
 | POST | `/mercadopago/oauth/connect` | URL para conectar la cuenta → `{ url }` | Panel, permiso `configuracion` (bloqueado en la demo) |
+| GET | `/mercadopago/account` | Cuenta conectada → `{ userId, nickname, email, usedByOtherStore }`; nombre y email en `null` si MP no responde | Panel, permiso `configuracion` |
 | GET | `/mercadopago/oauth/callback` | Vuelta de MP: guarda los tokens y redirige al panel | `state` firmado |
 | GET | `/mercadopago/success` \| `/failure` \| `/pending` | Texto plano. Ya no se usan en links nuevos; quedan para los emitidos antes | Público |
 

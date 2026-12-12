@@ -12,7 +12,7 @@ process.env.MERCADOPAGO_CLIENT_ID = "123456";
 process.env.MERCADOPAGO_CLIENT_SECRET = "platform-secret";
 
 const { mp, exchangeMock, refreshMock } = vi.hoisted(() => ({
-  mp: { accounts: {} },
+  mp: { accounts: {}, down: false },
   exchangeMock: vi.fn(),
   refreshMock: vi.fn(),
 }));
@@ -22,7 +22,11 @@ vi.mock("../shared/infra/mercadopago-oauth.js", async (importOriginal) => ({
   refreshToken: refreshMock,
 }));
 vi.mock("../shared/infra/mercadopago-account.js", () => ({
-  verifyAccessToken: vi.fn(),
+  verifyAccessToken: async (token) => {
+    if (mp.down) return { ok: false, rejected: false };
+    const { userId } = mp.accounts[token];
+    return { ok: true, userId, nickname: `NICK-${userId}`, email: `${userId}@mp.test` };
+  },
   preferenceClientFor: (token) => ({
     create: async ({ body }) => {
       const account = mp.accounts[token];
@@ -60,6 +64,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  mp.down = false;
   exchangeMock.mockReset();
   refreshMock.mockReset();
   for (const { id, token, refresh, userId } of Object.values(stores)) {
@@ -232,6 +237,62 @@ describe("dos comercios con Mercado Pago conectado", () => {
         userId: s.userId,
       });
     }
+  });
+
+  describe("qué cuenta está conectada", () => {
+    const account = (slug) =>
+      request(app).get("/mercadopago/account").set("Cookie", cookieFor(stores[slug].admin));
+
+    it("cada panel ve la suya, sin el token", async () => {
+      for (const [slug, { userId, token }] of Object.entries(stores)) {
+        const res = await account(slug);
+        expect(res.body).toEqual({
+          userId,
+          nickname: `NICK-${userId}`,
+          email: `${userId}@mp.test`,
+          usedByOtherStore: false,
+        });
+        expect(res.text).not.toContain(token);
+      }
+    });
+
+    it("avisa si otra tienda usa la misma, sin decir cuál", async () => {
+      await prisma.tenantConfig.update({
+        where: { tenantId: stores.acme.id },
+        data: { mercadoPagoUserId: stores.shopco.userId },
+      });
+
+      const res = await account("shopco");
+
+      expect(res.body.usedByOtherStore).toBe(true);
+      expect(res.text).not.toMatch(/acme/i);
+    });
+
+    it("si Mercado Pago no responde, igual dice el número de cuenta", async () => {
+      mp.down = true;
+
+      const res = await account("acme");
+
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ userId: stores.acme.userId, nickname: null, email: null });
+    });
+
+    it("sin sesión no responde, y sin cuenta conectada es un 409", async () => {
+      expect((await request(app).get("/mercadopago/account")).status).toBe(401);
+
+      await prisma.tenantConfig.update({
+        where: { tenantId: stores.acme.id },
+        data: {
+          mercadoPagoAccessToken: null,
+          mercadoPagoUserId: null,
+          mercadoPagoRefreshToken: null,
+          mercadoPagoTokenExpiresAt: null,
+        },
+      });
+      const res = await account("acme");
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe("MERCADOPAGO_ACCOUNT_NOT_CONNECTED");
+    });
   });
 
   it("el admin de un comercio no ve ni cambia la cuenta de otro", async () => {

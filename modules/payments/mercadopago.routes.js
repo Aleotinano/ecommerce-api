@@ -36,6 +36,13 @@ mercadopagoRouter.post(
   MercadoPagoController.webhook
 );
 
+mercadopagoRouter.get(
+  "/account",
+  verifyToken,
+  requirePermission(PERMISSIONS.CONFIGURACION),
+  MercadoPagoController.account
+);
+
 // "Conectar Mercado Pago" desde Configuración. POST y no GET para que la demo lo
 // frene como al resto de la escritura de Configuración (`lockedInDemo`).
 mercadopagoRouter.post(

@@ -3,6 +3,14 @@ import { MercadoPagoOAuthModel } from "./oauth.service.js";
 import { DEFAULTS } from "../../config.js";
 
 export class MercadoPagoController {
+  static async account(req, res, next) {
+    try {
+      return res.json(await MercadoPagoModel.getAccount({ tenantId: req.tenantId }));
+    } catch (error) {
+      next(error);
+    }
+  }
+
   static async createCheckout(req, res, next) {
     try {
       const { initPoint, amount } = await MercadoPagoModel.createCheckout({

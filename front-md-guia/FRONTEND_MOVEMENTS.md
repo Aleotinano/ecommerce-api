@@ -37,6 +37,14 @@ La misma cuenta sirve para la bandeja y para cobrar online en la tienda.
 - Conectada por OAuth, la config trae **`mercadoPagoTokenExpiresAt`**: el backend lo renueva solo un
   mes antes. Si está a menos de 7 días, algo falló: mostrar "Volvé a conectar Mercado Pago".
 
+### Qué cuenta quedó conectada
+
+`GET /mercadopago/account` (cookie, permiso `configuracion`) →
+`{ userId, nickname, email, usedByOtherStore }`. Mercado Pago autoriza la cuenta abierta en el
+navegador, a veces sin preguntar, así que hay que mostrarla. `nickname` y `email` vienen en `null` si
+MP no responde: mostrar `userId`. Con `usedByOtherStore: true`, avisar que otra tienda cobra en la
+misma cuenta; no es un error. Sin cuenta conectada es `409 MERCADOPAGO_ACCOUNT_NOT_CONNECTED`.
+
 ### Pegar el Access Token (alternativa)
 
 `PATCH /tenant-config/:tenantId` con `{ "mercadoPagoAccessToken": "APP_USR-..." }`.

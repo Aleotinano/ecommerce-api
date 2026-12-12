@@ -21,7 +21,7 @@ const TIMEOUT_MS = 5000;
  * "MP dijo que no" de "MP no contestó", que son errores distintos para quien carga
  * el token.
  *
- * @returns {Promise<{ok: true, userId: string} | {ok: false, rejected: boolean, testUser?: boolean, status?: number, reason?: string}>}
+ * @returns {Promise<{ok: true, userId: string, nickname: string | null, email: string | null} | {ok: false, rejected: boolean, testUser?: boolean, status?: number, reason?: string}>}
  */
 export async function verifyAccessToken(accessToken) {
   let response;
@@ -47,7 +47,12 @@ export async function verifyAccessToken(accessToken) {
     return { ok: false, rejected: true, testUser: true };
   }
 
-  return { ok: true, userId: String(me.id) };
+  return {
+    ok: true,
+    userId: String(me.id),
+    nickname: me.nickname ?? null,
+    email: me.email ?? null,
+  };
 }
 
 function configFor(accessToken) {

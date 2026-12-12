@@ -16,6 +16,9 @@ corrigen a mano: el borrador sale de los commits.
   Los emails y la vuelta de Mercado Pago salen con la URL de cada comercio, y los
   subdominios entran por CORS solo a `/store` y `/order-statuses`, sin tocar `ORIGINS`.
 
+- **Cuenta de Mercado Pago a la vista**: `GET /mercadopago/account` dice qué cuenta está
+  conectada y si también la usa otra tienda.
+
 ### Arreglos
 
 - **Emails de verificación**: los links van a las páginas que existen,
