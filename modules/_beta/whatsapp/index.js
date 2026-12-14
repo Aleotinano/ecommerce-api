@@ -28,62 +28,18 @@ export const WhatsappModel = {
       }
       const { tenantId, accessToken } = tenant;
 
-      // 1b. Dedup por wamid: Meta entrega at-least-once y puede redespachar el
-      //     mismo mensaje. Sin esto: doble LLM (gasto) + respuesta duplicada.
-      //     Va ANTES del rate-limit y del LLM. Sin Redis degrada ABIERTO; con
-      //     Redis caido degrada CERRADO (ver dedup.js).
-      if (wamid) {
-        const fresh = await isFirstDelivery({ tenantId, wamid });
-        if (!fresh) {
-          log.info({ tenantId, wamid }, "wamid duplicado, descartado");
-          return;
-        }
-      }
-
-      // 2. Rate-limit por remitente (ademas del cost-guard por tenant en ChatModel).
-      const allowed = await consumeWaQuota({ tenantId, waId });
-      if (!allowed) {
-        log.warn({ tenantId, waId }, "wa_id rate-limited, mensaje descartado");
-        return;
-      }
-
-      // 3. History corto por (tenant + wa_id); acotamos el mensaje como el web.
-      const history = await getHistory({ tenantId, waId });
-      const message = text.slice(0, MAX_MESSAGE_LENGTH);
-
-      // 4. Motor existente, remitente ANONIMO (sin user). Degrada CERRADO por
-      //    cuota igual que el web (consumeChatQuota adentro de ChatModel). El
-      //    `channel` da identidad de cliente (wa_id) y habilita createDraftOrder.
-      const { reply } = await ChatModel.sendMessage({
-        tenantId,
-        user: null,
-        message,
-        history,
-        channel: { kind: "whatsapp", waId, contactName: profileName },
-        now,
-      });
-
-      if (!reply) return;
-
-      // 5. Respuesta saliente por la Graph API. El token sale del resolver:
-      //    el de la marca (cifrado en DB) o el global de env como fallback.
-      const sent = await sendTextMessage({
-        phoneNumberId,
-        to: waId,
-        text: reply,
-        token: accessToken,
-        apiVersion: DEFAULTS.WHATSAPP.GRAPH_API_VERSION,
-      });
-
-      // 6. Persistimos el turno solo si se envio, para mantener continuidad.
-      if (sent) {
-        await appendTurn({
-          tenantId,
-          waId,
-          userMessage: message,
-          assistantReply: reply,
+      // Respuesta saliente por la Graph API. El token sale del resolver:
+      // el de la marca (cifrado en DB) o el global de env como fallback.
+      const send = (reply) =>
+        sendTextMessage({
+          phoneNumberId,
+          to: waId,
+          text: reply,
+          token: accessToken,
+          apiVersion: DEFAULTS.WHATSAPP.GRAPH_API_VERSION,
         });
-      }
+
+      await this.handleMessage({ tenantId, waId, wamid, text, profileName, now, send });
     } catch (err) {
       // Post-200: no hay request viva. Logueamos y tragamos (incluye 429/503 del
       // cost-guard: degrada en silencio para el usuario de WhatsApp).
@@ -92,5 +48,66 @@ export const WhatsappModel = {
         "fallo procesando mensaje de WhatsApp",
       );
     }
+  },
+
+  /**
+   * Atiende un mensaje de un tenant ya resuelto. `send` es lo único que cambia
+   * entre WhatsApp real y el simulador local (`scripts/bot-chat.js`): así el
+   * simulador recorre el mismo dedup, rate-limit, historial y LLM que producción.
+   *
+   * @param {(reply: string) => Promise<boolean>} p.send  true si se entregó.
+   * @returns {Promise<{ reply: string, usage: object } | null>} null si se descartó.
+   */
+  async handleMessage({ tenantId, waId, wamid, text, profileName = null, now = new Date(), send }) {
+    // Dedup por wamid: Meta entrega at-least-once y puede redespachar el
+    // mismo mensaje. Sin esto: doble LLM (gasto) + respuesta duplicada.
+    // Va ANTES del rate-limit y del LLM. Sin Redis degrada ABIERTO; con
+    // Redis caido degrada CERRADO (ver dedup.js).
+    if (wamid) {
+      const fresh = await isFirstDelivery({ tenantId, wamid });
+      if (!fresh) {
+        log.info({ tenantId, wamid }, "wamid duplicado, descartado");
+        return null;
+      }
+    }
+
+    // Rate-limit por remitente (ademas del cost-guard por tenant en ChatModel).
+    const allowed = await consumeWaQuota({ tenantId, waId });
+    if (!allowed) {
+      log.warn({ tenantId, waId }, "wa_id rate-limited, mensaje descartado");
+      return null;
+    }
+
+    // History corto por (tenant + wa_id); acotamos el mensaje como el web.
+    const history = await getHistory({ tenantId, waId });
+    const message = text.slice(0, MAX_MESSAGE_LENGTH);
+
+    // Motor existente, remitente ANONIMO (sin user). Degrada CERRADO por
+    // cuota igual que el web (consumeChatQuota adentro de ChatModel). El
+    // `channel` da identidad de cliente (wa_id) y habilita createDraftOrder.
+    const { reply, usage } = await ChatModel.sendMessage({
+      tenantId,
+      user: null,
+      message,
+      history,
+      channel: { kind: "whatsapp", waId, contactName: profileName },
+      now,
+    });
+
+    log.info({ tenantId, ...usage }, "turno del bot");
+    if (!reply) return null;
+
+    const sent = await send(reply);
+
+    // Persistimos el turno solo si se envio, para mantener continuidad.
+    if (sent) {
+      await appendTurn({
+        tenantId,
+        waId,
+        userMessage: message,
+        assistantReply: reply,
+      });
+    }
+    return { reply, usage };
   },
 };

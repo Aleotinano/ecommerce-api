@@ -136,4 +136,28 @@ describe("runAgent — loop agentico", () => {
       { role: "user", content: "nuevo" },
     ]);
   });
+
+  it("suma los tokens de todas las vueltas del turno", async () => {
+    runTurnMock
+      .mockResolvedValueOnce({
+        text: null,
+        toolCalls: [{ name: "searchProducts", args: {} }],
+        usage: { inputTokens: 1000, outputTokens: 20 },
+      })
+      .mockResolvedValueOnce({
+        text: "listo",
+        toolCalls: [],
+        usage: { inputTokens: 1200, outputTokens: 50 },
+      });
+
+    const out = await runAgent({
+      system: "sys",
+      history: [],
+      message: "m",
+      tools: [{ name: "searchProducts" }],
+      executeTool: vi.fn().mockResolvedValue({}),
+    });
+
+    expect(out.usage).toEqual({ calls: 2, inputTokens: 2200, outputTokens: 70 });
+  });
 });

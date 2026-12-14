@@ -58,7 +58,7 @@ const sanitizeHistory = (history = [], maxHistory = 20) =>
  * @param {Array}    p.tools         Tool specs neutras disponibles para este turno.
  * @param {Function} p.executeTool   async (name, args) => resultado (vista limitada).
  * @param {number}   [p.maxIterations=6]
- * @returns {Promise<{ reply: string, iterations: number }>}
+ * @returns {Promise<{ reply: string, iterations: number, usage: { calls: number, inputTokens: number, outputTokens: number } }>}
  */
 export const runAgent = async ({
   system,
@@ -74,18 +74,22 @@ export const runAgent = async ({
     ...sanitizeHistory(history),
     { role: "user", content: message },
   ];
+  const usage = { calls: 0, inputTokens: 0, outputTokens: 0 };
 
   try {
     for (let iteration = 1; iteration <= maxIterations; iteration += 1) {
-      const { text, toolCalls } = await provider.runTurn({
+      const { text, toolCalls, usage: turnUsage } = await provider.runTurn({
         system,
         messages,
         tools,
         maxTokens: MAX_TOKENS,
       });
+      usage.calls += 1;
+      usage.inputTokens += turnUsage?.inputTokens ?? 0;
+      usage.outputTokens += turnUsage?.outputTokens ?? 0;
 
       if (!toolCalls?.length) {
-        return { reply: text || FALLBACK_REPLY, iterations: iteration };
+        return { reply: text || FALLBACK_REPLY, iterations: iteration, usage };
       }
 
       // El modelo pidio tool(s): registramos el turno del assistant y ejecutamos
@@ -113,12 +117,13 @@ export const runAgent = async ({
       reply:
         "Me cuesta resolver esa consulta. ¿Podés reformularla o contarme un poco más?",
       iterations: maxIterations,
+      usage,
     };
   } catch (err) {
     log.error(
       { err: err.message, provider: DEFAULTS.LLM.PROVIDER },
       "fallo el loop agentico del chat"
     );
-    return { reply: FALLBACK_REPLY, iterations: 0 };
+    return { reply: FALLBACK_REPLY, iterations: 0, usage };
   }
 };

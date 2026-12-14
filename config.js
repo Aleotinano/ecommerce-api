@@ -59,6 +59,7 @@ export const DEFAULTS = {
     GEMINI: {
       API_KEY: env.GEMINI_API_KEY,
       MODEL: env.GEMINI_MODEL,
+      THINKING_BUDGET: env.GEMINI_THINKING_BUDGET,
     },
   },
   CHAT: {

@@ -9,6 +9,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
+    "bot:chat": "node scripts/bot-chat.js",
     "tenant:create": "node prisma/create-tenant.js",
     "tenant:list": "node prisma/create-tenant.js --list",
     "user:create": "node prisma/create-user.js",

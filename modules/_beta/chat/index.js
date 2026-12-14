@@ -50,7 +50,7 @@ export const ChatModel = {
    * @param {Array}  [p.history] Historial [{ role, content }] provisto por el cliente.
    * @param {object|null} [p.channel] Canal con identidad de cliente (ej. WhatsApp:
    *   { kind:"whatsapp", waId, contactName }). Habilita tools de pedido del bot.
-   * @returns {Promise<{ reply: string }>}
+   * @returns {Promise<{ reply: string, usage: object }>}
    */
   async sendMessage({
     tenantId,
@@ -82,7 +82,7 @@ export const ChatModel = {
       channel: channel ? { ...channel, message, history } : null,
     });
 
-    const { reply } = await runAgent({
+    const { reply, usage } = await runAgent({
       system,
       history,
       message,
@@ -92,6 +92,6 @@ export const ChatModel = {
 
     // TODO(persistencia): aca se podria guardar el turno (tenantId, user?.id,
     // sessionId, message, reply) sin cambiar el contrato del endpoint.
-    return { reply };
+    return { reply, usage };
   },
 };

@@ -41,6 +41,7 @@ const toGeminiSchema = (schema) => {
   }
   const out = { type: GEMINI_TYPES[schema.type] ?? "OBJECT" };
   if (schema.description) out.description = schema.description;
+  if (Array.isArray(schema.enum)) out.enum = schema.enum;
   if (schema.properties) {
     out.properties = Object.fromEntries(
       Object.entries(schema.properties).map(([k, v]) => [k, toGeminiSchema(v)])
@@ -88,6 +89,7 @@ const toGeminiContents = (messages = []) =>
         role: "model",
         parts: m.toolCalls.map((c) => ({
           functionCall: { name: c.name, args: c.args ?? {} },
+          ...(c.thoughtSignature ? { thoughtSignature: c.thoughtSignature } : {}),
         })),
       };
     }
@@ -104,15 +106,26 @@ const parseGeminiTurn = (data) => {
   const toolCalls = [];
   for (const part of parts) {
     if (part.functionCall) {
+      // Gemini rechaza con 400 el turno siguiente si la llamada no vuelve con su firma.
       toolCalls.push({
         name: part.functionCall.name,
         args: part.functionCall.args ?? {},
+        ...(part.thoughtSignature ? { thoughtSignature: part.thoughtSignature } : {}),
       });
     } else if (typeof part.text === "string" && part.text.trim()) {
       texts.push(part.text);
     }
   }
-  return { text: texts.join("\n").trim() || null, toolCalls };
+  const meta = data?.usageMetadata ?? {};
+  return {
+    text: texts.join("\n").trim() || null,
+    toolCalls,
+    // El pensamiento se factura como salida: sin sumarlo, el costo medido da de menos.
+    usage: {
+      inputTokens: meta.promptTokenCount ?? 0,
+      outputTokens: (meta.candidatesTokenCount ?? 0) + (meta.thoughtsTokenCount ?? 0),
+    },
+  };
 };
 
 export const geminiProvider = {
@@ -180,9 +193,13 @@ export const geminiProvider = {
 
     const url = `${BASE}/${this.model}:generateContent?key=${apiKey}`;
 
+    const thinkingBudget = DEFAULTS.LLM.GEMINI.THINKING_BUDGET;
     const body = {
       contents: toGeminiContents(messages),
-      generationConfig: { maxOutputTokens: maxTokens },
+      generationConfig: {
+        maxOutputTokens: maxTokens,
+        ...(thinkingBudget != null ? { thinkingConfig: { thinkingBudget } } : {}),
+      },
     };
     if (system) body.systemInstruction = { parts: [{ text: system }] };
     const geminiTools = toGeminiTools(tools);

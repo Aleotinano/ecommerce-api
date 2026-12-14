@@ -72,6 +72,14 @@ Estado conversacional en **Redis** (no en DB), scopeado por tenant + `wa_id`:
 > - **Dedup** (`isFirstDelivery`) → **mixto**: sin Redis (deshabilitado) trata como primera entrega
 >   (abierto); con Redis pero **error** descarta (cerrado), para no duplicar cobro.
 
+## Simulador local
+
+`pnpm bot:chat <slug> [--tel …] [--nombre …] [--modelo …] [--pensamiento 0]` entra por
+`WhatsappModel.handleMessage` —el mismo dedup, rate-limit, historial y LLM que un mensaje
+real— y solo cambia el `send` de la Graph API por imprimir en la terminal. Muestra los
+tokens y el costo de cada turno. `processInbound` es resolver el tenant por número +
+`handleMessage` con el `send` de Meta.
+
 ## Máquina de estados (si aplica)
 
 No aplica. Flujo lineal de `processInbound` (post-200):

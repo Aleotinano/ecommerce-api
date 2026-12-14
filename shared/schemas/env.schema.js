@@ -143,6 +143,9 @@ const envShape = z.object({
   ANTHROPIC_BASE_URL: z.string().url().default("https://api.anthropic.com"),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
+  // Tokens de "pensamiento" por llamada del chat; 0 lo apaga en 2.5 Flash. Se
+  // facturan como salida y descuentan del tope de respuesta. Sin definir: el del modelo.
+  GEMINI_THINKING_BUDGET: z.coerce.number().int().min(0).optional(),
 
   CHAT_DAILY_LIMIT: z.coerce.number().int().positive().default(500),
 
