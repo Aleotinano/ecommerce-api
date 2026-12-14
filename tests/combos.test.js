@@ -647,9 +647,11 @@ describe("Bot de WhatsApp: combos rechazados con mensaje amigable", () => {
 
     const result = await executeTool("createDraftOrder", {
       items: [{ productId: combo.id, quantity: 1 }],
+      fulfillmentMethod: "PICKUP",
+      paymentMethod: "CASH",
     });
 
-    expect(result.error).toBeDefined();
+    expect(result.error).toMatch(/combo/i);
     expect(result.created).toBeUndefined();
 
     const ordersAfter = await prisma.order.count({ where: { tenantId: acme.id } });

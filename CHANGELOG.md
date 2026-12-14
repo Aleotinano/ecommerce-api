@@ -19,8 +19,17 @@ corrigen a mano: el borrador sale de los commits.
 - **Cuenta de Mercado Pago a la vista**: `GET /mercadopago/account` dice qué cuenta está
   conectada y si también la usa otra tienda.
 
+- **El bot de WhatsApp cierra pedidos**: pregunta retiro o envío (con dirección) y efectivo
+  o transferencia, muestra el resumen con el total del backend (tool `previewOrder`) y
+  registra la orden `BOT` recién cuando el cliente confirma. `GET /orders` suma
+  `creationContext` (la charla) para el panel. Simulador local: `pnpm bot:chat <slug>`.
+
 ### Arreglos
 
+- **Bot con Gemini**: devuelve la `thoughtSignature` de cada llamada a tool. Sin eso
+  Gemini rechaza el turno siguiente con 400 y el bot contestaba siempre «no puedo procesar».
+- **Búsqueda del bot**: si ningún producto se llama como lo pidió el cliente, busca por
+  categoría («cookies» encuentra lo que hay en «Cookies Clásicas»).
 - **Emails de verificación**: los links van a las páginas que existen,
   `APP_URL/verify-email` en el panel y `STORE_APP_URL/me/verify-email` en la tienda.
 - **Mercado Pago**: después de pagar, el comprador vuelve al seguimiento de su pedido

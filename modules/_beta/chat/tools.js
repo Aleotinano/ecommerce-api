@@ -28,7 +28,7 @@ import { ProductModel } from "../../catalog/products/products.service.js";
 import { CategoryModel } from "../../catalog/categories/categories.service.js";
 import { OrderModel } from "../../orders/orders.service.js";
 import { TenantAttributeModel } from "../../tenants/tenant-attributes.service.js";
-import { getProductPrice, resolveVariantForProduct } from "../../../shared/domain/price.js";
+import { getProductPrice, lineSubtotal, resolveVariantForProduct } from "../../../shared/domain/price.js";
 import {
   DEFAULT_SALE_UNIT,
   QUANTITY_DECIMALS,
@@ -43,7 +43,7 @@ import {
   CHANNEL_ORDER_TOOLS,
 } from "../../../shared/llm/tools/schema.js";
 
-const SEARCH_LIMIT = 8;
+const SEARCH_LIMIT = 20;
 
 /** Cuántos turnos de conversación guardamos como contexto de la orden del bot. */
 const CONTEXT_TURNS = 12;
@@ -130,6 +130,39 @@ const saleUnitOf = (product) =>
     ? { unidad: product.saleUnitLabel ?? saleUnitLabel(product.saleUnit) }
     : {};
 
+const normalizeSearch = (text) =>
+  String(text)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/s$/, "");
+
+/**
+ * Ids de las categorías cuyo nombre contiene la búsqueda, con sus subcategorías.
+ * El cliente pide «cookies» y el local las tiene como «Chips» u «Oreo» dentro de
+ * «Cookies Clásicas»: buscar solo por nombre de producto le contesta que no hay.
+ */
+const categoryIdsMatching = async (tenantId, query) => {
+  const term = normalizeSearch(query);
+  if (!term) return [];
+  const categories = await CategoryModel.getAll({ tenantId, onlyActive: true });
+  const ids = new Set(
+    categories.filter((c) => normalizeSearch(c.name).includes(term)).map((c) => c.id)
+  );
+  let grew = ids.size > 0;
+  while (grew) {
+    grew = false;
+    for (const c of categories) {
+      if (c.parentId != null && ids.has(c.parentId) && !ids.has(c.id)) {
+        ids.add(c.id);
+        grew = true;
+      }
+    }
+  }
+  return [...ids];
+};
+
 /** Carga un mapa id->nombre de categorias del tenant (para etiquetar productos). */
 const loadCategoryNames = async (tenantId) => {
   const categories = await CategoryModel.getAll({ tenantId });
@@ -161,15 +194,154 @@ export const buildToolContext = ({ tenantId, user, config, channel }) => {
     return true;
   });
 
+  const resolveDraftItems = async (items) => {
+    if (!Array.isArray(items) || items.length === 0) {
+      return { error: "Decime al menos un producto y su cantidad." };
+    }
+    // Resolvemos productId(+attributes) -> { productId, variantId } server-side,
+    // scopeado al tenant. El bot solo propone; el server valida catalogo y
+    // desambigua contra las variantes del producto (todo PRODUCTO tiene al menos
+    // la principal, así que siempre hay que resolver una).
+    const resolved = [];
+    const names = new Map();
+    for (const raw of items) {
+      const { productId, quantity, attributes, note } = raw ?? {};
+
+      if (!Number.isInteger(productId)) {
+        return { error: "Falta el identificador de algun producto." };
+      }
+      if (!Number.isFinite(quantity) || quantity <= 0) {
+        return { error: "La cantidad de cada producto tiene que ser un número mayor a 0." };
+      }
+
+      let product;
+      try {
+        product = await ProductModel.getById({ tenantId, id: productId, onlyAvailable: true });
+      } catch {
+        return { error: `No encontre el producto ${productId}.` };
+      }
+
+      // Si la cantidad puede llevar decimales depende de la unidad del producto, así
+      // que recién se puede decidir acá, con el producto cargado. El bot devuelve el
+      // motivo en castellano en vez de tirar: del otro lado hay un modelo que tiene
+      // que poder corregirse solo y volver a intentar.
+      if (!isValidQuantity(quantity, product.saleUnit)) {
+        return {
+          error: isContinuous(product.saleUnit)
+            ? `La cantidad de "${product.name}" admite hasta ${QUANTITY_DECIMALS} decimales.`
+            : `"${product.name}" se vende por ${saleUnitLabel(product.saleUnit)}: la cantidad tiene que ser entera.`,
+        };
+      }
+
+      // Combos: el bot todavía no arma combos (requiere elegir componentes
+      // dentro de un min/max) — se coordina por otro canal. Ver [[Combos]].
+      if (product.type === "COMBO") {
+        return {
+          error: `"${product.name}" es un combo armable — por ahora esos se arman en el local, contactanos para coordinarlo.`,
+        };
+      }
+
+      // Servicios: el pedido necesita un turno (día, hora, para quién) que el bot
+      // todavía no toma. Sin esto, `priceItems` igual lo frenaría con
+      // SERVICE_BOOKING_REQUIRED, pero como error crudo en medio del chat.
+      if (product.type === "SERVICIO") {
+        return {
+          error: `"${product.name}" es un servicio con turno — por ahora los turnos se piden desde la tienda online o coordinándolo directamente con el local.`,
+        };
+      }
+
+      const noteValue = typeof note === "string" ? note.slice(0, 150) : null;
+
+      const variants = product.variants ?? [];
+      const requested = parseRequestedAttributes(attributes);
+      const candidates = variants.filter((v) =>
+        attributesMatch(v.attributes, requested)
+      );
+
+      if (!candidates.length) {
+        return { error: `No encontre esa variante de "${product.name}".` };
+      }
+      if (candidates.length > 1) {
+        // Le pedimos al cliente los atributos con los labels del catálogo del
+        // tenant (color/talle, sabor/tamaño...), no con las keys internas.
+        const catalog = await TenantAttributeModel.get({ tenantId });
+        const labels = catalog.map((attribute) => attribute.label.toLowerCase());
+        const detalle = labels.length
+          ? labels.join(" y/o ")
+          : "los atributos de la variante";
+        return {
+          error: `"${product.name}" tiene varias variantes; indicame ${detalle}.`,
+        };
+      }
+
+      names.set(productId, product.name);
+      resolved.push({
+        productId,
+        variantId: candidates[0].id,
+        quantity,
+        note: noteValue,
+      });
+    }
+    return { resolved, names };
+  };
+
+  /** Los errores de negocio vuelven al modelo como texto; el resto es un bug y explota. */
+  const draftError = (err) => {
+    const messages = {
+      PRODUCT_NO_PRICE: "Alguno de los productos no tiene precio cargado.",
+      PRODUCT_NOT_AVAILABLE: "Alguno de los productos ya no esta disponible.",
+      VARIANT_NOT_AVAILABLE: "Alguno de los productos ya no esta disponible.",
+      VARIANT_NOT_FOUND: "Alguno de los productos ya no esta disponible.",
+      PAYMENT_METHOD_NOT_ENABLED: "Ese metodo de pago no lo acepta la tienda.",
+      FULFILLMENT_METHOD_NOT_ENABLED: "Esa forma de entrega no la ofrece la tienda.",
+      ADDRESS_MISSING: "Falta la direccion de entrega.",
+    };
+    if (messages[err.code]) return { error: messages[err.code] };
+    throw err;
+  };
+
+  // El cliente escribe frases («cookies de chips») y el local nombra corto («Chips»,
+  // dentro de «Cookies Clásicas»): primero cada palabra contra el nombre, después
+  // la frase y cada palabra contra las categorías.
+  const searchLoosely = async (phrase) => {
+    const words = phrase
+      .split(/\s+/)
+      .map((word) => word.replace(/s$/i, ""))
+      .filter((word) => normalizeSearch(word).length >= 3);
+
+    const byName = await Promise.all(
+      words.map((word) =>
+        ProductModel.getAll({ tenantId, name: word, limit: SEARCH_LIMIT, offset: 0 })
+      )
+    );
+    const categoryIds = [
+      ...new Set(
+        (await Promise.all([phrase, ...words].map((term) => categoryIdsMatching(tenantId, term)))).flat()
+      ),
+    ];
+    const byCategory = categoryIds.length
+      ? await ProductModel.getAll({ tenantId, categoryId: categoryIds, limit: SEARCH_LIMIT, offset: 0 })
+      : [];
+
+    const unique = new Map();
+    for (const product of [...byName.flat(), ...byCategory]) unique.set(product.id, product);
+    return [...unique.values()].slice(0, SEARCH_LIMIT);
+  };
+
   const handlers = {
     async searchProducts({ query, categoryId } = {}) {
-      const products = await ProductModel.getAll({
+      const name = typeof query === "string" && query.trim() ? query.trim() : undefined;
+      let products = await ProductModel.getAll({
         tenantId,
-        name: typeof query === "string" && query.trim() ? query.trim() : undefined,
+        name,
         categoryId: Number.isInteger(categoryId) ? categoryId : undefined,
         limit: SEARCH_LIMIT,
         offset: 0,
       });
+
+      if (!products.length && name && !Number.isInteger(categoryId)) {
+        products = await searchLoosely(name);
+      }
 
       const categoryNames = await loadCategoryNames(tenantId);
 
@@ -308,106 +480,60 @@ export const buildToolContext = ({ tenantId, user, config, channel }) => {
       }
     },
 
-    async createDraftOrder({ items } = {}) {
+    async previewOrder({ items } = {}) {
+      if (!orderToolsEnabled) {
+        return { error: "No puedo armar pedidos en este canal." };
+      }
+      const draft = await resolveDraftItems(items);
+      if (draft.error) return draft;
+
+      try {
+        const { pricedItems, total, requiresDeposit, depositAmount } =
+          await OrderModel.previewDraft({ tenantId, items: draft.resolved });
+        return {
+          lineas: pricedItems.map((it) => ({
+            producto: draft.names.get(it.productId),
+            cantidad: it.quantity,
+            precioUnitario: it.price,
+            subtotal: lineSubtotal(it.price, it.quantity),
+            ...(it.discountTier
+              ? { descuento: `${it.discountTier.discountPercentage}% por llevar ${it.discountTier.minQty} o mas` }
+              : {}),
+            ...(it.note ? { nota: it.note } : {}),
+          })),
+          total,
+          ...(requiresDeposit ? { sena: depositAmount } : {}),
+          envio: "si es envio a domicilio, el costo lo confirma la tienda",
+        };
+      } catch (err) {
+        return draftError(err);
+      }
+    },
+
+    async createDraftOrder({ items, fulfillmentMethod, addressText, paymentMethod } = {}) {
       // Defensa en profundidad: aunque la tool no se ofrece sin canal, nunca
       // creamos un pedido sin identidad de cliente.
       if (!orderToolsEnabled) {
         return { error: "No puedo registrar pedidos en este canal." };
       }
-      if (!Array.isArray(items) || items.length === 0) {
-        return { error: "Decime al menos un producto y su cantidad." };
+      // El panel no tiene dónde cargar el método de pago: una orden que nace sin él
+      // queda trabada en FULFILLMENT_INCOMPLETE. Se pide antes de registrar.
+      if (!fulfillmentMethod || !paymentMethod) {
+        return { error: "Antes de registrar, preguntale cómo lo recibe y cómo paga." };
       }
-
-      // Resolvemos productId(+attributes) -> { productId, variantId } server-side,
-      // scopeado al tenant. El bot solo propone; el server valida catalogo y
-      // desambigua contra las variantes del producto (todo PRODUCTO tiene al menos
-      // la principal, así que siempre hay que resolver una).
-      const resolved = [];
-      for (const raw of items) {
-        const { productId, quantity, attributes, note } = raw ?? {};
-
-        if (!Number.isInteger(productId)) {
-          return { error: "Falta el identificador de algun producto." };
-        }
-        if (!Number.isFinite(quantity) || quantity <= 0) {
-          return { error: "La cantidad de cada producto tiene que ser un número mayor a 0." };
-        }
-
-        let product;
-        try {
-          product = await ProductModel.getById({ tenantId, id: productId, onlyAvailable: true });
-        } catch {
-          return { error: `No encontre el producto ${productId}.` };
-        }
-
-        // Si la cantidad puede llevar decimales depende de la unidad del producto, así
-        // que recién se puede decidir acá, con el producto cargado. El bot devuelve el
-        // motivo en castellano en vez de tirar: del otro lado hay un modelo que tiene
-        // que poder corregirse solo y volver a intentar.
-        if (!isValidQuantity(quantity, product.saleUnit)) {
-          return {
-            error: isContinuous(product.saleUnit)
-              ? `La cantidad de "${product.name}" admite hasta ${QUANTITY_DECIMALS} decimales.`
-              : `"${product.name}" se vende por ${saleUnitLabel(product.saleUnit)}: la cantidad tiene que ser entera.`,
-          };
-        }
-
-        // Combos: el bot todavía no arma combos (requiere elegir componentes
-        // dentro de un min/max) — se coordina por otro canal. Ver [[Combos]].
-        if (product.type === "COMBO") {
-          return {
-            error: `"${product.name}" es un combo armable — por ahora esos se arman en el local, contactanos para coordinarlo.`,
-          };
-        }
-
-        // Servicios: el pedido necesita un turno (día, hora, para quién) que el bot
-        // todavía no toma. Sin esto, `priceItems` igual lo frenaría con
-        // SERVICE_BOOKING_REQUIRED, pero como error crudo en medio del chat.
-        if (product.type === "SERVICIO") {
-          return {
-            error: `"${product.name}" es un servicio con turno — por ahora los turnos se piden desde la tienda online o coordinándolo directamente con el local.`,
-          };
-        }
-
-        const noteValue = typeof note === "string" ? note.slice(0, 150) : null;
-
-        const variants = product.variants ?? [];
-        const requested = parseRequestedAttributes(attributes);
-        const candidates = variants.filter((v) =>
-          attributesMatch(v.attributes, requested)
-        );
-
-        if (!candidates.length) {
-          return { error: `No encontre esa variante de "${product.name}".` };
-        }
-        if (candidates.length > 1) {
-          // Le pedimos al cliente los atributos con los labels del catálogo del
-          // tenant (color/talle, sabor/tamaño...), no con las keys internas.
-          const catalog = await TenantAttributeModel.get({ tenantId });
-          const labels = catalog.map((attribute) => attribute.label.toLowerCase());
-          const detalle = labels.length
-            ? labels.join(" y/o ")
-            : "los atributos de la variante";
-          return {
-            error: `"${product.name}" tiene varias variantes; indicame ${detalle}.`,
-          };
-        }
-
-        resolved.push({
-          productId,
-          variantId: candidates[0].id,
-          quantity,
-          note: noteValue,
-        });
-      }
+      const draft = await resolveDraftItems(items);
+      if (draft.error) return draft;
 
       try {
         const order = await OrderModel.createDraft({
           tenantId,
-          items: resolved,
+          items: draft.resolved,
           contactPhone: channel.waId ?? null,
           contactName: channel.contactName ?? null,
           creationContext: buildCreationContext(channel.history, channel.message),
+          fulfillmentMethod: fulfillmentMethod ?? null,
+          addressText: addressText ?? null,
+          paymentMethod: paymentMethod ?? null,
         });
 
         return {
@@ -418,19 +544,7 @@ export const buildToolContext = ({ tenantId, user, config, channel }) => {
           sena: order.depositAmount,
         };
       } catch (err) {
-        if (err.code === "PRODUCT_NO_PRICE") {
-          return { error: "Alguno de los productos no tiene precio cargado." };
-        }
-        if (
-          [
-            "PRODUCT_NOT_AVAILABLE",
-            "VARIANT_NOT_AVAILABLE",
-            "VARIANT_NOT_FOUND",
-          ].includes(err.code)
-        ) {
-          return { error: "Alguno de los productos ya no esta disponible." };
-        }
-        throw err;
+        return draftError(err);
       }
     },
   };

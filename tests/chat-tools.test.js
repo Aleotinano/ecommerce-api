@@ -49,6 +49,30 @@ describe("chat tools — seguridad multi-tenant", () => {
     expect(names).not.toContain("Auriculares BT");
   });
 
+  it("searchProducts busca por categoría cuando el nombre no encuentra nada", async () => {
+    const { executeTool } = buildToolContext({ tenantId: acme.id, user: null });
+
+    // «Remera básica» no contiene «remeras»; la categoría «Remeras» sí.
+    const out = await executeTool("searchProducts", { query: "REMERAS" });
+
+    expect(out.productos.map((p) => p.name)).toContain("Remera básica");
+  });
+
+  it("searchProducts prueba cada palabra de una frase contra el nombre", async () => {
+    const { executeTool } = buildToolContext({ tenantId: acme.id, user: null });
+
+    const out = await executeTool("searchProducts", { query: "unas remeras basicas de algodón" });
+
+    expect(out.productos.map((p) => p.name)).toContain("Remera básica");
+  });
+
+  it("searchProducts por categoría no cruza de tenant", async () => {
+    const { executeTool } = buildToolContext({ tenantId: shopco.id, user: null });
+    const out = await executeTool("searchProducts", { query: "remeras" });
+
+    expect(out.productos.map((p) => p.name)).not.toContain("Remera básica");
+  });
+
   it("searchProducts devuelve vista limitada sin sku ni imgPublicId", async () => {
     const { executeTool } = buildToolContext({ tenantId: acme.id, user: null });
     const out = await executeTool("searchProducts", { query: "Remera básica" });

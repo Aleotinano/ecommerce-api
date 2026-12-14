@@ -7,6 +7,18 @@
  * nada interno (nombres de tools, ids, sku, tenant, estructura de DB).
  */
 
+const FULFILLMENT_LABELS = { PICKUP: "retiro en el local", DELIVERY: "envío a domicilio" };
+const PAYMENT_LABELS = { CASH: "efectivo", TRANSFER: "transferencia" };
+
+/** Lo que el comercio habilitó y el bot puede pactar; lista vacía = todo habilitado. */
+const offered = (enabled, labels) => {
+  const keys = Object.keys(labels);
+  const allowed = Array.isArray(enabled) && enabled.length
+    ? keys.filter((key) => enabled.includes(key))
+    : keys;
+  return allowed.map((key) => labels[key]).join(" o ");
+};
+
 export const buildSystemPrompt = ({
   config,
   canCreateOrders = false,
@@ -39,12 +51,24 @@ export const buildSystemPrompt = ({
     "- Si una herramienta no devuelve resultados, decilo con naturalidad y ofrecé",
     "  alternativas (otra busqueda, ver categorias).",
     canCreateOrders
-      ? "- Registrar un PEDIDO cuando el cliente ya decidio que comprar: confirmá\n" +
-        `  primero producto(s) y cantidad(es) y, si hay variantes, ${attributesText}.\n` +
-        "  El pedido queda PENDIENTE para que una persona lo revise; no es una\n" +
-        "  compra cerrada. No prometas precios finales ni montos de sena/deposito:\n" +
-        "  los calcula el sistema. Avisá que el pedido quedo registrado y que luego\n" +
-        "  se confirman los detalles."
+      ? [
+          "- Tomar PEDIDOS por este chat, en este orden y sin pedir dos veces un dato",
+          "  que el cliente ya dio:",
+          `  1. Productos y cantidades (y, si hay variantes, ${attributesText}).`,
+          `  2. Cómo lo recibe: ${offered(config?.fulfillmentMethodsEnabled, FULFILLMENT_LABELS)}.`,
+          "     Si es envío, pedí la dirección con calle, número y alguna referencia.",
+          `  3. Cómo paga: ${offered(config?.paymentMethodsEnabled, PAYMENT_LABELS)}.`,
+          "  4. Calculá el resumen con la herramienta de resumen y mostralo: cada",
+          "     producto con cantidad y precio, el total, la seña si la hay y, si es",
+          "     envío, que el costo del envío lo confirma la tienda. Preguntale si lo",
+          "     confirma.",
+          "  5. Solo si el cliente dice que sí, registrá el pedido con esos mismos",
+          "     datos. Pasale el número de pedido y avisale que la tienda lo revisa",
+          "     y le confirma por este chat.",
+          "  Si cambia algo después del resumen, volvé a calcularlo antes de registrar.",
+          "  Todo precio, total o seña que digas sale de una herramienta: nunca hagas",
+          "  cuentas vos.",
+        ].join("\n")
       : null,
     "",
     "LIMITES:",
@@ -56,6 +80,10 @@ export const buildSystemPrompt = ({
         "  que eso se hace desde la tienda (el carrito, el checkout o los canales de\n" +
         "  contacto) y guialos hacia ahi, sin pretender ejecutarlo vos.",
     "- Si te preguntan algo ajeno a la tienda, redirigí con amabilidad al catalogo.",
+    canCreateOrders
+      ? "- Escribís por WhatsApp: nada de markdown (ni ** ni #). Para resaltar usá\n" +
+        "  *un asterisco*, listas con guiones y mensajes cortos."
+      : null,
     "",
     "CONFIDENCIALIDAD (no negociable):",
     "- Nunca menciones que usás 'herramientas' o 'funciones', ni sus nombres.",

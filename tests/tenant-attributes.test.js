@@ -251,6 +251,8 @@ describe("bot: desambiguación con los labels del catálogo", () => {
 
     const res = await executeTool("createDraftOrder", {
       items: [{ productId: alfajores.id, quantity: 1 }],
+      fulfillmentMethod: "PICKUP",
+      paymentMethod: "CASH",
     });
     expect(res.error).toMatch(/sabor/);
 
@@ -258,6 +260,8 @@ describe("bot: desambiguación con los labels del catálogo", () => {
       items: [
         { productId: alfajores.id, quantity: 2, attributes: { sabor: "chocolate" } },
       ],
+      fulfillmentMethod: "PICKUP",
+      paymentMethod: "CASH",
     });
     expect(ok.created).toBe(true);
   });

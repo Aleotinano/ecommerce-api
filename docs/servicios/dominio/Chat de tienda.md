@@ -70,6 +70,12 @@ ChatModel.sendMessage({ tenantId, user, message, history, channel, now }) -> { r
   precio/total/seña y el tenant. La orden nace con origen **BOT, sin revisar**, para que un humano la
   valide; el bot **no** toca `paymentStatus` ni montos (ver [[Órdenes]] → `createDraft`). El system
   prompt instruye explícitamente a no prometer precios finales ni montos de seña.
+- **Flujo del pedido por WhatsApp.** Productos → retiro o envío (con dirección) → efectivo o
+  transferencia → `previewOrder` (el resumen con precio, descuento por cantidad, total y seña
+  que calcula `previewDraft`, sin escribir) → confirmación del cliente → `createDraftOrder`.
+  `createDraftOrder` no registra sin entrega y pago: el panel no tiene dónde cargar el método
+  de pago y la orden quedaría trabada en `FULFILLMENT_INCOMPLETE`. MIXED y MERCADOPAGO no los
+  pacta el bot (necesitan desglose o link). El costo del envío lo carga el admin en la revisión.
 - **`getMyOrderStatus` exige login.** Se filtra de la lista para anónimos y, en defensa en profundidad,
   el handler no ejecuta sin `user`. Scope por `user.id` **y** `tenantId`.
 - **History no confiable.** El `history` es input del cliente: lo valida zod en el endpoint
@@ -82,7 +88,7 @@ ChatModel.sendMessage({ tenantId, user, message, history, channel, now }) -> { r
 |---|:---:|:---:|:---:|
 | `searchProducts`, `getProductDetail`, `checkAvailability`, `listCategories` | ✅ | ✅ | ✅ |
 | `getMyOrderStatus` (`AUTHENTICATED_TOOLS`) | ❌ | ✅ | ❌ |
-| `createDraftOrder` (`CHANNEL_ORDER_TOOLS`) | ❌ | ❌ | ✅ |
+| `previewOrder`, `createDraftOrder` (`CHANNEL_ORDER_TOOLS`) | ❌ | ❌ | ✅ |
 
 > Hoy `createDraftOrder` se habilita por `channel.kind === "whatsapp"`. Un cliente logueado en la web
 > **no** puede crear borradores por el chat (usa el carrito/checkout normal).

@@ -20,6 +20,8 @@ const whatsappChannel = (overrides = {}) => ({
   ...overrides,
 });
 
+const PICKUP_CASH = { fulfillmentMethod: "PICKUP", paymentMethod: "CASH" };
+
 const ctxFor = (channel) =>
   buildToolContext({
     tenantId: acme.id,
@@ -70,6 +72,7 @@ describe("createDraftOrder tool", () => {
   it("no se ejecuta sin canal (web): devuelve error y no crea orden", async () => {
     const web = ctxFor(null);
     const res = await web.executeTool("createDraftOrder", {
+      ...PICKUP_CASH,
       items: [{ productId: singleProductId, quantity: 1 }],
     });
     expect(res.error).toBeDefined();
@@ -83,6 +86,7 @@ describe("createDraftOrder tool", () => {
     });
 
     const res = await wa.executeTool("createDraftOrder", {
+      ...PICKUP_CASH,
       items: [{ productId: singleProductId, quantity: 2 }],
     });
 
@@ -104,11 +108,25 @@ describe("createDraftOrder tool", () => {
     expect(order.orderItems[0].quantity).toBe(2);
   });
 
+  it("sin entrega o sin pago → pide preguntarlos, sin crear orden", async () => {
+    const wa = ctxFor(whatsappChannel());
+    const before = await prisma.order.count({ where: { tenantId: acme.id } });
+
+    const res = await wa.executeTool("createDraftOrder", {
+      items: [{ productId: singleProductId, quantity: 1 }],
+      fulfillmentMethod: "PICKUP",
+    });
+
+    expect(res.error).toMatch(/c[oó]mo paga/i);
+    expect(await prisma.order.count({ where: { tenantId: acme.id } })).toBe(before);
+  });
+
   it("variante ambigua → pide precisar y no crea orden", async () => {
     const wa = ctxFor(whatsappChannel());
     const before = await prisma.order.count({ where: { tenantId: acme.id } });
 
     const res = await wa.executeTool("createDraftOrder", {
+      ...PICKUP_CASH,
       items: [{ productId: multiProductId, quantity: 1 }],
     });
 
@@ -120,6 +138,7 @@ describe("createDraftOrder tool", () => {
   it("cantidad inválida → error, sin crear orden", async () => {
     const wa = ctxFor(whatsappChannel());
     const res = await wa.executeTool("createDraftOrder", {
+      ...PICKUP_CASH,
       items: [{ productId: singleProductId, quantity: 0 }],
     });
     expect(res.error).toBeDefined();
@@ -129,6 +148,7 @@ describe("createDraftOrder tool", () => {
   it("propaga la nota de línea (observación libre)", async () => {
     const wa = ctxFor(whatsappChannel());
     const res = await wa.executeTool("createDraftOrder", {
+      ...PICKUP_CASH,
       items: [{ productId: singleProductId, quantity: 1, note: "sin nueces" }],
     });
 
@@ -143,6 +163,7 @@ describe("createDraftOrder tool", () => {
   it("misma variante + misma nota → mergea cantidades en una sola línea", async () => {
     const wa = ctxFor(whatsappChannel());
     const res = await wa.executeTool("createDraftOrder", {
+      ...PICKUP_CASH,
       items: [
         { productId: singleProductId, quantity: 1, note: "sin nueces" },
         { productId: singleProductId, quantity: 2, note: "sin nueces" },
@@ -161,6 +182,7 @@ describe("createDraftOrder tool", () => {
   it("misma variante + notas distintas → NO mergea, quedan como filas separadas", async () => {
     const wa = ctxFor(whatsappChannel());
     const res = await wa.executeTool("createDraftOrder", {
+      ...PICKUP_CASH,
       items: [
         { productId: singleProductId, quantity: 1, note: "sin nueces" },
         { productId: singleProductId, quantity: 1, note: "dedicatoria: Juan" },
@@ -175,5 +197,111 @@ describe("createDraftOrder tool", () => {
     expect(order.orderItems).toHaveLength(2);
     const notes = order.orderItems.map((it) => it.note).sort();
     expect(notes).toEqual(["dedicatoria: Juan", "sin nueces"]);
+  });
+});
+
+describe("entrega y pago pactados por el bot", () => {
+  beforeAll(async () => {
+    await seedTenantConfig(acme.id, {
+      paymentMethodsEnabled: ["CASH", "TRANSFER", "MIXED"],
+      fulfillmentMethodsEnabled: ["PICKUP", "DELIVERY"],
+    });
+  });
+
+  afterAll(async () => {
+    await seedTenantConfig(acme.id, { paymentMethodsEnabled: [], fulfillmentMethodsEnabled: [] });
+  });
+
+  it("guarda retiro/envío, dirección y método de pago en la orden", async () => {
+    const wa = ctxFor(whatsappChannel());
+    const res = await wa.executeTool("createDraftOrder", {
+      items: [{ productId: singleProductId, quantity: 1 }],
+      fulfillmentMethod: "DELIVERY",
+      addressText: "  Av. Siempre Viva 742  ",
+      paymentMethod: "TRANSFER",
+    });
+
+    expect(res.created).toBe(true);
+    const order = await prisma.order.findUnique({ where: { id: res.pedido } });
+    expect(order.fulfillmentMethod).toBe("DELIVERY");
+    expect(order.addressText).toBe("Av. Siempre Viva 742");
+    expect(order.paymentMethod).toBe("TRANSFER");
+    expect(order.deliveryFee).toBeNull();
+  });
+
+  it("retiro en el local no guarda dirección aunque el modelo la mande", async () => {
+    const wa = ctxFor(whatsappChannel());
+    const res = await wa.executeTool("createDraftOrder", {
+      items: [{ productId: singleProductId, quantity: 1 }],
+      fulfillmentMethod: "PICKUP",
+      addressText: "Av. Siempre Viva 742",
+      paymentMethod: "CASH",
+    });
+
+    const order = await prisma.order.findUnique({ where: { id: res.pedido } });
+    expect(order.fulfillmentMethod).toBe("PICKUP");
+    expect(order.addressText).toBeNull();
+  });
+
+  it.each([
+    ["envío sin dirección", { fulfillmentMethod: "DELIVERY", paymentMethod: "CASH" }, /direccion/i],
+    ["pago mixto, que necesita el desglose", { fulfillmentMethod: "PICKUP", paymentMethod: "MIXED" }, /pago/i],
+    ["mercado pago, que necesita un link", { fulfillmentMethod: "PICKUP", paymentMethod: "MERCADOPAGO" }, /pago/i],
+  ])("%s → error para el modelo, sin crear orden", async (_caso, extra, mensaje) => {
+    const wa = ctxFor(whatsappChannel());
+    const before = await prisma.order.count({ where: { tenantId: acme.id } });
+
+    const res = await wa.executeTool("createDraftOrder", {
+      items: [{ productId: singleProductId, quantity: 1 }],
+      ...extra,
+    });
+
+    expect(res.error).toMatch(mensaje);
+    expect(await prisma.order.count({ where: { tenantId: acme.id } })).toBe(before);
+  });
+
+  it("un método que el comercio no habilitó → error, sin crear orden", async () => {
+    await seedTenantConfig(acme.id, { paymentMethodsEnabled: ["CASH"] });
+    const wa = ctxFor(whatsappChannel());
+    const before = await prisma.order.count({ where: { tenantId: acme.id } });
+
+    const res = await wa.executeTool("createDraftOrder", {
+      items: [{ productId: singleProductId, quantity: 1 }],
+      fulfillmentMethod: "PICKUP",
+      paymentMethod: "TRANSFER",
+    });
+
+    expect(res.error).toMatch(/no lo acepta/i);
+    expect(await prisma.order.count({ where: { tenantId: acme.id } })).toBe(before);
+    await seedTenantConfig(acme.id, { paymentMethodsEnabled: ["CASH", "TRANSFER", "MIXED"] });
+  });
+});
+
+describe("previewOrder tool", () => {
+  it("devuelve líneas, subtotal, total y seña calculados por el server, sin crear nada", async () => {
+    const wa = ctxFor(whatsappChannel());
+    const variant = await prisma.productVariant.findFirst({ where: { productId: singleProductId } });
+    const product = await prisma.product.findUnique({ where: { id: singleProductId } });
+    const before = await prisma.order.count({ where: { tenantId: acme.id } });
+
+    const res = await wa.executeTool("previewOrder", {
+      items: [{ productId: singleProductId, quantity: 2 }],
+    });
+
+    expect(res.lineas).toEqual([
+      expect.objectContaining({
+        producto: product.name,
+        cantidad: 2,
+        precioUnitario: variant.price,
+        subtotal: variant.price * 2,
+      }),
+    ]);
+    expect(res.total).toBe(variant.price * 2);
+    expect(res.sena).toBe(variant.price);
+    expect(await prisma.order.count({ where: { tenantId: acme.id } })).toBe(before);
+  });
+
+  it("no se ofrece en el chat web", () => {
+    expect(ctxFor(null).tools.some((t) => t.name === "previewOrder")).toBe(false);
   });
 });

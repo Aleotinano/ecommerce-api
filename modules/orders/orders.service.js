@@ -21,7 +21,7 @@
  * archivo.
  */
 import { create } from "./use-cases/create.js";
-import { createDraft } from "./use-cases/create-draft.js";
+import { createDraft, previewDraft } from "./use-cases/create-draft.js";
 import {
   exportOrders,
   getAll,
@@ -59,6 +59,7 @@ export const OrderModel = {
   // Creación
   create,
   createDraft,
+  previewDraft,
 
   // Lectura
   getAll,

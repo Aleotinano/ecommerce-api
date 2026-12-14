@@ -24,7 +24,44 @@ export const AUTHENTICATED_TOOLS = new Set(["getMyOrderStatus"]);
  * filtra salvo que el canal lo habilite. `createDraftOrder` es la UNICA tool de
  * escritura del bot: aun asi no decide plata ni tenant (todo server-side).
  */
-export const CHANNEL_ORDER_TOOLS = new Set(["createDraftOrder"]);
+export const CHANNEL_ORDER_TOOLS = new Set(["previewOrder", "createDraftOrder"]);
+
+/** Los items de un pedido: el resumen y el alta mandan exactamente lo mismo. */
+const ORDER_ITEMS = {
+  type: "array",
+  description: "Productos y cantidades a pedir.",
+  items: {
+    type: "object",
+    properties: {
+      productId: {
+        type: "integer",
+        description: "ID del producto (de searchProducts).",
+      },
+      quantity: {
+        type: "number",
+        description:
+          "Cantidad, en la unidad de venta del producto. Entera salvo que el " +
+          "producto se venda por peso, volumen o largo (ver 'unidad' en " +
+          "getProductDetail), donde admite decimales: 1.5 son kilo y medio.",
+      },
+      attributes: {
+        type: "object",
+        description:
+          "Pares atributo->valor de la variante (si aplica), ej: " +
+          '{"color":"rojo","talle":"M"} o {"sabor":"chocolate"}. Usa ' +
+          "las claves que devuelve el detalle del producto.",
+      },
+      note: {
+        type: "string",
+        description:
+          "Observacion libre de este producto (ej. \"sin nueces\", " +
+          "\"dedicatoria: Juan\", una eleccion de sabor de un combo). " +
+          "Maximo 150 caracteres.",
+      },
+    },
+    required: ["productId", "quantity"],
+  },
+};
 
 /** Specs neutras de todas las tools posibles del bot. */
 export const TOOL_DEFINITIONS = [
@@ -120,55 +157,45 @@ export const TOOL_DEFINITIONS = [
     },
   },
   {
+    name: "previewOrder",
+    description:
+      "Calcula el resumen del pedido SIN crearlo: precio de cada producto, " +
+      "descuentos por cantidad, total y seña, tal como los cobra la tienda. Usala " +
+      "antes de pedir la confirmacion final, y mostrale al cliente esos numeros " +
+      "(nunca los calcules vos).",
+    parameters: {
+      type: "object",
+      properties: { items: ORDER_ITEMS },
+      required: ["items"],
+    },
+  },
+  {
     name: "createDraftOrder",
     description:
-      "Crea un pedido BORRADOR con los productos y cantidades que el cliente " +
-      "confirmo. Usala SOLO cuando el cliente ya decidio que quiere comprar y " +
-      "confirmaste producto(s) y cantidad(es). Vos solo proponen productId y " +
-      "cantidad: el sistema valida el catalogo, calcula el precio y el total, y " +
-      "un humano revisa el pedido despues. NO prometas precios finales ni montos " +
-      "de sena: los fija el sistema. Si un producto tiene variantes, incluí sus " +
-      "atributos (ej: color/talle o sabor) para identificar la correcta.",
+      "Registra el pedido. Usala SOLO despues de mostrar el resumen de previewOrder " +
+      "y de que el cliente respondio que si lo confirma. Manda los mismos items, la " +
+      "forma de entrega, la direccion si es envio y el metodo de pago que eligio. " +
+      "El sistema valida todo y una persona de la tienda lo revisa despues.",
     parameters: {
       type: "object",
       properties: {
-        items: {
-          type: "array",
-          description: "Productos y cantidades a pedir.",
-          items: {
-            type: "object",
-            properties: {
-              productId: {
-                type: "integer",
-                description: "ID del producto (de searchProducts).",
-              },
-              quantity: {
-                type: "number",
-                description:
-                  "Cantidad, en la unidad de venta del producto. Entera salvo que el " +
-                  "producto se venda por peso, volumen o largo (ver 'unidad' en " +
-                  "getProductDetail), donde admite decimales: 1.5 son kilo y medio.",
-              },
-              attributes: {
-                type: "object",
-                description:
-                  "Pares atributo->valor de la variante (si aplica), ej: " +
-                  '{"color":"rojo","talle":"M"} o {"sabor":"chocolate"}. Usa ' +
-                  "las claves que devuelve el detalle del producto.",
-              },
-              note: {
-                type: "string",
-                description:
-                  "Observacion libre de este producto (ej. \"sin nueces\", " +
-                  "\"dedicatoria: Juan\", una eleccion de sabor de un combo). " +
-                  "Maximo 150 caracteres.",
-              },
-            },
-            required: ["productId", "quantity"],
-          },
+        items: ORDER_ITEMS,
+        fulfillmentMethod: {
+          type: "string",
+          enum: ["PICKUP", "DELIVERY"],
+          description: "PICKUP si retira en el local, DELIVERY si es envio a domicilio.",
+        },
+        addressText: {
+          type: "string",
+          description: "Direccion de entrega tal como la dio el cliente. Obligatoria con DELIVERY.",
+        },
+        paymentMethod: {
+          type: "string",
+          enum: ["CASH", "TRANSFER"],
+          description: "CASH si paga en efectivo, TRANSFER si paga por transferencia.",
         },
       },
-      required: ["items"],
+      required: ["items", "fulfillmentMethod", "paymentMethod"],
     },
   },
 ];
