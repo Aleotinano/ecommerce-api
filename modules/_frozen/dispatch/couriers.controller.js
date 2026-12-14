@@ -3,6 +3,7 @@ import { OrderModel } from "../../orders/orders.service.js";
 import { collectionOf } from "../../orders/lib/delivery-state.js";
 import { buildMapsRoute } from "./maps-route.js";
 import { buildCourierRouteLink, mapsLinkFor } from "../../orders/lib/whatsapp-link.js";
+import { DEFAULTS } from "../../../config.js";
 
 // Lo que el repartidor necesita de una entrega, y nada más: sin los items (no
 // los va a leer) y sin el libro de cobros, que se consume acá mismo para dejar
@@ -156,7 +157,12 @@ export class CourierController {
           stops: stopViews,
           unlocated: unlocatedViews,
           route,
-          config: { currency },
+          config: {
+            currency,
+            deliveriesUrl: courier.access?.isActive && DEFAULTS.APP_URL
+              ? `${DEFAULTS.APP_URL.replace(/\/$/, "")}/dashboard/mis-envios`
+              : null,
+          },
         });
       } catch {
         // Best-effort, igual que el link del despacho individual: un teléfono

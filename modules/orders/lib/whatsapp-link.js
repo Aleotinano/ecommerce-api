@@ -389,6 +389,10 @@ function buildCourierRouteMessage({
     }
   }
 
+  if (config.deliveriesUrl) {
+    lines.push("", `Marcá las entregas acá: ${config.deliveriesUrl}`);
+  }
+
   return lines.join("\n").trimEnd();
 }
 
