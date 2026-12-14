@@ -186,6 +186,9 @@ export class OrderController {
           ? { id: order.user.id, username: order.user.username }
           : null,
         origin: order.origin,
+        // La charla con el bot de la que salió el pedido: quien lo revisa necesita
+        // ver qué pidió el cliente con sus palabras. Solo las órdenes BOT la tienen.
+        creationContext: order.creationContext,
         contactName: order.contactName,
         contactPhone: order.contactPhone,
         reviewedAt: order.reviewedAt,
