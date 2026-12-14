@@ -85,7 +85,7 @@ export const WhatsappModel = {
     // Motor existente, remitente ANONIMO (sin user). Degrada CERRADO por
     // cuota igual que el web (consumeChatQuota adentro de ChatModel). El
     // `channel` da identidad de cliente (wa_id) y habilita createDraftOrder.
-    const { reply, usage } = await ChatModel.sendMessage({
+    const { reply, failed, usage } = await ChatModel.sendMessage({
       tenantId,
       user: null,
       message,
@@ -94,13 +94,15 @@ export const WhatsappModel = {
       now,
     });
 
-    log.info({ tenantId, ...usage }, "turno del bot");
+    log.info({ tenantId, failed, ...usage }, "turno del bot");
     if (!reply) return null;
 
     const sent = await send(reply);
 
-    // Persistimos el turno solo si se envio, para mantener continuidad.
-    if (sent) {
+    // Persistimos el turno solo si se envio, para mantener continuidad. Un
+    // mensaje de cortesía por una falla del modelo no entra: quedaría como
+    // respuesta en el próximo turno y en la charla que guarda la orden.
+    if (sent && !failed) {
       await appendTurn({
         tenantId,
         waId,
@@ -108,6 +110,6 @@ export const WhatsappModel = {
         assistantReply: reply,
       });
     }
-    return { reply, usage };
+    return { reply, failed, usage };
   },
 };

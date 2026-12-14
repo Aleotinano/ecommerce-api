@@ -96,6 +96,7 @@ describe("runAgent — loop agentico", () => {
     });
 
     expect(out.reply).toBe("listo");
+    expect(out.failed).toBe(false);
     const toolMsg = runTurnMock.mock.calls[1][0].messages.find((m) => m.role === "tool");
     expect(toolMsg.results[0].response.error).toBeDefined();
   });
@@ -112,6 +113,7 @@ describe("runAgent — loop agentico", () => {
     });
 
     expect(out.reply).toMatch(/no puedo procesar/i);
+    expect(out.failed).toBe(true);
     expect(out.iterations).toBe(0);
   });
 

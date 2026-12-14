@@ -5,14 +5,14 @@ export class ChatController {
     try {
       const { message, history } = req.body;
 
-      const data = await ChatModel.sendMessage({
+      const { reply } = await ChatModel.sendMessage({
         tenantId: req.tenantId,
         user: req.user ?? null,
         message,
         history,
       });
 
-      return res.json(data);
+      return res.json({ reply });
     } catch (error) {
       next(error);
     }

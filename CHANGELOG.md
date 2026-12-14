@@ -26,6 +26,8 @@ corrigen a mano: el borrador sale de los commits.
 
 ### Arreglos
 
+- **Bot de WhatsApp**: cuando el modelo falla (por ejemplo, un 503 de Gemini por demanda), el
+  cliente recibe el aviso, pero el aviso ya no se guarda en el historial ni en la charla de la orden.
 - **Bot con Gemini**: devuelve la `thoughtSignature` de cada llamada a tool. Sin eso
   Gemini rechaza el turno siguiente con 400 y el bot contestaba siempre «no puedo procesar».
 - **Búsqueda del bot**: si ningún producto se llama como lo pidió el cliente, busca por

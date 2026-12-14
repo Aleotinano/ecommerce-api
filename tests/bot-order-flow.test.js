@@ -96,4 +96,29 @@ describe("pedido por WhatsApp de punta a punta", () => {
     expect(order.creationContext).toContain("Cliente: si");
     expect(send).toHaveBeenCalledTimes(2);
   });
+
+  it("si el modelo falla, el cliente recibe el aviso pero no entra al historial", async () => {
+    const waId = "5491100000098";
+    const key = `${tenantNs(acme.id)}:wa:hist:${waId}`;
+    await getRedis()?.del(key);
+    const send = vi.fn().mockResolvedValue(true);
+
+    runTurnMock.mockRejectedValueOnce(new Error("Gemini 503"));
+    const failed = await WhatsappModel.handleMessage({
+      tenantId: acme.id,
+      waId,
+      text: "tienen remeras?",
+      send,
+    });
+
+    expect(failed.failed).toBe(true);
+    expect(send).toHaveBeenCalledWith(expect.stringMatching(/no puedo procesar/i));
+
+    runTurnMock.mockResolvedValueOnce(say("Sí, tenemos."));
+    await WhatsappModel.handleMessage({ tenantId: acme.id, waId, text: "tienen remeras?", send });
+
+    const contents = runTurnMock.mock.lastCall[0].messages.map((m) => m.content);
+    expect(contents).toEqual(["tienen remeras?"]);
+    await getRedis()?.del(key);
+  });
 });
