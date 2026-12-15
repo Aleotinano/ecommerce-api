@@ -11,9 +11,9 @@ let acme;
 let cookie;
 const ordenes = {};
 
-async function crearOrden(status, { diasAtras = 0 } = {}) {
+async function crearOrden(status, { diasAtras = 0, ...data } = {}) {
   const order = await prisma.order.create({
-    data: { tenantId: acme.id, total: 1000, origin: "ADMIN", status },
+    data: { tenantId: acme.id, total: 1000, origin: "ADMIN", status, ...data },
   });
   if (diasAtras) {
     // `updatedAt` lo pone Prisma: para envejecerla hay que ir por SQL.
@@ -62,6 +62,27 @@ describe("tablero sin caja", () => {
     expect(res.body.counts.COMPLETED).toBe(1);
     expect(res.body.counts.CANCELLED).toBe(0);
     expect(res.body.counts.NEW).toBe(1);
+  });
+
+  it("una cancelada con plata por devolver se ve hasta que se devuelve, aunque esté archivada", async () => {
+    await seedTenantConfig(acme.id, { cashRegisterEnabled: false });
+    const porDevolver = await crearOrden("CANCELLED", { diasAtras: 2, paymentStatus: "APPROVED" });
+    const archivada = await crearOrden("CANCELLED", {
+      diasAtras: 2,
+      paymentStatus: "DEPOSIT_PAID",
+      archivedAt: new Date(),
+    });
+    const devuelta = await crearOrden("CANCELLED", { diasAtras: 2, paymentStatus: "REFUNDED" });
+    const entregada = await crearOrden("COMPLETED", { diasAtras: 2, paymentStatus: "PAID_IN_FULL" });
+
+    const ids = await idsEnElTablero();
+    expect(ids).toContain(porDevolver.id);
+    expect(ids).toContain(archivada.id);
+    expect(ids).not.toContain(devuelta.id);
+    expect(ids).not.toContain(entregada.id);
+
+    const counts = await request(app).get("/orders/counts").set("Cookie", cookie);
+    expect(counts.body.counts.CANCELLED).toBe(2);
   });
 
   it("con caja, el corte lo hace el cierre del turno: el tablero no corta por día", async () => {

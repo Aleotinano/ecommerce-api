@@ -8,6 +8,15 @@
 import { TERMINAL_STATUSES } from "./state.js";
 
 /**
+ * Cancelada con plata adentro: hay que devolverla. `paymentStatus` es el cache del
+ * libro, y pasa a `REFUNDED` cuando se devolvió todo.
+ */
+const REFUND_DUE = {
+  status: "CANCELLED",
+  paymentStatus: { in: ["APPROVED", "PAID_IN_FULL", "DEPOSIT_PAID"] },
+};
+
+/**
  * El `where` del listado del backoffice, en un solo lugar: lo usan el listado
  * (`getUserOrders`), el contador por estado (`getStatusCounts`) y la planilla
  * (`getOrdersForExport`). Separarlos sería aceptar que una búsqueda muestre un
@@ -25,6 +34,9 @@ import { TERMINAL_STATUSES } from "./state.js";
  * turno). Con esto el tablero corta solo por día: lo entregado o cancelado antes de
  * `terminalSince` deja de verse. Lo abierto se ve siempre, por viejo que sea: que
  * se vea viejo es la alarma de un pedido olvidado.
+ *
+ * Una cancelada con plata por devolver no la saca ninguno de los dos cortes: el
+ * tablero es el único lugar donde alguien la ve.
  */
 export function buildAdminOrdersWhere({
   tenantId,
@@ -39,18 +51,16 @@ export function buildAdminOrdersWhere({
   const where = { tenantId };
 
   if (!includeArchived) {
-    where.archivedAt = null;
-  }
+    const onBoard = { archivedAt: null };
 
-  if (!includeArchived && terminalSince) {
-    where.AND = [
-      {
-        OR: [
-          { status: { notIn: TERMINAL_STATUSES } },
-          { updatedAt: { gte: terminalSince } },
-        ],
-      },
-    ];
+    if (terminalSince) {
+      onBoard.OR = [
+        { status: { notIn: TERMINAL_STATUSES } },
+        { updatedAt: { gte: terminalSince } },
+      ];
+    }
+
+    where.AND = [{ OR: [onBoard, REFUND_DUE] }];
   }
 
   if (status) {

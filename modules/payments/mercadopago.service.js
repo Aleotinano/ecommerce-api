@@ -4,12 +4,13 @@ import {
   preferenceClientFor,
   verifyAccessToken,
 } from "../../shared/infra/mercadopago-account.js";
-import { getPaymentMethods, getReturnOptions } from "./lib/checkout-options.js";
+import { getPaymentMethods, getReturnOptions, getValidityOptions } from "./lib/checkout-options.js";
 import { getTenantMercadoPagoAccount } from "./lib/tenant-account.js";
 import { createError } from "../../shared/utils/error.js";
 import { DEFAULTS } from "../../config.js";
 import { logger } from "../../shared/infra/logger.js";
 import { OrderModel } from "../orders/orders.service.js";
+import { orderExpiresAt } from "../orders/lib/expiry.js";
 import { MONEY_EPS, paymentSummary } from "../orders/lib/state.js";
 
 const log = logger.child({ module: "mercadopago" });
@@ -22,6 +23,10 @@ export const WEBHOOK_RESULT = {
   PAID: "PAID",
   PAID_ON_CANCELLED: "PAID_ON_CANCELLED",
 };
+
+// Un pedido ya aceptado no vence, pero se puede cancelar: un link eterno seguiría
+// cobrándolo. Pedir otro es apretar de nuevo el botón del seguimiento.
+const LINK_HOURS = 24;
 
 const noteFor = (paymentId) => `Mercado Pago ${paymentId}`;
 
@@ -58,6 +63,8 @@ export const MercadoPagoModel = {
    * Se cobra lo que FALTA, en un solo ítem: así el envío, la seña ya pagada y
    * cualquier cobro previo quedan adentro sin repetir la cuenta del total, y el
    * webhook nunca ve un monto distinto del que la orden esperaba.
+   *
+   * El link vence con el pedido si todavía nadie lo aceptó, y si no a las 24 h.
    */
   async createCheckout({ tenantId, tenantSlug, token }) {
     const order = await OrderModel.getByTrackingToken({ tenantId, token });
@@ -80,6 +87,21 @@ export const MercadoPagoModel = {
       throw createError("El pedido ya está pagado", "ORDER_ALREADY_PAID", 409);
     }
 
+    const config = await prisma.tenantConfig.findUnique({
+      where: { tenantId },
+      select: { orderExpiryHours: true },
+    });
+    const now = new Date();
+    const expiresAt =
+      orderExpiresAt({ ...order, payments }, config?.orderExpiryHours) ??
+      new Date(now.getTime() + LINK_HOURS * 60 * 60 * 1000);
+
+    // Ya venció y el cron todavía no pasó: cobrarlo ahora es cobrar algo que se cancela
+    // en minutos.
+    if (expiresAt <= now) {
+      throw createError("El pedido venció: ya no se puede pagar", "ORDER_CANCELLED", 409);
+    }
+
     const account = await getTenantMercadoPagoAccount(tenantId);
 
     const body = {
@@ -98,6 +120,7 @@ export const MercadoPagoModel = {
       notification_url: `${DEFAULTS.BASE_URL}/mercadopago/webhook/${tenantId}`,
       ...getReturnOptions(token, tenantSlug),
       payment_methods: getPaymentMethods(),
+      ...getValidityOptions({ from: now, to: expiresAt }),
     };
 
     let preference;
@@ -130,6 +153,9 @@ export const MercadoPagoModel = {
    *
    * Cobrar no mueve el estado: el pedido sigue esperando que la casa lo acepte,
    * como cualquier otro. El cobro queda en el libro y eso evita que venza.
+   *
+   * Sobre un pedido cancelado se anota igual y sigue cancelado: la plata entró, y la
+   * fila es lo que hace que el panel avise que hay que devolverla.
    */
   async handleWebhook({ tenantId, paymentId }) {
     let account;
@@ -184,32 +210,28 @@ export const MercadoPagoModel = {
       return WEBHOOK_RESULT.ALREADY_RECORDED;
     }
 
-    try {
-      await OrderModel.registerPayment({
-        tenantId,
-        orderId,
-        kind: "PAYMENT",
-        channel: "GATEWAY",
-        amount: Number(payment.transaction_amount),
-        note,
-      });
-    } catch (error) {
-      // El cliente pagó un link abierto de un pedido que ya venció o se canceló.
-      // La plata entró igual y el libro no la acepta: alguien la tiene que devolver.
-      if (error.code === "ORDER_ALREADY_CANCELLED") {
-        log.error(
-          { tenantId, orderId, paymentId, amount: payment.transaction_amount },
-          "pago aprobado sobre un pedido cancelado: devolverlo desde Mercado Pago"
-        );
-        return WEBHOOK_RESULT.PAID_ON_CANCELLED;
-      }
-      throw error;
-    }
+    const updated = await OrderModel.registerPayment({
+      tenantId,
+      orderId,
+      kind: "PAYMENT",
+      channel: "GATEWAY",
+      amount: Number(payment.transaction_amount),
+      note,
+      allowCancelled: true,
+    });
 
     await prisma.order.update({
       where: { id: orderId },
       data: { paymentId: String(payment.id) },
     });
+
+    if (updated.status === "CANCELLED") {
+      log.warn(
+        { tenantId, orderId, paymentId, amount: payment.transaction_amount },
+        "pago aprobado sobre un pedido cancelado: hay que devolverlo desde Mercado Pago"
+      );
+      return WEBHOOK_RESULT.PAID_ON_CANCELLED;
+    }
 
     return WEBHOOK_RESULT.PAID;
   },

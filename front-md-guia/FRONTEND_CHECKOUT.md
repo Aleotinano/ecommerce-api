@@ -298,4 +298,5 @@ cuenta, activó el cobro online y la plata entra directo a ella. No sale en `pay
 | 502 `PAYMENT_PROCESSING_ERROR` | Mercado Pago no respondió: reintentar |
 
 Pagar no acepta el pedido: la casa lo sigue aceptando a mano, como los demás. Mientras no se pague,
-el botón se puede volver a pedir desde la página de seguimiento.
+el botón se puede volver a pedir desde la página de seguimiento. El link vence con el pedido sin aceptar,
+o a las 24 h si ya se aceptó: hay que pedir uno nuevo cada vez y no guardarlo.

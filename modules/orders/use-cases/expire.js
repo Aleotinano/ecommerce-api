@@ -4,16 +4,10 @@
  */
 import prisma from "../../../shared/infra/prisma.js";
 import { logger } from "../../../shared/infra/logger.js";
+import { DEFAULT_EXPIRY_HOURS, EXPIRABLE_ORIGINS } from "../lib/expiry.js";
 import { updateOrderStatus } from "./update-status.js";
 
 const log = logger.child({ module: "expire-orders" });
-
-// El default de la columna, para un tenant que todavía no tiene fila de config.
-const DEFAULT_EXPIRY_HOURS = 24;
-
-// Las que carga la casa ya nacen aceptadas, y las del bot quedan afuera porque el
-// bot nunca se probó con un modelo real: solo vencen las de la tienda.
-const EXPIRABLE_ORIGINS = ["STORE"];
 
 /**
  * Cancela los pedidos en `NEW`, sin aceptar y sin ningún cobro, que superaron el

@@ -16,6 +16,20 @@ export function getReturnOptions(trackingToken, tenantSlug) {
   };
 }
 
+// Mercado Pago documenta las fechas con offset y no con `Z`.
+const ARGENTINA_OFFSET_MS = 3 * 60 * 60 * 1000;
+const toMercadoPagoDate = (date) =>
+  new Date(date.getTime() - ARGENTINA_OFFSET_MS).toISOString().replace("Z", "-03:00");
+
+/** Hasta cuándo se puede empezar a pagar con el link. */
+export function getValidityOptions({ from, to }) {
+  return {
+    expires: true,
+    expiration_date_from: toMercadoPagoDate(from),
+    expiration_date_to: toMercadoPagoDate(to),
+  };
+}
+
 export function getPaymentMethods() {
   return {
     excluded_payment_methods: [],

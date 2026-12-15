@@ -98,7 +98,8 @@ $12.000, falta $7.000 en efectivo" en vez de un booleano.
 | POST | `/orders/:id/payments` | `{ kind, channel, amount, note? }` |
 
 - `kind`: `DEPOSIT` (seña) \| `PAYMENT` (cobro) \| `REFUND` (devolución).
-- `channel`: `CASH` \| `TRANSFER`. `GATEWAY` (MercadoPago) lo escribe el webhook — por HTTP da 400.
+- `channel`: `CASH` \| `TRANSFER`. `GATEWAY` (MercadoPago) lo escribe el webhook: por HTTP se acepta solo
+  con `kind: REFUND` (una devolución hecha en Mercado Pago); con los demás da 400.
 - `amount`: **siempre positivo**, también en una devolución; el signo lo pone `kind`.
 
 `GET` devuelve `{ payments, payment, pending }` — el libro, el resumen, y cuánto falta por cada vía
@@ -107,6 +108,11 @@ $12.000, falta $7.000 en efectivo" en vez de un booleano.
 Usá `POST /payments` para lo que no encaja en los botones de siempre: un pago parcial a cuenta, una
 devolución, un cobro por una vía distinta a la pactada. Para el flujo normal seguí usando los tres
 `confirm-*`, que ahora escriben en este mismo libro.
+
+**Canceladas con plata adentro (2026-12-15):** una orden `CANCELLED` con `payment.paid > 0` tiene una
+devolución pendiente. Pasa al cancelar un pedido cobrado, o si entra un pago de Mercado Pago sobre uno
+que ya venció. `/orders/all` la sigue trayendo, sin importar la fecha, hasta que se registra el `REFUND`
+por el total y queda en `REFUNDED`.
 
 **Dos cambios en los `confirm-*`:**
 

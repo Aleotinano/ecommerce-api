@@ -24,6 +24,11 @@ corrigen a mano: el borrador sale de los commits.
   registra la orden `BOT` recién cuando el cliente confirma. `GET /orders` suma
   `creationContext` (la charla) para el panel. Simulador local: `pnpm bot:chat <slug>`.
 
+- **Devoluciones pendientes a la vista**: un pago de Mercado Pago sobre un pedido vencido o
+  cancelado se anota en el pedido, que sigue cancelado, y las canceladas con plata por devolver
+  no se van del tablero. `POST /orders/:id/payments` acepta `GATEWAY` en un `REFUND`.
+- **El link de Mercado Pago vence**: con el pedido si nadie lo aceptó, o a las 24 h.
+
 - **Cobro online con interruptor**: `mercadoPagoCheckoutEnabled` en la config, editable por el
   comercio. Conectar la cuenta ya no alcanza para que la tienda ofrezca Mercado Pago; quien ya
   tenía una conectada queda activado por la migración.
@@ -52,6 +57,8 @@ corrigen a mano: el borrador sale de los commits.
   una cuenta no tiene dónde activarlo. La config cacheada en Redis (10 min) todavía no trae el
   campo, así que hay que borrar las claves `t<tenantId>:config` al terminar el deploy o la tienda
   deja de ofrecer Mercado Pago hasta que venzan.
+- Los pedidos cancelados que ya tenían plata cobrada vuelven a aparecer en el tablero: si esa plata
+  ya se devolvió, se registra la devolución en cada uno y salen.
 
 ## [1.0.1] — 2026-12-10
 

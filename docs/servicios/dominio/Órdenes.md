@@ -891,6 +891,11 @@ tumbar el listado). Ese es el que cierra el turno vencido, y hasta acá solo lo 
 de Caja nunca vería limpiarse el tablero. Va en los contadores y no en el listado porque el tablero
 pide los contadores una vez por carga y el listado una vez **por columna**.
 
+> [!important] Una cancelada con plata por devolver no se va del tablero (2026-12-15)
+> `CANCELLED` con `paymentStatus` `APPROVED`, `PAID_IN_FULL` o `DEPOSIT_PAID` se ve siempre, sin importar
+> el día ni si está archivada: el tablero es el único lugar donde alguien se entera. Sale cuando la
+> devolución deja la orden en `REFUNDED`.
+
 ### Quién filtra y quién no
 
 `buildAdminOrdersWhere` toma `includeArchived` (**false** por defecto):
@@ -1110,7 +1115,8 @@ Etiquetas por tipo de acción — ver convención en [[App]].
   `paymentSummary` expone además `charged`/`refunded`, porque `paid` viene neteado y no distingue
   "cobré y devolví" de "nunca cobré". Sigue abierta solo la devolución **parcial**, que se ve como
   `DEPOSIT_PAID` (el enum no tiene `PARTIALLY_REFUNDED`). `registerPayment` rechaza devolver más de
-  lo cobrado con `REFUND_EXCEEDS_PAID` (409).
+  lo cobrado con `REFUND_EXCEEDS_PAID` (409). Desde 2026-12-15 acepta `channel: GATEWAY` por HTTP
+  **solo** en un `REFUND`: lo que se devolvió desde Mercado Pago no salió del cajón.
 - ¿El cliente del storefront debería poder cancelar su propia orden en `NEW`? Hoy solo
   `ADMIN`/`STAFF` pueden cambiar estado.
 - ~~¿Vale la pena una libreta de direcciones guardadas por usuario?~~ **Resuelto** (2026-07-27):

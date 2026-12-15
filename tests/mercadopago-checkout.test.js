@@ -24,9 +24,10 @@ const prisma = (await import("../shared/infra/prisma.js")).default;
 const { app } = await import("../app.js");
 const { encryptSecret } = await import("../shared/infra/crypto.js");
 const { invalidateTenantConfigCache } = await import("../modules/tenants/tenant-config.service.js");
-const { seedTenants, seedTenantConfig } = await import("./helpers.js");
+const { cookieFor, seedTenants, seedTenantConfig } = await import("./helpers.js");
 
 const MP_USER = "777000123";
+const HOUR = 60 * 60 * 1000;
 
 let acme;
 let shopco;
@@ -162,6 +163,43 @@ describe("checkout con Mercado Pago", () => {
     expect(new URL(body.back_urls.success).pathname).toBe(`/pedido/${token}`);
   });
 
+  it("el link vence con el pedido sin aceptar, y a las 24 h si ya se aceptó", async () => {
+    const { order, token } = await mpOrder();
+    const createdAt = new Date(Date.now() - 20 * HOUR);
+    await prisma.order.update({ where: { id: order.id }, data: { createdAt } });
+
+    const expirationOf = async () => {
+      expect((await payLink(token)).status).toBe(201);
+      const { body } = createPreferenceMock.mock.calls.at(-1)[0];
+      expect(body.expires).toBe(true);
+      expect(body.expiration_date_to).toMatch(/-03:00$/);
+      return new Date(body.expiration_date_to).getTime();
+    };
+
+    expect(await expirationOf()).toBe(createdAt.getTime() + 24 * HOUR);
+
+    const admin = shopco.users.find((u) => u.role === "ADMIN");
+    await prisma.order.update({
+      where: { id: order.id },
+      data: { reviewedById: admin.id, reviewedAt: new Date() },
+    });
+    expect(Math.abs((await expirationOf()) - (Date.now() + 24 * HOUR))).toBeLessThan(10_000);
+  });
+
+  it("un pedido vencido que el cron todavía no canceló no genera link", async () => {
+    const { order, token } = await mpOrder();
+    await prisma.order.update({
+      where: { id: order.id },
+      data: { createdAt: new Date(Date.now() - 25 * HOUR) },
+    });
+
+    const res = await payLink(token);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("ORDER_CANCELLED");
+    expect(createPreferenceMock).not.toHaveBeenCalled();
+  });
+
   it("un pedido que no es de Mercado Pago no genera link", async () => {
     const res = await guestOrder("shopco", shopco.id, "CASH");
     expect(res.status).toBe(201);
@@ -205,6 +243,31 @@ describe("webhook de Mercado Pago por comercio", () => {
     const link = await payLink(token);
     expect(link.status).toBe(409);
     expect(link.body.error.code).toBe("ORDER_ALREADY_PAID");
+  });
+
+  it("un pago sobre un pedido cancelado se anota, no lo reabre y se puede devolver", async () => {
+    const { order } = await mpOrder();
+    await prisma.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
+    getPaymentMock.mockResolvedValue(approvedPayment(order, { id: 5550006 }));
+
+    expect((await webhook(shopco.id, "5550006")).body.result).toBe("PAID_ON_CANCELLED");
+    expect((await webhook(shopco.id, "5550006")).body.result).toBe("ALREADY_RECORDED");
+
+    const paid = await prisma.order.findUnique({ where: { id: order.id }, include: { payments: true } });
+    expect(paid).toMatchObject({ status: "CANCELLED", paymentStatus: "APPROVED", stockCommittedAt: null });
+    expect(paid.payments).toHaveLength(1);
+
+    const cookie = cookieFor(shopco.users.find((u) => u.role === "ADMIN"));
+    const register = (body) =>
+      request(app).post(`/orders/${order.id}/payments`).set("Cookie", cookie).send(body);
+
+    const charge = await register({ kind: "PAYMENT", channel: "CASH", amount: 10 });
+    expect(charge.status).toBe(409);
+    expect(charge.body.error.code).toBe("ORDER_ALREADY_CANCELLED");
+
+    const refund = await register({ kind: "REFUND", channel: "GATEWAY", amount: Number(order.total) });
+    expect(refund.status, JSON.stringify(refund.body)).toBe(201);
+    expect(refund.body.order).toMatchObject({ status: "CANCELLED", paymentStatus: "REFUNDED" });
   });
 
   it("un pago que no cobró la cuenta del comercio se ignora", async () => {

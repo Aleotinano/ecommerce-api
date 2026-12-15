@@ -359,8 +359,8 @@ export const orderDispatch = z.object({
 });
 
 // Vía por la que entra la plata en una fila del libro de cobros. `GATEWAY`
-// (MercadoPago) no se acepta por HTTP: esas filas las escribe el webhook, nadie
-// las carga a mano.
+// (MercadoPago) no se acepta para cobrar por HTTP: esas filas las escribe el webhook,
+// nadie las carga a mano. Una devolución sí (ver `orderPaymentCreate`).
 const MANUAL_CHANNELS = ["CASH", "TRANSFER"];
 
 const paymentChannel = z.enum(MANUAL_CHANNELS, {
@@ -453,16 +453,26 @@ export const orderConfirmPayment = z.object({
 
 // Alta directa en el libro de cobros: `POST /orders/:id/payments`. Acá `channel`
 // SÍ es obligatorio — es un registro manual, no hay nada de dónde derivarlo.
-export const orderPaymentCreate = z.object({
-  kind: z.enum(["DEPOSIT", "PAYMENT", "REFUND"], {
-    errorMap: () => ({ message: "kind debe ser DEPOSIT, PAYMENT o REFUND" }),
-  }),
-  channel: paymentChannel,
-  amount: z.coerce
-    .number({ invalid_type_error: "amount debe ser un número" })
-    .positive("amount debe ser mayor a 0"),
-  note: paymentNote,
-});
+//
+// `GATEWAY` vale solo para `REFUND`: la devolución se hace en Mercado Pago y se anota
+// acá. Anotarla como efectivo la sacaría de un cajón del que nunca salió.
+export const orderPaymentCreate = z
+  .object({
+    kind: z.enum(["DEPOSIT", "PAYMENT", "REFUND"], {
+      errorMap: () => ({ message: "kind debe ser DEPOSIT, PAYMENT o REFUND" }),
+    }),
+    channel: z.enum([...MANUAL_CHANNELS, "GATEWAY"], {
+      errorMap: () => ({ message: "channel debe ser CASH, TRANSFER o, en una devolución, GATEWAY" }),
+    }),
+    amount: z.coerce
+      .number({ invalid_type_error: "amount debe ser un número" })
+      .positive("amount debe ser mayor a 0"),
+    note: paymentNote,
+  })
+  .refine(({ kind, channel }) => channel !== "GATEWAY" || kind === "REFUND", {
+    message: "Un cobro de Mercado Pago no se carga a mano: lo anota el aviso de pago",
+    path: ["channel"],
+  });
 
 const orderStatusFilter = z
   .enum(ORDER_STATUSES, {

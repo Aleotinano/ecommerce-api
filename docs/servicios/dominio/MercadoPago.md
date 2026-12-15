@@ -53,6 +53,11 @@ comercio**. Arma el link de pago y procesa el aviso de pago para anotar el cobro
   (`ORDER_ALREADY_PAID`), todos 409.
 - Se cobra **lo que falta** (`paymentSummary().pending`) en un solo ítem "Pedido #N": incluye el
   envío y descuenta cualquier cobro previo, así el monto del aviso coincide con lo esperado.
+- **El link vence** (`expires` / `expiration_date_to`): con el pedido si todavía nadie lo aceptó
+  (`orderExpiresAt`, `modules/orders/lib/expiry.js`, la misma cuenta que usa el cron), y a las 24 h si ya
+  se aceptó. Pedir otro es volver a tocar el botón del seguimiento. Un pedido vencido que el cron todavía
+  no canceló responde `409 ORDER_CANCELLED`. No cubre todo: el comercio puede cancelar antes, y un pago
+  iniciado a tiempo (efectivo en un Rapipago, por ejemplo) se puede aprobar después.
 - `notification_url` = `${BASE_URL}/mercadopago/webhook/:tenantId`: el tenant va en la URL porque
   cada cuenta es de un comercio distinto.
 - **Vuelta del comprador**: las tres `back_urls` van a `${STORE_APP_URL}/pedido/:token`, el seguimiento
@@ -67,8 +72,10 @@ comercio**. Arma el link de pago y procesa el aviso de pago para anotar el cobro
   nota es la que evita anotarlo dos veces cuando MP repite el aviso.
 - **Cobrar no mueve el estado**: el pedido sigue esperando que la casa lo acepte. Al tener un cobro,
   no vence solo (ver [[Órdenes]] → vencimiento).
-- Un pago aprobado sobre un pedido cancelado no entra al libro: se loguea como error para devolverlo
-  desde Mercado Pago.
+- **Un pago aprobado sobre un pedido cancelado entra al libro y el pedido sigue cancelado**
+  (2026-12-15): no se reabre ni toma stock. Esa fila es la que hace que el panel avise que hay que
+  devolver la plata. La devolución se hace en Mercado Pago y se anota con
+  `POST /orders/:id/payments` `{ kind: "REFUND", channel: "GATEWAY" }`; no hay reembolso automático.
 - Siempre se responde 200 a lo que se procesó o se ignoró; solo un error al consultar a MP deja que
   reintente.
 

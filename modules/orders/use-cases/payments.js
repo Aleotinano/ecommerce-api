@@ -235,8 +235,19 @@ export async function confirmPayment({ tenantId, orderId, confirmedById, channel
  * @param {string} p.kind    `DEPOSIT` | `PAYMENT` | `REFUND`
  * @param {string} p.channel `CASH` | `TRANSFER` | `GATEWAY`
  * @param {number} p.amount  siempre positivo; el signo lo da `kind`
+ * @param {boolean} [p.allowCancelled] solo el webhook: esa plata ya entró y, sin la
+ *   fila, nadie se entera de que hay que devolverla
  */
-export async function registerPayment({ tenantId, orderId, kind, channel, amount, note, actorId }) {
+export async function registerPayment({
+  tenantId,
+  orderId,
+  kind,
+  channel,
+  amount,
+  note,
+  actorId,
+  allowCancelled = false,
+}) {
   const order = await prisma.order.findFirst({
     where: { id: orderId, tenantId },
     include: { payments: true },
@@ -247,7 +258,7 @@ export async function registerPayment({ tenantId, orderId, kind, channel, amount
   }
 
   // Sobre una orden cancelada solo tiene sentido devolver plata; cobrar, no.
-  if (order.status === "CANCELLED" && kind !== "REFUND") {
+  if (order.status === "CANCELLED" && kind !== "REFUND" && !allowCancelled) {
     throw createError(
       "No se puede cobrar una orden cancelada",
       "ORDER_ALREADY_CANCELLED",
