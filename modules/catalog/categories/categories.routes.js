@@ -2,7 +2,12 @@ import { Router } from "express";
 import { CategoryController } from "./categories.controller.js";
 import { verifyToken } from "../../auth/auth.middleware.js";
 import { requirePermission } from "../../auth/permission.middleware.js";
-import { demoDailyQuota, demoLockFreeText } from "../../auth/demo.middleware.js";
+import {
+  demoDailyQuota,
+  demoLockDelete,
+  demoLockFreeText,
+  demoLockImage,
+} from "../../auth/demo.middleware.js";
 import { PERMISSIONS } from "../../auth/lib/permissions.js";
 import { validate } from "../../../shared/middleware/validate.js";
 import {
@@ -45,6 +50,7 @@ categoriesRouter.post(
   requirePermission(PERMISSIONS.CATALOGO),
   uploadImage,
   normalizeMultipartBody,
+  demoLockImage,
   validation.create,
   demoDailyQuota("categories"),
   CategoryController.create
@@ -58,6 +64,7 @@ categoriesRouter.patch(
   normalizeMultipartBody,
   requireBodyOrImage,
   demoLockFreeText,
+  demoLockImage,
   validation.update,
   CategoryController.edit
 );
@@ -66,6 +73,7 @@ categoriesRouter.delete(
   "/:id",
   verifyToken,
   requirePermission(PERMISSIONS.CATALOGO),
+  demoLockDelete,
   validation.id,
   CategoryController.delete
 );

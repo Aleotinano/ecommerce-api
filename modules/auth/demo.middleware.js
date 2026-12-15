@@ -95,3 +95,33 @@ export function demoLockFreeText(req, _res, next) {
     )
   );
 }
+
+const IMAGE_FIELDS = ["img", "imageUrl"];
+const touchesImage = (body) => IMAGE_FIELDS.some((field) => body?.[field] !== undefined);
+
+/**
+ * Las fotos de la demo no se tocan por ninguna vía: `uploadImage` frena el archivo y
+ * esto, el link y el `null` que la borra. El reset no las repone, así que una foto
+ * cambiada quedaría en la tienda pública hasta que alguien la vuelva a cargar.
+ */
+export function demoLockImage(req, _res, next) {
+  if (!req.isDemo) return next();
+
+  const variants = Array.isArray(req.body?.variants) ? req.body.variants : [];
+  if (!touchesImage(req.body) && !variants.some(touchesImage)) return next();
+
+  next(createError("En la demo no se pueden cambiar las fotos", "DEMO_READ_ONLY", 403));
+}
+
+/** Lo borrado vuelve con el reset, pero sin su foto: en la demo se desactiva. */
+export function demoLockDelete(req, _res, next) {
+  if (!req.isDemo) return next();
+
+  next(
+    createError(
+      "En la demo no se puede eliminar: podés desactivarlo para que no se vea en la tienda",
+      "DEMO_READ_ONLY",
+      403
+    )
+  );
+}

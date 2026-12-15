@@ -91,7 +91,8 @@ function startPanelSession(req, res, { user, tenant }) {
         // sin tenantId, Configuración no carga justo después de entrar.
         tenantId: user.tenantId,
       },
-      tenant: { slug: tenant.slug },
+      // `isDemo` también acá: sin él, el aviso de demo no aparece hasta recargar.
+      tenant: { slug: tenant.slug, isDemo: tenant.isDemo },
     });
 }
 

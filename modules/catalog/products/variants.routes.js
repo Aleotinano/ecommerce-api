@@ -1,7 +1,12 @@
 import { Router } from "express";
 import { VariantController } from "./variants.controller.js";
 import { requirePermission } from "../../auth/permission.middleware.js";
-import { demoDailyQuota, demoLockFreeText } from "../../auth/demo.middleware.js";
+import {
+  demoDailyQuota,
+  demoLockDelete,
+  demoLockFreeText,
+  demoLockImage,
+} from "../../auth/demo.middleware.js";
 import { PERMISSIONS } from "../../auth/lib/permissions.js";
 import { verifyToken } from "../../auth/auth.middleware.js";
 import { validate } from "../../../shared/middleware/validate.js";
@@ -50,6 +55,7 @@ variantsRouter.post(
   requirePermission(PERMISSIONS.CATALOGO),
   uploadImage,
   normalizeMultipartBody,
+  demoLockImage,
   validation.create,
   demoDailyQuota("variants"),
   VariantController.create
@@ -63,6 +69,7 @@ variantsRouter.patch(
   normalizeMultipartBody,
   requireBodyOrImage,
   demoLockFreeText,
+  demoLockImage,
   validation.update,
   VariantController.edit
 );
@@ -71,6 +78,7 @@ variantsRouter.delete(
   "/:productId/:id",
   verifyToken,
   requirePermission(PERMISSIONS.CATALOGO),
+  demoLockDelete,
   validation.id,
   VariantController.delete
 );

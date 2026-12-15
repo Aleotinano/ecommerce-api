@@ -303,7 +303,7 @@ export const UserModel = {
     const user = await prisma.user.findFirst({
       where: { email, role: { in: PANEL_ROLES } },
       include: {
-        tenant: { select: { slug: true, isActive: true } },
+        tenant: { select: { slug: true, isActive: true, isDemo: true } },
       },
     });
 
@@ -337,7 +337,7 @@ export const UserModel = {
       );
     }
 
-    return { user, tenant: { slug: user.tenant.slug } };
+    return { user, tenant: { slug: user.tenant.slug, isDemo: user.tenant.isDemo } };
   },
 
   /**
@@ -349,14 +349,14 @@ export const UserModel = {
     const user = await prisma.user.findFirst({
       where: { role: "ADMIN", isActive: true, tenant: { isDemo: true, isActive: true } },
       orderBy: { id: "asc" },
-      include: { tenant: { select: { slug: true } } },
+      include: { tenant: { select: { slug: true, isDemo: true } } },
     });
 
     if (!user) {
       throw createError("La demo no está disponible", "DEMO_NOT_AVAILABLE", 404);
     }
 
-    return { user, tenant: { slug: user.tenant.slug } };
+    return { user, tenant: { slug: user.tenant.slug, isDemo: user.tenant.isDemo } };
   },
 
   async verifyEmail({ token }) {

@@ -25,7 +25,7 @@ Todo con `403` y `error.code: "DEMO_READ_ONLY"`:
 |---|---|---|
 | Equipo | Altas, edición, cambio de contraseña | Ver la lista |
 | Configuración | Guardar cualquier cambio, logo, costos de envío, atributos | Ver la configuración |
-| Catálogo | Subir fotos; cambiar nombres y descripciones; pasar el cupo diario de altas (ver abajo) | Crear con cupo, editar precio/stock/categoría, activar, desactivar |
+| Catálogo | Subir, cambiar o quitar fotos (también por link); eliminar; cambiar nombres y descripciones; pasar el cupo diario de altas (ver abajo) | Crear con cupo, editar precio/stock/categoría, activar, desactivar |
 | Pedidos | Adjuntar comprobantes | Todo el ciclo: confirmar pagos, preparar, entregar, cancelar |
 
 ## Qué conviene mostrar
@@ -41,7 +41,7 @@ Todo con `403` y `error.code: "DEMO_READ_ONLY"`:
 ## Entrar como invitado
 
 `POST /auth/demo`, sin body. Deja la misma cookie de sesión que `/auth/login` y
-responde lo mismo (`usuario`, `tenant`), entrando como el admin de la demo. Así la
+responde lo mismo (`usuario`, y `tenant` con `slug` e `isDemo`), entrando como el admin de la demo. Así la
 contraseña no se publica: el login muestra un botón "Entrar como invitado" que llama
 a este endpoint y sigue igual que un login normal.
 
@@ -54,6 +54,10 @@ mismo rate limit que el login.
   cambiar: `PATCH` con `name` o `description` responde `403 DEMO_READ_ONLY`. El resto
   (precio, stock, categoría, activo) se edita normal. En los formularios conviene
   dejar esos dos campos deshabilitados al editar.
+- **Fotos**: ni al crear ni al editar. Mandar `img`/`imageUrl`, aunque sea `null` para
+  quitarla, responde `403 DEMO_READ_ONLY`: el reset no repone las fotos.
+- **Eliminar** productos, variantes y categorías responde `403 DEMO_READ_ONLY`. Para
+  sacarlos de la tienda se desactivan.
 - **Altas con cupo diario**: hasta 3 productos, 3 categorías y 3 variantes por día y por
   IP, con un tope global para toda la demo. Al pasarse responde `429` con
   `error.code: "DEMO_LIMIT_REACHED"` y un `error.message` listo para mostrar. Un alta

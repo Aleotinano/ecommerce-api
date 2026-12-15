@@ -29,6 +29,10 @@ corrigen a mano: el borrador sale de los commits.
   no se van del tablero. `POST /orders/:id/payments` acepta `GATEWAY` en un `REFUND`.
 - **El link de Mercado Pago vence**: con el pedido si nadie lo aceptó, o a las 24 h.
 
+- **Demo a prueba de visitantes**: en el tenant demo no se cambian ni se quitan fotos (tampoco
+  por link) ni se elimina del catálogo (`403 DEMO_READ_ONLY`), porque el reset no repone las
+  fotos. `/auth/login` y `/auth/demo` devuelven `tenant.isDemo`.
+
 - **Cobro online con interruptor**: `mercadoPagoCheckoutEnabled` en la config, editable por el
   comercio. Conectar la cuenta ya no alcanza para que la tienda ofrezca Mercado Pago; quien ya
   tenía una conectada queda activado por la migración.

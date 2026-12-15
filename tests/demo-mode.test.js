@@ -128,6 +128,37 @@ describe("modo demo", () => {
     );
   });
 
+  it("las fotos no se cambian por link ni se quitan, ni dentro de las variantes", async () => {
+    const img = "https://ejemplo.com/otra.png";
+    const category = acme.categories[0];
+    const send = (method, path, body) => request(app)[method](path).set("Cookie", cookie).send(body);
+
+    expectDemoReadOnly(await send("patch", `/products/${product.id}`, { img: null }));
+    expectDemoReadOnly(await send("patch", `/products/${product.id}`, { img }));
+    expectDemoReadOnly(await send("patch", `/products/${product.id}`, { variants: [{ img }] }));
+    expectDemoReadOnly(await send("post", "/products", { name: "Con link", img }));
+    expectDemoReadOnly(await send("patch", `/categories/${category.id}`, { imageUrl: null }));
+    expectDemoReadOnly(await send("patch", `/variants/${product.id}/1`, { img }));
+
+    const quitar = await request(app)
+      .patch(`/products/${product.id}`)
+      .set("Cookie", cookie)
+      .field("isActive", "true")
+      .field("img", "null");
+    expectDemoReadOnly(quitar);
+  });
+
+  it("no se elimina nada del catálogo: se desactiva", async () => {
+    for (const path of [
+      `/products/${product.id}`,
+      `/categories/${acme.categories[0].id}`,
+      `/variants/${product.id}/1`,
+    ]) {
+      expectDemoReadOnly(await request(app).delete(path).set("Cookie", cookie));
+    }
+    expect(await prisma.product.count({ where: { id: product.id } })).toBe(1);
+  });
+
   it("las altas tienen un cupo diario; una que rebota por validación no lo gasta", async () => {
     const crear = (body) => request(app).post("/categories").set("Cookie", cookie).send(body);
 
@@ -148,7 +179,7 @@ describe("modo demo", () => {
 
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.usuario.id).toBe(admin.id);
-    expect(res.body.tenant.slug).toBe(acme.slug);
+    expect(res.body.tenant).toEqual({ slug: acme.slug, isDemo: true });
 
     const sessionCookie = res.headers["set-cookie"].find((c) => c.startsWith("access_token="));
     const me = await request(app).get("/auth/me").set("Cookie", sessionCookie.split(";")[0]);
