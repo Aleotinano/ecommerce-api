@@ -684,7 +684,7 @@ credenciales en `.env` y listo.**
 
 | Módulo | Cómo queda inactivo | Qué pasa si algo lo invoca |
 |---|---|---|
-| MercadoPago | no hay nada en `.env`: es por comercio. Sin cuenta conectada la tienda no ofrece pagar online (`mercadoPagoCheckout: false`) | elegirlo en el checkout es `409 MERCADOPAGO_ACCOUNT_NOT_CONNECTED` |
+| MercadoPago | no hay nada en `.env`: es por comercio. Sin cuenta conectada, o con el cobro online apagado en el panel, la tienda no ofrece pagar online (`mercadoPagoCheckout: false`) | elegirlo en el checkout es `409 MERCADOPAGO_ACCOUNT_NOT_CONNECTED` |
 | WhatsApp | sin `WHATSAPP_APP_SECRET` / `WHATSAPP_ACCESS_TOKEN` | el webhook responde inactivo; ya estaba diseñado así |
 | Sugerencias de contenido | sin la key del proveedor LLM | el endpoint falla; nada más del backoffice depende de él |
 

@@ -189,7 +189,7 @@ export const TenantConfigModel = {
       ...Object.fromEntries(STOREFRONT_FIELDS.map((field) => [field, config[field]])),
       // El id de la cuenta no sale a la calle: la tienda solo necesita saber si
       // ofrecer el botón de pagar online.
-      mercadoPagoCheckout: Boolean(config.mercadoPagoUserId),
+      mercadoPagoCheckout: Boolean(config.mercadoPagoUserId && config.mercadoPagoCheckoutEnabled),
     };
   },
 
@@ -241,7 +241,22 @@ export const TenantConfigModel = {
         // casos lo que hubiera del OAuth ya no corresponde a este token.
         mercadoPagoRefreshToken: null,
         mercadoPagoTokenExpiresAt: null,
+        ...(data.mercadoPagoAccessToken === null && { mercadoPagoCheckoutEnabled: false }),
       };
+    }
+
+    if (data.mercadoPagoCheckoutEnabled && data.mercadoPagoUserId === undefined) {
+      const current = await prisma.tenantConfig.findUnique({
+        where: { tenantId },
+        select: { mercadoPagoUserId: true },
+      });
+      if (!current?.mercadoPagoUserId) {
+        throw createError(
+          "Conectá una cuenta de Mercado Pago antes de activar el cobro online",
+          "MERCADOPAGO_ACCOUNT_NOT_CONNECTED",
+          409
+        );
+      }
     }
 
     // Borrar el origen de envío (las dos coordenadas en null, ya validado en

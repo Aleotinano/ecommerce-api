@@ -29,6 +29,8 @@ Campos por grupo:
   `mercadoPagoUserId` lo escribe el server y sí vuelve en el GET. Sirve para **leer** las
   transferencias que entran al alias, no para cobrar. Van los dos o ninguno (CHECK). No hay fallback
   a la cuenta global. Ver [[Movimientos]].
+- **Cobro online** (2026-12-15): `mercadoPagoCheckoutEnabled` (default `false`), lo edita el comercio y
+  decide si la tienda ofrece Mercado Pago con esa misma cuenta. Ver [[MercadoPago]].
 - **SEO**: `seoTitle`, `seoDescription`.
 - **Políticas**: `shippingPolicy`, `returnsPolicy`, `privacyPolicy` (texto libre largo).
 - **Operación**: `currency` (default `"ARS"`), `locale` (default `"es-AR"`), `showOutOfStock`

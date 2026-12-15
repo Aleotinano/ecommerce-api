@@ -1,7 +1,7 @@
 ---
 tags: [servicio, dominio/pagos]
 estado: estable
-ultima-revision: 2026-12-12
+ultima-revision: 2026-12-15
 lado: backend
 ---
 
@@ -34,10 +34,17 @@ comercio**. Arma el link de pago y procesa el aviso de pago para anotar el cobro
   MERCADOPAGO_OAUTH_NOT_CONFIGURED`.
 
 ## Cuándo se ofrece
-- Con la cuenta conectada, `/store/config` devuelve `mercadoPagoCheckout: true` y el checkout acepta
-  `paymentMethod: "MERCADOPAGO"`.
-- No depende de `paymentMethodsEnabled` (que configura la plataforma por perfil): lo habilita conectar
-  la cuenta. Sin cuenta, el checkout con `MERCADOPAGO` es `409 MERCADOPAGO_ACCOUNT_NOT_CONNECTED`.
+- Con la cuenta conectada **y** `TenantConfig.mercadoPagoCheckoutEnabled` en `true`, `/store/config`
+  devuelve `mercadoPagoCheckout: true` y el checkout acepta `paymentMethod: "MERCADOPAGO"`.
+- `mercadoPagoCheckoutEnabled` lo prende el comercio (`PATCH /tenant-config/:tenantId`) y nace en
+  `false`: la cuenta también se conecta solo para leer transferencias ([[Movimientos]]). La migración
+  lo dejó en `true` a quien ya tenía una cuenta conectada.
+- Prenderlo sin cuenta es `409 MERCADOPAGO_ACCOUNT_NOT_CONNECTED`. Desconectar la cuenta lo apaga; si la
+  desconecta la renovación, se conserva y vuelve a valer al reconectar.
+- Apagarlo solo corta los pedidos nuevos (`400 PAYMENT_METHOD_NOT_ENABLED`): el link y el webhook de los
+  que ya eligieron Mercado Pago siguen andando.
+- No depende de `paymentMethodsEnabled` (que configura la plataforma por perfil). Sin cuenta, el
+  checkout con `MERCADOPAGO` es `409 MERCADOPAGO_ACCOUNT_NOT_CONNECTED`.
 
 ## Reglas de negocio / invariantes
 - **Link de pago** (`MercadoPagoModel.createCheckout`): se pide con el **token de seguimiento** del

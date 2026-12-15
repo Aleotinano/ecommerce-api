@@ -74,6 +74,7 @@ beforeEach(async () => {
       mercadoPagoRefreshToken: encryptSecret(refresh),
       mercadoPagoUserId: userId,
       mercadoPagoTokenExpiresAt: new Date(Date.now() + 180 * DAY_MS),
+      mercadoPagoCheckoutEnabled: true,
     });
   }
 });

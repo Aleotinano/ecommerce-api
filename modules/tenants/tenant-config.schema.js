@@ -253,6 +253,10 @@ const updateTenantConfigObject = z
       .nullable()
       .optional(),
 
+    mercadoPagoCheckoutEnabled: z
+      .boolean({ invalid_type_error: "mercadoPagoCheckoutEnabled debe ser un booleano" })
+      .optional(),
+
     seoTitle: z
       .string({ invalid_type_error: "SEO title debe ser texto" })
       .max(60, "SEO title debe tener max 60 caracteres")

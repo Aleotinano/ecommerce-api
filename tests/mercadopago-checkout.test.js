@@ -23,6 +23,7 @@ vi.mock("../shared/infra/mercadopago-account.js", () => ({
 const prisma = (await import("../shared/infra/prisma.js")).default;
 const { app } = await import("../app.js");
 const { encryptSecret } = await import("../shared/infra/crypto.js");
+const { invalidateTenantConfigCache } = await import("../modules/tenants/tenant-config.service.js");
 const { seedTenants, seedTenantConfig } = await import("./helpers.js");
 
 const MP_USER = "777000123";
@@ -36,6 +37,7 @@ beforeAll(async () => {
     storeName: "ShopCo",
     mercadoPagoAccessToken: encryptSecret("APP_USR-tenant-token"),
     mercadoPagoUserId: MP_USER,
+    mercadoPagoCheckoutEnabled: true,
   });
   await seedTenantConfig(acme.id, { mercadoPagoAccessToken: null, mercadoPagoUserId: null });
 });
@@ -97,7 +99,7 @@ function approvedPayment(order, overrides = {}) {
 }
 
 describe("checkout con Mercado Pago", () => {
-  it("la tienda dice si ofrece pagar online según la cuenta conectada", async () => {
+  it("la tienda ofrece pagar online con la cuenta conectada y el cobro activado", async () => {
     const conMp = await request(app).get("/store/config").set("X-Tenant-Slug", "shopco");
     const sinMp = await request(app).get("/store/config").set("X-Tenant-Slug", "acme");
 
@@ -111,6 +113,37 @@ describe("checkout con Mercado Pago", () => {
 
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe("MERCADOPAGO_ACCOUNT_NOT_CONNECTED");
+  });
+
+  it("con la cuenta conectada y el cobro apagado no se ofrece, pero lo ya pedido se paga", async () => {
+    const { order, token } = await mpOrder();
+    await prisma.tenantConfig.update({
+      where: { tenantId: shopco.id },
+      data: { mercadoPagoCheckoutEnabled: false },
+    });
+    await invalidateTenantConfigCache(shopco.id);
+
+    try {
+      const store = await request(app).get("/store/config").set("X-Tenant-Slug", "shopco");
+      expect(store.body.mercadoPagoCheckout).toBe(false);
+
+      const rejected = await guestOrder("shopco", shopco.id, "MERCADOPAGO");
+      expect(rejected.status).toBe(400);
+      expect(rejected.body.error.code).toBe("PAYMENT_METHOD_NOT_ENABLED");
+
+      expect((await payLink(token)).status).toBe(201);
+
+      getPaymentMock.mockResolvedValue(approvedPayment(order, { id: 5550099 }));
+      expect((await webhook(shopco.id, "5550099")).status).toBe(200);
+      const payments = await prisma.orderPayment.findMany({ where: { orderId: order.id } });
+      expect(payments).toHaveLength(1);
+    } finally {
+      await prisma.tenantConfig.update({
+        where: { tenantId: shopco.id },
+        data: { mercadoPagoCheckoutEnabled: true },
+      });
+      await invalidateTenantConfigCache(shopco.id);
+    }
   });
 
   it("el link se pide con el token de seguimiento y cobra lo que falta en la cuenta del comercio", async () => {

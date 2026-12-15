@@ -258,7 +258,7 @@ model TenantConfig {
 
   // Cuenta de Mercado Pago DEL CLIENTE. Sirve para dos cosas: LEER las
   // transferencias que entran a su alias (`AccountMovement`) y COBRAR con el
-  // checkout online, que con la cuenta conectada se ofrece en la tienda. Sin
+  // checkout online, si el comercio lo prende (`mercadoPagoCheckoutEnabled`). Sin
   // fallback a una cuenta de la plataforma a propósito: la plata es del comercio.
   //
   // El token va cifrado AES-256-GCM. `mercadoPagoUserId` lo llena el server con
@@ -272,6 +272,9 @@ model TenantConfig {
   // vence y deja estos dos en null.
   mercadoPagoRefreshToken   String?
   mercadoPagoTokenExpiresAt DateTime?
+  // Ofrecer el pago online en la tienda. Lo prende el comercio: la cuenta también se
+  // conecta solo para leer transferencias.
+  mercadoPagoCheckoutEnabled Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

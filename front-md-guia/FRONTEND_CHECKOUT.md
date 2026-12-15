@@ -95,7 +95,7 @@ describe entrega y pago.
 | `cashAmount + transferAmount` debe igualar el total del carrito | 400 `PAYMENT_AMOUNTS_MISMATCH` |
 | El método de pago tiene que estar habilitado para **este tenant** | 400 `PAYMENT_METHOD_NOT_ENABLED` |
 | La forma de entrega tiene que estar habilitada para **este tenant** | 400 `FULFILLMENT_METHOD_NOT_ENABLED` |
-| `MERCADOPAGO` solo si `GET /store/config` trae `mercadoPagoCheckout: true` | 409 `MERCADOPAGO_ACCOUNT_NOT_CONNECTED` |
+| `MERCADOPAGO` solo si `GET /store/config` trae `mercadoPagoCheckout: true` | 409 `MERCADOPAGO_ACCOUNT_NOT_CONNECTED` sin cuenta, 400 `PAYMENT_METHOD_NOT_ENABLED` con el cobro apagado |
 | `cashChangeFor` solo con `CASH` o `MIXED` | 400 (Zod) |
 
 > [!important] No hardcodees los métodos (2026-07-29)
@@ -280,7 +280,7 @@ storefront no lo recibe.
 ## Pagar con Mercado Pago (2026-12-10)
 
 Se ofrece cuando `GET /store/config` trae `mercadoPagoCheckout: true`: el comercio conectó su
-cuenta y la plata entra directo a ella. No sale en `paymentMethodsEnabled`.
+cuenta, activó el cobro online y la plata entra directo a ella. No sale en `paymentMethodsEnabled`.
 
 1. `POST /store/orders` con `paymentMethod: "MERCADOPAGO"`. La respuesta trae `tracking.token`, como
    cualquier pedido de la tienda.

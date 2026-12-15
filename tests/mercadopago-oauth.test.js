@@ -46,6 +46,7 @@ beforeAll(async () => {
     mercadoPagoUserId: null,
     mercadoPagoRefreshToken: null,
     mercadoPagoTokenExpiresAt: null,
+    mercadoPagoCheckoutEnabled: false,
   });
   admin = shopco.users.find((u) => u.role === "ADMIN");
 });
@@ -91,6 +92,9 @@ function tokens(overrides = {}) {
   };
 }
 
+const patchConfig = (body) =>
+  request(app).patch(`/tenant-config/${shopco.id}`).set("Cookie", cookieFor(admin)).send(body);
+
 describe("conectar Mercado Pago", () => {
   it("el link lleva la app de la plataforma, la vuelta al backend y un state", async () => {
     const res = await connect();
@@ -103,7 +107,7 @@ describe("conectar Mercado Pago", () => {
     expect(url.searchParams.get("state")).toBeTruthy();
   });
 
-  it("la vuelta canjea el código, guarda los tokens cifrados y la tienda ofrece pagar online", async () => {
+  it("la vuelta canjea el código, guarda los tokens cifrados y el cobro online espera a que lo activen", async () => {
     const state = await stateFromConnect();
     exchangeMock.mockResolvedValue(tokens());
 
@@ -118,8 +122,33 @@ describe("conectar Mercado Pago", () => {
     expect(config.mercadoPagoUserId).toBe("888000111");
     expect(config.mercadoPagoTokenExpiresAt).toBeInstanceOf(Date);
 
-    const store = await request(app).get("/store/config").set("X-Tenant-Slug", "shopco");
-    expect(store.body.mercadoPagoCheckout).toBe(true);
+    const offersCheckout = async () =>
+      (await request(app).get("/store/config").set("X-Tenant-Slug", "shopco")).body.mercadoPagoCheckout;
+    expect(await offersCheckout()).toBe(false);
+
+    const enabled = await patchConfig({ mercadoPagoCheckoutEnabled: true });
+    expect(enabled.status, JSON.stringify(enabled.body)).toBe(200);
+    expect(enabled.body.config.mercadoPagoCheckoutEnabled).toBe(true);
+    expect(await offersCheckout()).toBe(true);
+  });
+
+  it("desconectar apaga el cobro online y sin cuenta no se puede activar", async () => {
+    await prisma.tenantConfig.update({
+      where: { tenantId: shopco.id },
+      data: {
+        mercadoPagoAccessToken: encryptSecret("APP_USR-oauth-access"),
+        mercadoPagoUserId: "888000111",
+        mercadoPagoCheckoutEnabled: true,
+      },
+    });
+
+    const off = await patchConfig({ mercadoPagoAccessToken: null });
+    expect(off.status, JSON.stringify(off.body)).toBe(200);
+    expect(off.body.config.mercadoPagoCheckoutEnabled).toBe(false);
+
+    const res = await patchConfig({ mercadoPagoCheckoutEnabled: true });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("MERCADOPAGO_ACCOUNT_NOT_CONNECTED");
   });
 
   it("un state adulterado no conecta nada", async () => {

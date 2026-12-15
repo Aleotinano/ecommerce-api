@@ -24,6 +24,10 @@ corrigen a mano: el borrador sale de los commits.
   registra la orden `BOT` recién cuando el cliente confirma. `GET /orders` suma
   `creationContext` (la charla) para el panel. Simulador local: `pnpm bot:chat <slug>`.
 
+- **Cobro online con interruptor**: `mercadoPagoCheckoutEnabled` en la config, editable por el
+  comercio. Conectar la cuenta ya no alcanza para que la tienda ofrezca Mercado Pago; quien ya
+  tenía una conectada queda activado por la migración.
+
 ### Arreglos
 
 - **Envíos de WhatsApp**: el número de prueba de Meta ya le contesta a los móviles argentinos, que
@@ -44,6 +48,10 @@ corrigen a mano: el borrador sale de los commits.
 - `APP_URL` y `STORE_APP_URL` tienen que estar en el `.env` de producción **antes** de
   desplegar: sin `APP_URL` el link del panel cae a la API y da 404, y sin
   `STORE_APP_URL` los emails y la vuelta de Mercado Pago apuntan a `localhost`.
+- El interruptor de cobro online necesita el panel nuevo: si sale solo el backend, quien conecte
+  una cuenta no tiene dónde activarlo. La config cacheada en Redis (10 min) todavía no trae el
+  campo, así que hay que borrar las claves `t<tenantId>:config` al terminar el deploy o la tienda
+  deja de ofrecer Mercado Pago hasta que venzan.
 
 ## [1.0.1] — 2026-12-10
 

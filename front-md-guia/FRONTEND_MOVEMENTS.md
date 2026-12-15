@@ -62,7 +62,14 @@ misma cuenta; no es un error. Sin cuenta conectada es `409 MERCADOPAGO_ACCOUNT_N
 
 - El token **nunca vuelve** en el GET. Lo que vuelve es **`mercadoPagoUserId`**: si no es null, la cuenta
   está conectada. Mostrá "Cuenta conectada" y un botón "Desconectar".
-- Desconectar: `{ "mercadoPagoAccessToken": null }`.
+- Desconectar: `{ "mercadoPagoAccessToken": null }`. También apaga el cobro online.
+
+### Cobrar online
+
+`PATCH /tenant-config/:tenantId` con `{ "mercadoPagoCheckoutEnabled": true | false }`. Nace apagado:
+conectar la cuenta no alcanza para que la tienda ofrezca Mercado Pago. El valor vuelve en el GET.
+Prenderlo sin cuenta es `409 MERCADOPAGO_ACCOUNT_NOT_CONNECTED`. Apagarlo no afecta a los pedidos que ya
+eligieron Mercado Pago: se pueden seguir pagando.
 
 ## 2. La bandeja
 
