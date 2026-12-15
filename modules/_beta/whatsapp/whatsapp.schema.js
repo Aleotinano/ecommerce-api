@@ -90,3 +90,33 @@ export function extractIgnoredTypes(payload) {
   }
   return types;
 }
+
+/**
+ * Estados de entrega de los mensajes que mandamos (sent, delivered, read, failed).
+ * Meta contesta 200 al envio aunque despues no lo entregue: el motivo llega aca.
+ * @param {unknown} payload
+ * @returns {Array<{ status: string, wamid: string|null, errors: Array<{ code: number, title?: string, details?: string }> }>}
+ */
+export function extractStatuses(payload) {
+  const parsed = whatsappWebhookBody.safeParse(payload);
+  if (!parsed.success) return [];
+
+  const out = [];
+  for (const entry of parsed.data.entry ?? []) {
+    for (const change of entry?.changes ?? []) {
+      for (const item of change?.value?.statuses ?? []) {
+        if (!item?.status) continue;
+        out.push({
+          status: item.status,
+          wamid: item.id ?? null,
+          errors: (item.errors ?? []).map((e) => ({
+            code: e?.code,
+            title: e?.title,
+            details: e?.error_data?.details,
+          })),
+        });
+      }
+    }
+  }
+  return out;
+}

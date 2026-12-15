@@ -17,6 +17,7 @@ import { isValidSignature } from "./signature.js";
 import {
   extractTextMessages,
   extractIgnoredTypes,
+  extractStatuses,
 } from "./whatsapp.schema.js";
 import { WhatsappModel } from "./index.js";
 
@@ -83,6 +84,11 @@ export class WhatsappWebhookController {
           { types: ignored },
           "mensajes no-texto ignorados (v1 solo texto)",
         );
+      }
+
+      for (const { status, wamid, errors } of extractStatuses(req.body)) {
+        if (status === "failed") log.error({ wamid, errors }, "Meta no entrego el mensaje");
+        else log.debug({ wamid, status }, "estado de entrega");
       }
 
       const messages = extractTextMessages(req.body);

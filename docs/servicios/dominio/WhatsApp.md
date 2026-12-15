@@ -61,6 +61,11 @@ Estado conversacional en **Redis** (no en DB), scopeado por tenant + `wa_id`:
   global). Un token corrupto no rompe el envío: se loguea y cae al de env.
 - **v1 solo texto.** `extractTextMessages` filtra; los demás tipos (imagen, audio, status, reactions)
   se ignoran y se loguean (`extractIgnoredTypes`).
+- **Aceptado no es entregado.** Meta responde 200 al envío y el motivo de una entrega fallida llega
+  después por el webhook (`statuses`). `extractStatuses` lo loguea como `Meta no entrego el mensaje`.
+- **Móviles argentinos y número de prueba.** El `wa_id` llega como `549…`, pero la lista de autorizados
+  lo guarda con el 15 (`54` + característica + `15` + abonado). Ante el error 131030 `sendTextMessage`
+  reintenta una vez con esa forma.
 - **Módulo opcional.** Si faltan `WHATSAPP_APP_SECRET` o `WHATSAPP_ACCESS_TOKEN`, el webhook responde
   200 sin procesar y la app arranca igual (todas las env de WhatsApp son opcionales).
 
