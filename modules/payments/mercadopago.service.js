@@ -89,11 +89,11 @@ export const MercadoPagoModel = {
 
     const config = await prisma.tenantConfig.findUnique({
       where: { tenantId },
-      select: { orderExpiryHours: true },
+      select: { orderExpiryHours: true, workDays: true },
     });
     const now = new Date();
     const expiresAt =
-      orderExpiresAt({ ...order, payments }, config?.orderExpiryHours) ??
+      orderExpiresAt({ ...order, payments }, config) ??
       new Date(now.getTime() + LINK_HOURS * 60 * 60 * 1000);
 
     // Ya venció y el cron todavía no pasó: cobrarlo ahora es cobrar algo que se cancela

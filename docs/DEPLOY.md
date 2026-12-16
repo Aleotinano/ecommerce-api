@@ -769,7 +769,9 @@ cada corrida. Para probar a mano sin escribir nada, agregá
 
 Los pedidos de la tienda que nadie acepta se cancelan solos pasado el
 vencimiento del tenant (`TenantConfig.orderExpiryHours`, 24 h por defecto, editable
-desde el panel). No se tocan los que ya tienen algún cobro anotado. Va en el mismo
+desde el panel). Las horas no corren los
+días que el comercio no trabaja (`TenantConfig.workDays`). No se tocan los que ya tienen algún
+cobro anotado o un comprobante cargado. Va en el mismo
 crontab, cada 15 minutos:
 
 ```cron

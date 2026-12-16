@@ -8,6 +8,7 @@ import prisma from "../shared/infra/prisma.js";
 import { app } from "../app.js";
 import { seedTenants, seedTenantConfig, cookieFor } from "./helpers.js";
 import { expireStaleOrders } from "../modules/orders/use-cases/expire.js";
+import { expiryDate } from "../modules/orders/lib/expiry.js";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -54,6 +55,34 @@ async function guestOrder(slug, tenantId, { hoursAgo }) {
 }
 
 const statusOf = async (id) => (await prisma.order.findUnique({ where: { id } })).status;
+
+describe("expiryDate", () => {
+  const mondayToSaturday = [1, 2, 3, 4, 5, 6];
+  const saturdayNight = new Date("2026-12-19T20:00:00-03:00");
+
+  it("trabajando todos los días son horas corridas", () => {
+    expect(expiryDate(saturdayNight, { orderExpiryHours: 24 })).toEqual(
+      new Date("2026-12-20T20:00:00-03:00")
+    );
+    expect(expiryDate(saturdayNight, null)).toEqual(new Date("2026-12-20T20:00:00-03:00"));
+    expect(expiryDate(saturdayNight, { workDays: [] })).toEqual(
+      new Date("2026-12-20T20:00:00-03:00")
+    );
+  });
+
+  it("las horas de un día sin trabajo no corren", () => {
+    expect(
+      expiryDate(saturdayNight, { orderExpiryHours: 24, workDays: mondayToSaturday })
+    ).toEqual(new Date("2026-12-21T20:00:00-03:00"));
+  });
+
+  it("un pedido hecho en un día cerrado empieza a contar al abrir", () => {
+    const sunday = new Date("2026-12-20T15:00:00-03:00");
+    expect(expiryDate(sunday, { orderExpiryHours: 12, workDays: mondayToSaturday })).toEqual(
+      new Date("2026-12-21T12:00:00-03:00")
+    );
+  });
+});
 
 describe("vencimiento de pedidos sin aceptar", () => {
   it("cancela lo vencido con trigger AUTO y deja lo demás", async () => {
@@ -107,6 +136,29 @@ describe("vencimiento de pedidos sin aceptar", () => {
     await expireStaleOrders();
 
     expect(await statusOf(id)).toBe("CANCELLED");
+  });
+
+  it("no vence mientras el local está cerrado", async () => {
+    const id = await guestOrder("acme", acme.id, { hoursAgo: 0 });
+    await prisma.order.update({
+      where: { id },
+      data: { createdAt: new Date("2026-12-19T20:00:00-03:00") },
+    });
+    await prisma.tenantConfig.update({
+      where: { tenantId: acme.id },
+      data: { workDays: [1, 2, 3, 4, 5, 6] },
+    });
+
+    const closed = await expireStaleOrders({ now: new Date("2026-12-20T21:00:00-03:00") });
+    expect(closed.expired).not.toContain(id);
+
+    const open = await expireStaleOrders({ now: new Date("2026-12-21T20:00:00-03:00") });
+    expect(open.expired).toContain(id);
+
+    await prisma.tenantConfig.update({
+      where: { tenantId: acme.id },
+      data: { workDays: [0, 1, 2, 3, 4, 5, 6] },
+    });
   });
 });
 

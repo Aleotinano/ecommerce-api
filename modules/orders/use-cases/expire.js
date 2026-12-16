@@ -4,7 +4,7 @@
  */
 import prisma from "../../../shared/infra/prisma.js";
 import { logger } from "../../../shared/infra/logger.js";
-import { DEFAULT_EXPIRY_HOURS, EXPIRABLE_ORIGINS } from "../lib/expiry.js";
+import { DEFAULT_EXPIRY_HOURS, EXPIRABLE_ORIGINS, expiryDate } from "../lib/expiry.js";
 import { updateOrderStatus } from "./update-status.js";
 
 const log = logger.child({ module: "expire-orders" });
@@ -12,7 +12,8 @@ const log = logger.child({ module: "expire-orders" });
 /**
  * Cancela los pedidos en `NEW`, sin aceptar y sin ningún cobro, que superaron el
  * vencimiento de su tenant. Uno con plata anotada no se toca: cancelarlo dejaría
- * un cobro sin devolver que nadie va a ver.
+ * un cobro sin devolver que nadie va a ver. Uno con un comprobante sin confirmar
+ * tampoco: es plata que quizás entró y que falta mirar.
  *
  * Idempotente: una segunda corrida no encuentra nada que ya haya cancelado.
  *
@@ -31,20 +32,20 @@ export async function expireStaleOrders({ now = new Date(), dryRun = false } = {
       reviewedById: null,
       createdAt: { lt: new Date(now.getTime() - 60 * 60 * 1000) },
       payments: { none: {} },
+      receipts: { none: { deletedAt: null } },
     },
     select: {
       id: true,
       tenantId: true,
       createdAt: true,
-      tenant: { select: { config: { select: { orderExpiryHours: true } } } },
+      tenant: { select: { config: { select: { orderExpiryHours: true, workDays: true } } } },
     },
     orderBy: { createdAt: "asc" },
   });
 
-  const stale = candidates.filter((order) => {
-    const hours = order.tenant.config?.orderExpiryHours ?? DEFAULT_EXPIRY_HOURS;
-    return now.getTime() - order.createdAt.getTime() >= hours * 60 * 60 * 1000;
-  });
+  const stale = candidates.filter(
+    (order) => expiryDate(order.createdAt, order.tenant.config) <= now
+  );
 
   if (dryRun) return { found: stale.length, expired: [], failed: [] };
 
