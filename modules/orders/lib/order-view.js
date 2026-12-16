@@ -12,6 +12,7 @@ import { lineSubtotal, roundMoney } from "../../../shared/domain/price.js";
 import { DEFAULT_SALE_UNIT, saleUnitLabel, saleUnitStep } from "../../../shared/domain/sale-unit.js";
 import { logger } from "../../../shared/infra/logger.js";
 import { serviceBookingOf } from "../../../shared/domain/service-booking.js";
+import { estimatedReadyOf, prepTimeOf } from "../../../shared/domain/prep-time.js";
 
 const log = logger.child({ module: "orders-view" });
 
@@ -59,6 +60,12 @@ export function deliveryOf(order) {
     courierSettlementId: order.courierSettlementId,
     collect: deliveryState ? collectionOf(order) : null,
   };
+}
+
+// Lo que se le prometió al cliente: la duración que vio al comprar y, desde que el
+// local lo acepta, para cuándo va a estar listo.
+export function readyOf(order) {
+  return { prepTime: prepTimeOf(order), estimatedReady: estimatedReadyOf(order) };
 }
 
 // Cómo se entrega y cómo se paga: el mismo bloque va en casi todas las
@@ -202,6 +209,7 @@ export function customerOrderView(order) {
     status: order.status,
     paymentStatus: order.paymentStatus,
     ...fulfillment,
+    ...readyOf(order),
     transferConfirmedAt: order.transferConfirmedAt,
     // La seña completa: sin los tres campos, un consumidor del detalle no tiene
     // forma de saber que la orden la lleva ni si está confirmada.

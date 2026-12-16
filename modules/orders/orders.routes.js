@@ -9,6 +9,7 @@ import { PERMISSIONS } from "../auth/lib/permissions.js";
 import { validate } from "../../shared/middleware/validate.js";
 import {
   orderStatus,
+  orderEstimatedReady,
   orderQuery,
   orderReview,
   orderDispatch,
@@ -39,6 +40,7 @@ const validation = {
   id: validate({ params: validateId }),
   create: validate({ body: orderCreate }),
   update: validate({ body: orderStatus }),
+  estimatedReady: validate({ body: orderEstimatedReady }),
   review: validate({ body: orderReview }),
   dispatch: validate({ body: orderDispatch }),
   deliveryFailed: validate({ body: orderDeliveryFailed }),
@@ -134,6 +136,16 @@ ordersRouter.patch(
   validation.id,
   validation.update,
   OrderController.update
+);
+
+// Corregir para cuándo va a estar listo. Ruta propia porque no es un cambio de estado.
+ordersRouter.patch(
+  "/:id/estimated-ready",
+  verifyToken,
+  orders,
+  validation.id,
+  validation.estimatedReady,
+  OrderController.updateEstimatedReady
 );
 
 // Revisar/validar un pedido (procedencia BOT) — corrección inline opcional

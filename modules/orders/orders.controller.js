@@ -4,6 +4,7 @@ import { getStatusMeta } from "./lib/statuses.js";
 import { sendXlsx } from "../../shared/utils/xlsx.js";
 import { lineSubtotal } from "../../shared/domain/price.js";
 import { serviceBookingOf } from "../../shared/domain/service-booking.js";
+import { estimateReady, prepTimeOf } from "../../shared/domain/prep-time.js";
 import {
   buildCourierWhatsappBlock,
   buildWhatsappBlock,
@@ -11,6 +12,7 @@ import {
   customerOrderView,
   deliveryOf,
   fulfillmentOf,
+  readyOf,
   saleUnitOf,
   stateOf,
 } from "./lib/order-view.js";
@@ -92,6 +94,7 @@ export class OrderController {
           status: order.status,
           paymentStatus: order.paymentStatus,
           ...fulfillmentOf(order),
+          ...readyOf(order),
           total: order.total,
           createdAt: order.createdAt,
           productos: order.orderItems.map((item) => ({
@@ -142,6 +145,7 @@ export class OrderController {
         id: order.id,
         status: order.status,
         paymentStatus: order.paymentStatus,
+        ...readyOf(order),
         total: order.total,
         createdAt: order.createdAt,
         productos: order.orderItems.map((item) => ({
@@ -177,6 +181,7 @@ export class OrderController {
         limit,
         offset,
       });
+      const workDays = await OrderModel.getWorkDays({ tenantId: req.tenantId });
 
       const formattedOrders = orders.map((order) => ({
         id: order.id,
@@ -202,6 +207,11 @@ export class OrderController {
         status: order.status,
         paymentStatus: order.paymentStatus,
         ...fulfillmentOf(order),
+        ...readyOf(order),
+        // Lo que el panel propone al preparar: quien lo acepta ve la fecha antes de
+        // prometerla.
+        suggestedReady:
+          order.status === "NEW" ? estimateReady(prepTimeOf(order), { workDays }) : null,
         ...stateOf(order),
         courier: order.courier
           ? { id: order.courier.id, name: order.courier.name }
@@ -362,7 +372,7 @@ export class OrderController {
   static async update(req, res, next) {
     try {
       const { id: orderId } = req.params;
-      const { status, note } = req.body;
+      const { status, note, estimatedReady } = req.body;
 
       const order = await OrderModel.updateOrderStatus({
         tenantId: req.tenantId,
@@ -370,6 +380,7 @@ export class OrderController {
         status,
         changedById: req.user.id,
         note,
+        estimatedReady,
       });
 
       return res.json({
@@ -382,8 +393,26 @@ export class OrderController {
           paymentStatus: order.paymentStatus,
           total: order.total,
           ...stateOf(order),
+          ...readyOf(order),
           updatedAt: order.updatedAt,
         },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async updateEstimatedReady(req, res, next) {
+    try {
+      const order = await OrderModel.updateEstimatedReady({
+        tenantId: req.tenantId,
+        orderId: req.params.id,
+        estimatedReady: req.body.estimatedReady,
+      });
+
+      return res.json({
+        message: "Fecha actualizada",
+        order: { id: order.id, ...readyOf(order), updatedAt: order.updatedAt },
       });
     } catch (error) {
       next(error);

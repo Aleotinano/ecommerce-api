@@ -114,6 +114,8 @@ export class ProductController {
         comboCategoryOptions,
         serviceRecipient,
         serviceRecipientLabel,
+        prepTimeValue,
+        prepTimeUnit,
       } = req.body;
 
       if (uploadedFile) {
@@ -142,6 +144,8 @@ export class ProductController {
         comboCategoryOptions,
         serviceRecipient,
         serviceRecipientLabel,
+        prepTimeValue,
+        prepTimeUnit,
       });
 
       return res.status(201).json({
@@ -186,6 +190,8 @@ export class ProductController {
         comboCategoryOptions,
         serviceRecipient,
         serviceRecipientLabel,
+        prepTimeValue,
+        prepTimeUnit,
       } = req.body;
 
       const imageData = {};
@@ -222,6 +228,8 @@ export class ProductController {
           comboCategoryOptions,
           serviceRecipient,
           serviceRecipientLabel,
+          prepTimeValue,
+          prepTimeUnit,
           ...imageData,
         }
       );

@@ -95,6 +95,9 @@ const STOREFRONT_FIELDS = [
   "depositPercentage",
   "deliveryPricingEnabled",
   "deliveryFreeFrom",
+  "prepTimeValue",
+  "prepTimeUnit",
+  "workDays",
 ];
 
 /**

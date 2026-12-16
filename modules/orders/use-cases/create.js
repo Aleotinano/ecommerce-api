@@ -12,6 +12,7 @@ import { expectedByChannel } from "../lib/state.js";
 import { orderItemsInclude } from "../lib/query.js";
 import { priceItems, insertOrderItems } from "../lib/pricing.js";
 import { serviceBookingOf } from "../../../shared/domain/service-booking.js";
+import { loadPrepTime } from "../lib/prep-time.js";
 import { assertMethodEnabled, resolveContactPhone } from "../lib/guards.js";
 import {
   DELIVERY_CONFIG_SELECT,
@@ -123,6 +124,8 @@ export async function create({
         fulfillmentMethodsEnabled: true,
         depositEnabled: true,
         depositPercentage: true,
+        prepTimeValue: true,
+        prepTimeUnit: true,
         mercadoPagoUserId: true,
         mercadoPagoCheckoutEnabled: true,
         // Envío por escalones de distancia. Mismo round-trip, sin query nueva.
@@ -331,6 +334,8 @@ export async function create({
     // persiste el hash; el token en claro sale una sola vez, más abajo.
     const tracking = origin === "STORE" ? generateOrderTrackingToken() : null;
 
+    const prepTime = await loadPrepTime(tx, tenantId, pricedItems, config);
+
     const order = await tx.order.create({
       data: {
         tenantId,
@@ -356,6 +361,8 @@ export async function create({
         // cuando la hizo.
         contactPhone: resolvedPhone,
         contactName: resolvedName,
+        prepTimeValue: prepTime?.value ?? null,
+        prepTimeUnit: prepTime?.unit ?? null,
         // Snapshot pactado, igual que en `createDraft`: no se recalcula después
         // desde TenantConfig, así que cambiar el porcentaje no altera órdenes ya
         // tomadas.

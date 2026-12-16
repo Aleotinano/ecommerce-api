@@ -31,8 +31,10 @@ import {
   getStatusCounts,
   getUserOrderById,
   getUserOrders,
+  getWorkDays,
 } from "./use-cases/reads.js";
 import { updateOrderStatus } from "./use-cases/update-status.js";
+import { updateEstimatedReady } from "./use-cases/estimated-ready.js";
 import { reviewOrder } from "./use-cases/review.js";
 import {
   confirmDeposit,
@@ -70,10 +72,12 @@ export const OrderModel = {
   getOrdersForExport,
   exportOrders,
   getStatusCounts,
+  getWorkDays,
   previewCartTotal,
 
   // Ciclo de vida
   updateOrderStatus,
+  updateEstimatedReady,
   reviewOrder,
   dispatchOrder,
 

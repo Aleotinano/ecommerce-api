@@ -2,6 +2,8 @@ import { CartModel } from "./cart.service.js";
 import { getProductPrice, resolveProductStock } from "../../shared/domain/price.js";
 import { DEFAULT_SALE_UNIT, saleUnitLabel, saleUnitStep } from "../../shared/domain/sale-unit.js";
 import { serviceBookingOf } from "../../shared/domain/service-booking.js";
+import prisma from "../../shared/infra/prisma.js";
+import { loadPrepTime } from "../orders/lib/prep-time.js";
 import { priceCartItems } from "../orders/use-cases/preview.js";
 
 // Solo lo monta /store/cart: `resolveCartOwner` deja el dueño (cliente o invitado).
@@ -54,6 +56,17 @@ export class CartController {
       const { userId, guestId } = resolveOwner(req);
       const cart = await CartModel.getCart({ tenantId: req.tenantId, userId, guestId });
       const { priced, checkoutError } = await priceForDisplay(req.tenantId, cart.items);
+      const prepTime = priced?.pricedItems.length
+        ? await loadPrepTime(
+            prisma,
+            req.tenantId,
+            priced.pricedItems,
+            await prisma.tenantConfig.findUnique({
+              where: { tenantId: req.tenantId },
+              select: { prepTimeValue: true, prepTimeUnit: true },
+            })
+          )
+        : null;
 
       return res.json({
         message: "Tu carrito de compras",
@@ -65,6 +78,8 @@ export class CartController {
         // el motivo viene en `checkoutError`.
         total: priced?.total ?? null,
         checkoutError,
+        // En cuánto estaría listo. `null` = a algún producto le falta el dato.
+        prepTime,
         products: cart.items.map((item, index) => {
           const line = priced?.pricedItems[index];
           const originalPrice = line?.originalPrice ?? getProductPrice(item.variant, item.product);

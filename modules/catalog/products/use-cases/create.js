@@ -31,6 +31,8 @@ export async function create({
   comboCategoryOptions = [],
   serviceRecipient,
   serviceRecipientLabel,
+  prepTimeValue,
+  prepTimeUnit,
 }) {
   await ensureCategoryFitsProduct(tenantId, categoryId, type);
 
@@ -103,6 +105,8 @@ export async function create({
     // DIRECTO: no le pide al cliente nada que el local no haya decidido pedir.
     serviceRecipient: type === "SERVICIO" ? serviceRecipient ?? "DIRECTO" : null,
     serviceRecipientLabel: type === "SERVICIO" ? serviceRecipientLabel ?? null : null,
+    prepTimeValue: prepTimeValue ?? null,
+    prepTimeUnit: prepTimeUnit ?? null,
   };
 
   // Transacción porque los miembros explícitos de cada regla de categoría

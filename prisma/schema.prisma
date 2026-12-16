@@ -232,6 +232,14 @@ model TenantConfig {
   // es su tiempo de respuesta, y un pedido que nadie miró no retiene stock.
   orderExpiryHours Int @default(24)
 
+  // Cuánto tarda el local en tener listo un pedido. null = no lo dijo y la tienda no
+  // promete nada; 0 = en el momento. Un producto puede pisarlo con el suyo. Los dos
+  // campos van juntos (CHECK en la migración).
+  prepTimeValue Int?
+  prepTimeUnit  PrepTimeUnit?
+  // Días de la semana en que se trabaja (0 = domingo, como Date.getDay()).
+  workDays      Int[]         @default([0, 1, 2, 3, 4, 5, 6])
+
   // WhatsApp Business: el `phone_number_id` del numero de la marca (Meta Graph
   // API). Identifica al tenant cuando llega un mensaje por el webhook de WhatsApp.
   whatsappPhoneNumberId String? @unique
@@ -575,6 +583,14 @@ enum SaleUnit {
   METER
 }
 
+// En qué se mide el tiempo de producción. DAYS son días de trabajo del comercio
+// (`TenantConfig.workDays`), no de 24 horas.
+enum PrepTimeUnit {
+  MINUTES
+  HOURS
+  DAYS
+}
+
 model Product {
   id                 Int                 @id @default(autoincrement())
   tenantId           Int
@@ -606,6 +622,10 @@ model Product {
   // UNIT (se vende de a uno, su precio es fijo por combo): lo rechaza el Zod, lo fuerza
   // ProductModel y lo garantiza un CHECK que vive solo en el SQL de esa migración.
   saleUnit SaleUnit @default(UNIT)
+
+  // Tiempo de producción propio; null = el general del comercio (`TenantConfig`).
+  prepTimeValue Int?
+  prepTimeUnit  PrepTimeUnit?
 
   // Combos: producto compuesto de otros productos, el cliente elige la selección
   // dentro del whitelist de `comboOptions` respetando comboMinItems/comboMaxItems
@@ -975,6 +995,15 @@ model Order {
   contactName  String?
   reviewedById Int?
   reviewedAt   DateTime?
+
+  // Tiempo de producción que el cliente vio al comprar: snapshot, no se recalcula si
+  // después cambia la config. null = no se le prometió ninguno.
+  prepTimeValue      Int?
+  prepTimeUnit       PrepTimeUnit?
+  // Para cuándo va a estar LISTO (no entregado). Se fija al pasar a PROCESSING, que es
+  // cuando el local lo acepta. Sin hora = solo se prometió el día.
+  estimatedReadyDate DateTime?     @db.Date
+  estimatedReadyTime String?
 
   // Seña / depósito: comportamiento opcional por tenant (TenantConfig.depositEnabled).
   // depositAmount es snapshot pactado al crear; NO se recalcula desde TenantConfig.

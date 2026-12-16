@@ -3,6 +3,7 @@ import { createVariant } from "./variants.schema.js";
 import { SUGGESTION_ANGLES } from "../../_beta/content-suggestions/content-suggestions.schema.js";
 // Módulo PURO (sin DB ni red): importarlo desde un schema no arrastra nada.
 import { SALE_UNITS } from "../../../shared/domain/sale-unit.js";
+import { prepTimeFields, prepTimeTogether } from "../../../shared/schemas/prep-time.schema.js";
 
 // Tope de la descripción de un producto. 600 y no 400 porque hay cartas que meten la
 // ficha nutricional dentro de la descripción (Punto Healthy: "PROTEÍNA 24G | GRASA 3G
@@ -208,7 +209,9 @@ export const createProduct = z
     comboOptions: z.array(comboOption).optional().default([]),
     comboCategoryOptions: z.array(comboCategoryOption).optional().default([]),
     ...serviceFields,
+    ...prepTimeFields,
   })
+  .superRefine(prepTimeTogether)
   .superRefine((data, ctx) => {
     if (data.type !== "SERVICIO") {
       rejectServiceFields(data, ctx);
@@ -365,11 +368,13 @@ export const updateProduct = z
     // Servicios: si el producto no es (ni pasa a ser) SERVICIO, `ProductModel.edit`
     // los rechaza — acá no se sabe el tipo actual.
     ...serviceFields,
+    ...prepTimeFields,
   })
   // Sin `.refine` de "al menos un campo": el caso vacío (ni body ni imagen) ya lo
   // corta `requireBodyOrImage` en la ruta, y ese refine rechazaba los updates que
   // mandan SOLO una imagen (que viaja en req.files, no en req.body).
   .strip()
+  .superRefine(prepTimeTogether)
   // Solo valida cuando `type` viene explícito en el request (confirmando o
   // cambiando el tipo) — si se omite, la transición no aplica y la regla no
   // corresponde chequearla acá (el servicio ya sabe el tipo actual).

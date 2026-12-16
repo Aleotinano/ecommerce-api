@@ -12,6 +12,13 @@ corrigen a mano: el borrador sale de los commits.
 
 ### Novedades
 
+- **Tiempos de producción**: `TenantConfig.prepTimeValue/prepTimeUnit` (general) y
+  `Product.prepTimeValue/prepTimeUnit` (excepción, que el panel todavía no ofrece), en minutos, horas o días de trabajo
+  (`workDays`). `GET /store/cart` y los pedidos devuelven `prepTime`; al pasar a `PROCESSING` se
+  calcula `estimatedReady { date, time, late }`, que es cuándo está **listo**, no entregado. Se
+  puede mandar a mano en `PATCH /orders/:id` o corregir en `PATCH /orders/:id/estimated-ready`.
+  El listado del panel trae `suggestedReady` en los pedidos nuevos.
+
 - **Una tienda por subdominio**: `STORE_APP_URL` acepta `https://{slug}.midominio.com`.
   Los emails y la vuelta de Mercado Pago salen con la URL de cada comercio, y los
   subdominios entran por CORS solo a `/store` y `/order-statuses`, sin tocar `ORIGINS`.
@@ -54,6 +61,9 @@ corrigen a mano: el borrador sale de los commits.
 
 ### Deploy
 
+- Tiempos de producción: correr la migración `20261215200000_prep_time` y regenerar el cliente de
+  Prisma, y borrar las claves `t<tenantId>:config` de Redis al terminar. Va antes que el panel y la
+  tienda.
 - `APP_URL` y `STORE_APP_URL` tienen que estar en el `.env` de producción **antes** de
   desplegar: sin `APP_URL` el link del panel cae a la API y da 404, y sin
   `STORE_APP_URL` los emails y la vuelta de Mercado Pago apuntan a `localhost`.

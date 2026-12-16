@@ -276,6 +276,20 @@ export const orderCreate = z
   .superRefine(checkFulfillmentConsistency)
   .superRefine(checkCashChangeFor);
 
+// Para cuándo va a estar listo. Sin hora es una promesa de día, no un dato faltante.
+const estimatedReady = z
+  .object({
+    date: z.iso.date("La fecha debe ser YYYY-MM-DD"),
+    time: z
+      .string({ invalid_type_error: "La hora debe ser HH:MM (24 h)" })
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "La hora debe ser HH:MM (24 h)")
+      .nullable()
+      .default(null),
+  })
+  .nullable();
+
+export const orderEstimatedReady = z.object({ estimatedReady });
+
 export const orderStatus = z.object({
   status: z.enum(ORDER_STATUSES, {
     errorMap: () => ({
@@ -283,6 +297,10 @@ export const orderStatus = z.object({
     }),
   }),
   note: z.string().max(500, "La nota no puede superar 500 caracteres").optional(),
+  estimatedReady: estimatedReady.optional(),
+}).refine((data) => data.estimatedReady === undefined || data.status === "PROCESSING", {
+  message: "La fecha solo se manda al empezar a preparar el pedido",
+  path: ["estimatedReady"],
 });
 
 // Revisión admin: corrección inline opcional de cantidades, y — sobre todo

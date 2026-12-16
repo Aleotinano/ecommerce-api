@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { isHttpUrl } from "../../shared/utils/url.js";
+import { prepTimeFields, prepTimeTogether } from "../../shared/schemas/prep-time.schema.js";
 // El catálogo de estados es un módulo PURO (sin DB ni red), así que importarlo
 // desde un schema no arrastra nada. Es la misma fuente que sirve
 // `GET /order-statuses`, que es contra lo que el panel arma el formulario de SLA.
@@ -535,6 +536,14 @@ const updateTenantConfigObject = z
       .min(1, "El vencimiento tiene que ser de al menos 1 hora")
       .max(720, "El vencimiento no puede pasar de 720 horas (30 días)")
       .optional(),
+
+    ...prepTimeFields,
+
+    workDays: z
+      .array(z.number().int().min(0).max(6), { error: () => "Los días deben ser una lista" })
+      .min(1, "Marcá al menos un día de trabajo")
+      .transform((days) => [...new Set(days)].sort((a, b) => a - b))
+      .optional(),
   });
 
 export const updateTenantConfig = updateTenantConfigObject
@@ -563,6 +572,7 @@ export const updateTenantConfig = updateTenantConfigObject
   })
   .superRefine(cloudinaryCredentialsTogether)
   .superRefine(deliveryOriginTogether)
+  .superRefine(prepTimeTogether)
   .refine((data) => Object.values(data).some((value) => value !== undefined), {
     message: "No hay cambios para actualizar",
   });

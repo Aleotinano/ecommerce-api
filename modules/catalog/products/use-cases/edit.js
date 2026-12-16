@@ -32,6 +32,8 @@ export async function edit(
     comboCategoryOptions,
     serviceRecipient,
     serviceRecipientLabel,
+    prepTimeValue,
+    prepTimeUnit,
   }
 ) {
   const existing = await getByIdForManagement({ tenantId, id });
@@ -168,6 +170,8 @@ export async function edit(
           : undefined,
     serviceRecipientLabel:
       targetType === "SERVICIO" ? serviceRecipientLabel : isTypeChange ? null : undefined,
+    prepTimeValue,
+    prepTimeUnit,
   };
 
   const updateData = Object.fromEntries(

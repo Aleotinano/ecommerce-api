@@ -19,6 +19,9 @@ import { getStatusMeta } from "../lib/statuses.js";
 import { orderItemsInclude } from "../lib/query.js";
 import { completeOrderInTx } from "../lib/complete.js";
 import { sendStatusEmail } from "../lib/notify.js";
+import { estimateReady, prepTimeOf, readyColumns } from "../../../shared/domain/prep-time.js";
+import { assertReadyInFuture } from "./estimated-ready.js";
+import { getWorkDays } from "./reads.js";
 import { TENANT_NAME_SELECT, tenantDisplayName } from "../../tenants/lib/tenant-name.js";
 
 /**
@@ -33,6 +36,9 @@ import { TENANT_NAME_SELECT, tenantDisplayName } from "../../tenants/lib/tenant-
  *
  * @param {string} [p.trigger="MANUAL"] quién lo pidió, para el historial:
  *   MANUAL (una persona) o GATEWAY (el webhook de MercadoPago).
+ * @param {{ date: string, time: string|null }|null} [p.estimatedReady] para cuándo va a
+ *   estar listo, solo al pasar a PROCESSING. Sin mandarlo se calcula con el tiempo de
+ *   producción del pedido; `null` lo deja sin fecha.
  */
 export async function updateOrderStatus({
   tenantId,
@@ -42,7 +48,10 @@ export async function updateOrderStatus({
   changedById = null,
   note = null,
   trigger = "MANUAL",
+  estimatedReady,
 }) {
+  if (status === "PROCESSING") assertReadyInFuture(estimatedReady);
+
   const order = await prisma.order.findFirst({
     where: { id: orderId, tenantId },
     include: {
@@ -79,6 +88,12 @@ export async function updateOrderStatus({
     }
   }
   extraData = { ...extraData, ...acceptance };
+
+  if (status === "PROCESSING") {
+    const ready =
+      estimatedReady !== undefined ? estimatedReady : await defaultReady(tenantId, order);
+    extraData = { ...extraData, ...readyColumns(ready) };
+  }
 
   // La plata de una orden en reparto entra por la rendición del cadete, que es la
   // que sabe cuánto trajo en la mano. Completarla desde acá la metería en la caja
@@ -179,4 +194,11 @@ export async function updateOrderStatus({
   });
 
   return updated;
+}
+
+async function defaultReady(tenantId, order) {
+  const prepTime = prepTimeOf(order);
+  if (!prepTime) return null;
+
+  return estimateReady(prepTime, { workDays: await getWorkDays({ tenantId }) });
 }

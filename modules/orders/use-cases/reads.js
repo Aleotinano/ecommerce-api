@@ -24,6 +24,14 @@ async function boardTerminalSince(tenantId) {
   return isCashRegisterOn(config) ? null : startOfDay(new Date());
 }
 
+/** Los días de trabajo del comercio. `undefined` sin config: se trabaja todos. */
+export async function getWorkDays({ tenantId }) {
+  const config = await prisma.tenantConfig.findUnique({
+    where: { tenantId },
+    select: { workDays: true },
+  });
+  return config?.workDays;
+}
 
 export async function getAll({ tenantId, userId, status, limit = 10, offset = 0 }) {
   const where = { userId, tenantId };
