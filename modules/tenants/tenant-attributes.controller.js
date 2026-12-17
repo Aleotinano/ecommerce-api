@@ -15,19 +15,19 @@ export class TenantAttributeController {
     }
   }
 
-  static async setup(req, res, next) {
+  static async replace(req, res, next) {
     try {
       const { tenantId } = req.params;
       const { attributes } = req.body;
 
-      const created = await TenantAttributeModel.setup({
+      const saved = await TenantAttributeModel.replace({
         tenantId: parseInt(tenantId),
         attributes,
       });
 
-      res.status(201).json({
-        message: "Atributos definidos",
-        attributes: created,
+      res.json({
+        message: "Atributos guardados",
+        attributes: saved,
       });
     } catch (error) {
       next(error);

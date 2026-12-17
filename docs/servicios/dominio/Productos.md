@@ -51,8 +51,8 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
   qué forma tiene el producto. `SERVICIO` se sumó el 2026-10-01, ver [[Servicios]]; como un combo, es
   siempre `UNIT`. Colapsado desde los 3 valores originales (`UNIDAD`/`VARIANTE`/`COMBO`) — ver
   Deuda técnica.
-- **`ProductVariant`** — ver [[Variantes]]: `attributes: Json = {}` (atributos flexibles del catálogo
-  `TenantAttribute` del tenant, ej. `{"color":"#fff","talle":"M"}` o `{"sabor":"chocolate"}`),
+- **`ProductVariant`** — ver [[Variantes]]: `attributes: Json = {}` (atributos del catálogo
+  `TenantAttribute` que usa la categoría del producto, ej. `{"color":"#fff","talle":"M"}` o `{"sabor":"chocolate"}`),
   `price: Float` (NOT NULL), `stock: Int`, `sku` único por tenant, `isDefault` (la principal). Solo
   existen filas para productos `type = PRODUCTO`.
 
@@ -147,7 +147,7 @@ Fuente: `prisma/schema.prisma` (modelos `Product`, `ProductVariant`, enums `Prod
 | GET | `/:id` | Detalle (con variantes activas) | Usuario autenticado |
 | GET | `/:id/combo-options` | Whitelist del combo — ver [[Combos]] | Usuario autenticado |
 | POST | `/` | Crea producto (multipart, imagen opcional); `type` requerido | `ADMIN` / `STAFF` |
-| PATCH | `/:id/category` | Reasigna `categoryId` (incluye `null` para quitar) | `ADMIN` / `STAFF` |
+| PATCH | `/:id/category` | Reasigna `categoryId` (incluye `null` para quitar). Si deja de mostrar valores de atributos, `409 ATTRIBUTE_VALUES_WILL_HIDE` salvo `confirmHide: true` (igual en `PATCH /:id`); ver [[Variantes]] | `ADMIN` / `STAFF` |
 | PATCH | `/:id` | Edita campos + imagen; `requireBodyOrImage` exige al menos uno; `type` dispara transición | `ADMIN` / `STAFF` |
 | DELETE | `/:id` | Borra producto (cascade sobre variantes) + imagen de Cloudinary | `ADMIN` / `STAFF` |
 

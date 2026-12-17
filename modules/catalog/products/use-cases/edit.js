@@ -12,6 +12,10 @@ import {
 } from "../lib/combo-rules.js";
 import { buildVariantsWithSku, toVariantCreateData } from "../lib/variant-data.js";
 import { getByIdForManagement } from "./reads.js";
+import {
+  getAttributeKeysForCategory,
+  reconcileVariantAttributes,
+} from "../../categories/lib/attributes.js";
 
 export async function edit(
   { tenantId, id },
@@ -34,9 +38,24 @@ export async function edit(
     serviceRecipientLabel,
     prepTimeValue,
     prepTimeUnit,
+    confirmHide,
   }
 ) {
   const existing = await getByIdForManagement({ tenantId, id });
+  const targetCategoryId = categoryId !== undefined ? categoryId : existing.categoryId;
+  const isCategoryChange = targetCategoryId !== existing.categoryId;
+
+  if (isCategoryChange && !(Array.isArray(variants) && variants.length > 0)) {
+    await prisma.$transaction((tx) =>
+      reconcileVariantAttributes(tx, {
+        tenantId,
+        productIds: [id],
+        categoryFor: () => targetCategoryId,
+        confirmHide,
+        dryRun: true,
+      })
+    );
+  }
 
   const currentType = existing.type;
   const targetType = type ?? currentType;
@@ -133,6 +152,7 @@ export async function edit(
     }
     newVariants = await buildVariantsWithSku({
       tenantId,
+      allowedKeys: await getAttributeKeysForCategory(prisma, tenantId, targetCategoryId),
       productName: existing.name,
       variants: variants.map((variant) =>
         targetType === "SERVICIO" ? { ...variant, stock: 0 } : variant
@@ -271,6 +291,16 @@ export async function edit(
   const [result] = isTypeChange
     ? await prisma.$transaction([update, removeCartLinesBrokenByTypeChange(tenantId, id)])
     : [await update];
+
+  if (isCategoryChange) {
+    await prisma.$transaction((tx) =>
+      reconcileVariantAttributes(tx, { tenantId, productIds: [id], confirmHide: true })
+    );
+    result.variants = await prisma.productVariant.findMany({
+      where: { tenantId, productId: id, isActive: true },
+      orderBy: { id: "asc" },
+    });
+  }
 
   await invalidateProductsCache(tenantId);
   return result;

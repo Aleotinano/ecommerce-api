@@ -5,18 +5,18 @@
 // fuera de este catálogo, así que el admin no podría editar una variante.
 //   node prisma/punto-healthy/atributos.js
 //
-// Va por Prisma y no por `TenantAttributeModel.setup`: ese service es one-time y
-// devuelve 409 si el catálogo ya existe (cambiar keys después dejaría inconsistentes
-// las variantes ya escritas), lo que haría fallar la segunda corrida del seed. Acá se
-// hace upsert por (tenantId, key) — que es exactamente lo mismo mientras las keys no
-// cambien, y es lo único que este seed hace.
+// Va por upsert y no por `TenantAttributeModel.replace`: ese service quita los
+// atributos que no vienen en la lista, y este seed solo agrega o actualiza. Cada
+// categoría usa los atributos que cargan las variantes de sus productos en
+// ./catalogo.json.
 import "dotenv/config";
 import { pathToFileURL } from "node:url";
 
 import prisma from "../../shared/infra/prisma.js";
 import { closeRedis } from "../../shared/infra/redis.js";
 import { del, delPattern, tenantNs } from "../../shared/infra/cache.js";
-import { requireTenant } from "./categorias.js";
+import { loadCatalogo, requireTenant } from "./categorias.js";
+import { setCategoryAttributes } from "../../modules/catalog/categories/lib/attributes.js";
 
 // El orden es el de display y el de normalización de las keys en las variantes.
 const ATRIBUTOS = [
@@ -38,10 +38,35 @@ export async function seedPuntoHealthyAtributos() {
     });
   }
 
+  const keysByCategory = new Map();
+  for (const producto of loadCatalogo().productos) {
+    const keys = keysByCategory.get(producto.category) ?? new Set();
+    for (const variant of producto.variants ?? []) {
+      for (const key of Object.keys(variant.attributes ?? {})) keys.add(key);
+    }
+    keysByCategory.set(producto.category, keys);
+  }
+
+  for (const [name, keys] of keysByCategory) {
+    const category = await prisma.categories.findFirst({ where: { tenantId: tenant.id, name } });
+    if (!category) {
+      throw new Error(`Categoría "${name}" no encontrada para punto-healthy — corré antes ./categorias.js.`);
+    }
+    await prisma.$transaction((tx) =>
+      setCategoryAttributes(tx, {
+        tenantId: tenant.id,
+        categoryId: category.id,
+        attributeKeys: [...keys],
+        confirmHide: true,
+      })
+    );
+  }
+
   // Mismo par de invalidaciones que hace el service al escribir el catálogo: la
   // respuesta de atributos y el shape de opciones/filtros del storefront.
   await del(`${tenantNs(tenant.id)}:attrs`);
   await delPattern(`${tenantNs(tenant.id)}:prod:*`);
+  await delPattern(`${tenantNs(tenant.id)}:cat:*`);
 
   console.log(`  ${ATRIBUTOS.length} atributos: ${ATRIBUTOS.map((a) => a.label).join(", ")}`);
   return ATRIBUTOS;

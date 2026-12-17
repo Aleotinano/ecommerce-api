@@ -1,7 +1,7 @@
 ---
 tags: [servicio, dominio/categorias]
 estado: estable
-ultima-revision: 2026-10-01
+ultima-revision: 2026-12-17
 lado: backend
 ---
 
@@ -21,7 +21,8 @@ Fuente: `prisma/schema.prisma` (modelo `Categories`; nombre del archivo/servicio
   (self-relation `parent`/`children`, árbol de un tenant), `position` (`Int @default(0)`, agregado
   2026-07-20 — orden de display dentro de su nivel), `type` (`ProductType @default(PRODUCTO)`,
   agregado 2026-10-01 — qué tipo de producto agrupa). Relación `products: Product[]` y
-  `comboAllowedIn: ComboAllowedCategory[]` (ver [[Combos]]).
+  `comboAllowedIn: ComboAllowedCategory[]` (ver [[Combos]]) y `attributes: CategoryAttribute[]`
+  (2026-12-17: qué atributos de variante usan sus productos, ver [[Variantes]]).
 - Índice único `(tenantId, name)`.
 - **`type` reusa el enum `ProductType`** y no uno propio: un tipo de producto nuevo trae su
   categoría sin migrar dos enums, y así entró `SERVICIO` (ver [[Servicios]]). Existe para que las
@@ -70,6 +71,13 @@ Fuente: `prisma/schema.prisma` (modelo `Categories`; nombre del archivo/servicio
 - **`updateCategory` (schema) no exige "al menos un campo"** (`.strip()` sin refine) — lo corta
   `requireBodyOrImage` en la ruta, porque un update que solo manda imagen (sin JSON body) es válido y
   ese refine lo hubiera rechazado incorrectamente.
+- **Atributos de variante** (2026-12-17): una categoría elige qué atributos del catálogo del
+  comercio usan sus productos; una subcategoría suma los de sus madres. `GET /:id` devuelve
+  `attributeKeys` (propios), `inheritedAttributeKeys` y, salvo en la tienda, `attributeValues`
+  (`{ key: [valores] }`, hasta 8 por atributo, de las variantes activas de la categoría y sus
+  hijas; `getCategoryAttributeValues`). Cambiarlos reacomoda los valores de las
+  variantes de toda la rama y, si alguno se deja de mostrar, pide `confirmHide` (`409
+  ATTRIBUTE_VALUES_WILL_HIDE`). Detalle en [[Variantes]].
 - **Cache**: `getTree` cachea 300s por tipo (`wrap`, key `t<tenantId>:cat:tree:<type|all>`); cualquier escritura invalida
   todo el patrón `t<tenantId>:cat:*`.
 
@@ -84,6 +92,7 @@ Fuente: `prisma/schema.prisma` (modelo `Categories`; nombre del archivo/servicio
 | GET | `/:id` | Detalle con `parent` y `children` | Usuario autenticado |
 | POST | `/` | Crea (multipart, imagen opcional) | `ADMIN` / `STAFF` |
 | PATCH | `/:id` | Edita campos + imagen; `requireBodyOrImage` exige al menos uno | `ADMIN` / `STAFF` |
+| PUT | `/:id/attributes` | `{ attributeKeys, newAttributes?, confirmHide? }` → `{ attributeKeys, inheritedAttributeKeys }`. Las heredadas se ignoran. `newAttributes: [{ label, type? }]` crea en el catálogo del comercio los que no existan (key derivada del nombre; si ya hay uno con ese nombre, sin importar mayúsculas ni acentos, se usa ese) en la misma transacción; tope 12 → `400 ATTRIBUTE_LIMIT` | `catalogo` |
 | DELETE | `/:id` | Borra si no tiene productos ni hijos + borra imagen de Cloudinary | `ADMIN` / `STAFF` |
 
 ### Storefront — `routes/store/categories.js` (auth `optionalStoreAuth`)

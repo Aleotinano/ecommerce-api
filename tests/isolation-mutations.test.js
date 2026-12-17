@@ -629,8 +629,6 @@ describe("configuración de la tienda", () => {
   });
 
   it("acme no puede cargar el catálogo de atributos de shopco", async () => {
-    // El catálogo es one-time: si shopco ya tuviera uno, el 409 ATTRIBUTES_ALREADY_SET
-    // taparía la falta del guard. Vacío, sin guard el PUT lo crearía.
     await prisma.tenantAttribute.deleteMany({ where: { tenantId: shopco.id } });
 
     const res = await request(app)

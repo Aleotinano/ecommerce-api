@@ -7,6 +7,18 @@ import { z } from "zod";
  */
 export const HEX_COLOR_REGEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
+export const normalizeAttributeLabel = (label) => {
+  const clean = label.trim().replace(/\s+/g, " ");
+  return `${clean.charAt(0).toLocaleUpperCase("es")}${clean.slice(1)}`;
+};
+
+export const attributeLabel = z
+  .string({ invalid_type_error: "El nombre debe ser texto" })
+  .trim()
+  .min(1, "El nombre es requerido")
+  .max(40, "El nombre es demasiado largo")
+  .transform(normalizeAttributeLabel);
+
 export const tenantAttributeParams = z.object({
   tenantId: z.coerce
     .number({ invalid_type_error: "El ID debe ser un número" })
@@ -14,9 +26,9 @@ export const tenantAttributeParams = z.object({
     .positive("El ID del tenant es inválido"),
 });
 
-// Setup ONE-TIME del catálogo de atributos del tenant (ropa: color+talle; mesa
-// dulce: sabor+tamaño). El orden del array define `position` (orden de display).
-export const setupTenantAttributes = z.object({
+// Lista completa del catálogo de atributos del tenant (ropa: color+talle; pastas:
+// masa+caja). El orden del array define `position` (orden de display).
+export const replaceTenantAttributes = z.object({
   attributes: z
     .array(
       z.object({
@@ -28,11 +40,7 @@ export const setupTenantAttributes = z.object({
             /^[a-z0-9_-]{1,30}$/,
             "La key debe ser un slug (minúsculas, números, - o _, máx 30)"
           ),
-        label: z
-          .string({ invalid_type_error: "El label debe ser texto" })
-          .trim()
-          .min(1, "El label es requerido")
-          .max(40, "El label es demasiado largo"),
+        label: attributeLabel,
         type: z
           .enum(["TEXT", "COLOR"], {
             invalid_type_error: "Tipo de atributo inválido",
@@ -40,8 +48,7 @@ export const setupTenantAttributes = z.object({
           .optional(),
       })
     )
-    .min(1, "Definí al menos un atributo")
-    .max(6, "Máximo 6 atributos por tenant"),
+    .max(12, "Máximo 12 atributos por tenant"),
 });
 
 /**

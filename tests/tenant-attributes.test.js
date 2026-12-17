@@ -7,6 +7,7 @@ import { seedTenants, cookieFor } from "./helpers.js";
 import { ProductModel } from "../modules/catalog/products/products.service.js";
 import { VariantModel } from "../modules/catalog/products/variants.service.js";
 import { TenantAttributeModel } from "../modules/tenants/tenant-attributes.service.js";
+import { CategoryModel } from "../modules/catalog/categories/categories.service.js";
 
 // Tenant nuevo SIN catálogo de atributos (el caso "mesa dulce" del onboarding).
 let dulce;
@@ -50,7 +51,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe("PUT /tenant-attributes/:tenantId — setup one-time del catálogo", () => {
+describe("PUT /tenant-attributes/:tenantId — lista editable del catálogo", () => {
   it("sin auth → 401", async () => {
     const res = await request(app)
       .put(`/tenant-attributes/${dulce.id}`)
@@ -69,7 +70,7 @@ describe("PUT /tenant-attributes/:tenantId — setup one-time del catálogo", ()
         ],
       });
 
-    expect(res.status).toBe(201);
+    expect(res.status).toBe(200);
     expect(res.body.attributes.map((a) => a.key)).toEqual(["sabor", "tamanio"]);
     expect(res.body.attributes[0]).toMatchObject({
       key: "sabor",
@@ -79,13 +80,49 @@ describe("PUT /tenant-attributes/:tenantId — setup one-time del catálogo", ()
     });
   });
 
-  it("segundo setup → 409 (el catálogo es one-time)", async () => {
+  it("se puede renombrar, sumar, reordenar y quitar uno sin uso", async () => {
     const res = await request(app)
       .put(`/tenant-attributes/${dulce.id}`)
       .set("Cookie", cookieFor(dulceAdmin))
-      .send({ attributes: [{ key: "relleno", label: "Relleno" }] });
+      .send({
+        attributes: [
+          { key: "relleno", label: "Relleno" },
+          { key: "tamanio", label: "Tamaño de torta" },
+          { key: "sabor", label: "Sabor" },
+        ],
+      });
+    expect(res.status).toBe(200);
+    expect(res.body.attributes.map((a) => [a.key, a.label, a.position])).toEqual([
+      ["relleno", "Relleno", 0],
+      ["tamanio", "Tamaño de torta", 1],
+      ["sabor", "Sabor", 2],
+    ]);
 
-    expect(res.status).toBe(409);
+    const back = await request(app)
+      .put(`/tenant-attributes/${dulce.id}`)
+      .set("Cookie", cookieFor(dulceAdmin))
+      .send({
+        attributes: [
+          { key: "sabor", label: "Sabor" },
+          { key: "tamanio", label: "Tamaño" },
+        ],
+      });
+    expect(back.status).toBe(200);
+    expect(back.body.attributes.map((a) => a.key)).toEqual(["sabor", "tamanio"]);
+  });
+
+  it("el tipo de un atributo existente no se puede cambiar → 400", async () => {
+    const res = await request(app)
+      .put(`/tenant-attributes/${dulce.id}`)
+      .set("Cookie", cookieFor(dulceAdmin))
+      .send({
+        attributes: [
+          { key: "sabor", label: "Sabor", type: "COLOR" },
+          { key: "tamanio", label: "Tamaño" },
+        ],
+      });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("ATTRIBUTE_TYPE_IMMUTABLE");
   });
 
   it("key repetida en el mismo setup → 400", async () => {
@@ -118,13 +155,38 @@ describe("PUT /tenant-attributes/:tenantId — setup one-time del catálogo", ()
 
 describe("validación de attributes de variante contra el catálogo", () => {
   let torta;
+  let tortas;
 
   beforeAll(async () => {
+    tortas = await CategoryModel.create({ tenantId: dulce.id, name: "Tortas" });
+    await CategoryModel.setAttributes({
+      tenantId: dulce.id,
+      id: tortas.id,
+      attributeKeys: ["sabor", "tamanio"],
+    });
     torta = await ProductModel.create({
       tenantId: dulce.id,
       name: "Torta de chocolate",
       type: "PRODUCTO",
+      categoryId: tortas.id,
     });
+  });
+
+  it("producto sin categoría no admite atributos → ATTRIBUTE_NOT_IN_CATEGORY", async () => {
+    const suelto = await ProductModel.create({
+      tenantId: dulce.id,
+      name: "Alfajor",
+      type: "PRODUCTO",
+    });
+    await expect(
+      VariantModel.createVariant({
+        tenantId: dulce.id,
+        productId: suelto.id,
+        attributes: { sabor: "dulce de leche" },
+        price: 100,
+        stock: 1,
+      })
+    ).rejects.toMatchObject({ code: "ATTRIBUTE_NOT_IN_CATEGORY" });
   });
 
   it("key desconocida → UNKNOWN_ATTRIBUTE", async () => {
@@ -164,7 +226,7 @@ describe("validación de attributes de variante contra el catálogo", () => {
       adminUsername: "admin_paleta",
       adminEmail: "admin@paleta.com",
     });
-    await TenantAttributeModel.setup({
+    await TenantAttributeModel.replace({
       tenantId: paleta.id,
       attributes: [{ key: "color", label: "Color", type: "COLOR" }],
     });
@@ -182,6 +244,107 @@ describe("validación de attributes de variante contra el catálogo", () => {
         attributes: { color: "#A1B2C3" },
       })
     ).resolves.toEqual({ color: "#A1B2C3" });
+  });
+});
+
+describe("atributos por categoría: mover un producto no borra sus valores", () => {
+  let tortas;
+  let bebidas;
+  let torta;
+
+  beforeAll(async () => {
+    tortas = await prisma.categories.findFirst({ where: { tenantId: dulce.id, name: "Tortas" } });
+    bebidas = await CategoryModel.create({ tenantId: dulce.id, name: "Bebidas" });
+    torta = await ProductModel.create({
+      tenantId: dulce.id,
+      name: "Torta de frutilla",
+      type: "PRODUCTO",
+      categoryId: tortas.id,
+      variants: [{ attributes: { sabor: "frutilla", tamanio: "8" }, price: 100, stock: 1 }],
+    });
+  });
+
+  it("el detalle trae los valores que usan sus variantes", async () => {
+    const detail = await CategoryModel.getById({ tenantId: dulce.id, id: tortas.id });
+    expect(detail.attributeValues.sabor).toContain("frutilla");
+    expect(detail.attributeValues.tamanio).toContain("8");
+  });
+
+  it("una subcategoría hereda los atributos de su madre", async () => {
+    const mini = await CategoryModel.create({ tenantId: dulce.id, name: "Mini tortas", parentId: tortas.id });
+    const detail = await CategoryModel.getById({ tenantId: dulce.id, id: mini.id });
+    expect(detail.inheritedAttributeKeys).toEqual(["sabor", "tamanio"]);
+    expect(detail.attributeKeys).toEqual([]);
+  });
+
+  it("sin confirmar → 409 ATTRIBUTE_VALUES_WILL_HIDE y no cambia nada", async () => {
+    const res = await request(app)
+      .patch(`/products/${torta.id}/category`)
+      .set("Cookie", cookieFor(dulceAdmin))
+      .send({ categoryId: bebidas.id });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("ATTRIBUTE_VALUES_WILL_HIDE");
+    const product = await prisma.product.findUnique({ where: { id: torta.id } });
+    expect(product.categoryId).toBe(tortas.id);
+  });
+
+  it("confirmado, los valores se guardan aparte y vuelven al regresar", async () => {
+    const moved = await request(app)
+      .patch(`/products/${torta.id}/category`)
+      .set("Cookie", cookieFor(dulceAdmin))
+      .send({ categoryId: bebidas.id, confirmHide: true });
+    expect(moved.status).toBe(200);
+    let [variant] = await prisma.productVariant.findMany({ where: { productId: torta.id } });
+    expect(variant.attributes).toEqual({});
+    expect(variant.hiddenAttributes).toEqual({ sabor: "frutilla", tamanio: "8" });
+
+    await request(app)
+      .patch(`/products/${torta.id}/category`)
+      .set("Cookie", cookieFor(dulceAdmin))
+      .send({ categoryId: tortas.id });
+    [variant] = await prisma.productVariant.findMany({ where: { productId: torta.id } });
+    expect(variant.attributes).toEqual({ sabor: "frutilla", tamanio: "8" });
+    expect(variant.hiddenAttributes).toEqual({});
+  });
+
+  it("quitarle a la categoría un atributo en uso pide confirmación", async () => {
+    await expect(
+      CategoryModel.setAttributes({ tenantId: dulce.id, id: tortas.id, attributeKeys: ["sabor"] })
+    ).rejects.toMatchObject({ code: "ATTRIBUTE_VALUES_WILL_HIDE" });
+  });
+
+  it("crear un atributo desde la categoría lo suma al comercio y reusa uno con el mismo nombre", async () => {
+    const res = await request(app)
+      .put(`/categories/${bebidas.id}/attributes`)
+      .set("Cookie", cookieFor(dulceAdmin))
+      .send({ attributeKeys: [], newAttributes: [{ label: "Envase" }, { label: "sabor " }] });
+    expect(res.status).toBe(200);
+    expect(res.body.attributeKeys).toEqual(["sabor", "envase"]);
+
+    await request(app)
+      .put(`/categories/${bebidas.id}/attributes`)
+      .set("Cookie", cookieFor(dulceAdmin))
+      .send({ attributeKeys: ["sabor", "envase"], newAttributes: [{ label: "  tipo   de  vaso " }] });
+    const vaso = await prisma.tenantAttribute.findFirst({ where: { tenantId: dulce.id, key: "tipo-de-vaso" } });
+    expect(vaso.label).toBe("Tipo de vaso");
+    const catalog = await prisma.tenantAttribute.findMany({ where: { tenantId: dulce.id } });
+    expect(catalog.filter((attribute) => attribute.key === "envase")).toHaveLength(1);
+    expect(catalog.filter((attribute) => attribute.key === "sabor")).toHaveLength(1);
+  });
+
+  it("no se puede quitar del catálogo un atributo que usa una categoría", async () => {
+    const res = await request(app)
+      .put(`/tenant-attributes/${dulce.id}`)
+      .set("Cookie", cookieFor(dulceAdmin))
+      .send({
+        attributes: [
+          { key: "sabor", label: "Sabor" },
+          { key: "envase", label: "Envase" },
+        ],
+      });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("ATTRIBUTE_IN_USE");
+    expect(res.body.error.details.categories).toEqual(["Tortas"]);
   });
 });
 
@@ -236,6 +399,7 @@ describe("bot: desambiguación con los labels del catálogo", () => {
       tenantId: dulce.id,
       name: "Alfajores",
       type: "PRODUCTO",
+      categoryId: (await prisma.categories.findFirst({ where: { tenantId: dulce.id, name: "Tortas" } })).id,
       variants: [
         { attributes: { sabor: "maicena" }, price: 500, stock: 10 },
         { attributes: { sabor: "chocolate" }, price: 600, stock: 10 },

@@ -19,6 +19,7 @@ import { createProduct, updateProduct } from "../modules/catalog/products/produc
 import { serviceBooking } from "../shared/schemas/service.schema.js";
 import { resolveServiceBooking, serviceBookingOf } from "../shared/domain/service-booking.js";
 import { seedTenants, seedTenantConfig, bearerFor, cookieFor } from "./helpers.js";
+import { CategoryModel } from "../modules/catalog/categories/categories.service.js";
 
 let acme;
 let acmeAdmin;
@@ -63,10 +64,13 @@ beforeAll(async () => {
   const remeraVariant = await prisma.productVariant.findFirst({ where: { tenantId: acme.id } });
   remeraProductId = remeraVariant.productId;
 
+  const tamanios = await CategoryModel.create({ tenantId: acme.id, name: "Peluquería", type: "SERVICIO" });
+  await CategoryModel.setAttributes({ tenantId: acme.id, id: tamanios.id, attributeKeys: ["talle"] });
   banio = await ProductModel.create({
     tenantId: acme.id,
     name: "Baño y corte",
     type: "SERVICIO",
+    categoryId: tamanios.id,
     serviceRecipient: "TERCERO",
     serviceRecipientLabel: "Nombre del perro",
     variants: [
@@ -254,7 +258,7 @@ describe("alta de servicios", () => {
     const created = await request(app)
       .post(`/variants/${corte.id}`)
       .set("Cookie", acmeAdminCookie)
-      .send({ attributes: { talle: "largo" }, price: 9500 });
+      .send({ price: 9500 });
     expect(created.status).toBe(201);
 
     const missingStock = await request(app)

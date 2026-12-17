@@ -6,8 +6,8 @@
 // Requiere que las categorías y los atributos ya existan (./categorias.js,
 // ./atributos.js). No hay combos en este tenant.
 //
-// Todos son `type: PRODUCTO`. Las 12 pastas llevan 9 variantes cada una (masa x caja,
-// con `attributes` {"masa": "Remolacha", "caja": "24 unidades"}); las 3 salsas llevan
+// Todos son `type: PRODUCTO`. Las 8 pastas llevan 9 variantes cada una (masa x caja,
+// con `attributes` {"masa": "Remolacha", "caja": "24 unidades"}); las 3 gaseosas llevan
 // UNA variante sin atributos. En los dos casos el precio vive en la variante — en un
 // PRODUCTO nunca en `Product.price`, que queda en null.
 //

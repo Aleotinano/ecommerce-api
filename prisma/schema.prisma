@@ -273,16 +273,16 @@ model TenantConfig {
   // el `/users/me` que valida el token al guardarlo: es el `collector_id` con el
   // que el importador separa la plata que ENTRÓ de la que salió. Van los dos o
   // ninguno (CHECK en la migración).
-  mercadoPagoAccessToken String?
-  mercadoPagoUserId      String?
+  mercadoPagoAccessToken     String?
+  mercadoPagoUserId          String?
   // Solo con la cuenta conectada por OAuth ("Conectar Mercado Pago"): el token
   // vence y se renueva con el refresh token (cifrado). Un token pegado a mano no
   // vence y deja estos dos en null.
-  mercadoPagoRefreshToken   String?
-  mercadoPagoTokenExpiresAt DateTime?
+  mercadoPagoRefreshToken    String?
+  mercadoPagoTokenExpiresAt  DateTime?
   // Ofrecer el pago online en la tienda. Lo prende el comercio: la cuenta también se
   // conecta solo para leer transferencias.
-  mercadoPagoCheckoutEnabled Boolean @default(false)
+  mercadoPagoCheckoutEnabled Boolean   @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -522,6 +522,7 @@ model Categories {
   children       Categories[]           @relation("CategoryToSubcategories")
   products       Product[]
   comboAllowedIn ComboAllowedCategory[]
+  attributes     CategoryAttribute[]
   tenant         Tenant                 @relation(fields: [tenantId], references: [id])
 
   @@unique([tenantId, name])
@@ -790,11 +791,11 @@ enum AttributeType {
   COLOR // valor HEX (#RGB/#RRGGBB), para swatch en el storefront
 }
 
-// Catálogo de atributos de variante del tenant (ropa: color+talle; mesa dulce:
-// sabor+tamaño). Se define UNA sola vez en el onboarding (el setup devuelve 409 si
-// ya existe) — cambiarlo después dejaría inconsistentes las `attributes` de las
-// variantes existentes. Las keys son slugs estables en minúsculas; `label` es lo
-// que ve el cliente. Ver services/tenant-attributes.js.
+// Catálogo de atributos de variante del tenant (ropa: color+talle; pastas:
+// masa+caja). Es editable: se suman, se renombran, se reordenan y se quita uno que
+// ninguna categoría usa. `key` y `type` son inmutables una vez creados — las
+// `attributes` de las variantes se escriben por key. Cada categoría elige cuáles usa
+// (`CategoryAttribute`). Ver modules/tenants/tenant-attributes.service.js.
 model TenantAttribute {
   id       Int           @id @default(autoincrement())
   tenantId Int
@@ -803,33 +804,51 @@ model TenantAttribute {
   type     AttributeType @default(TEXT)
   position Int           @default(0) // orden de display y de normalización de keys
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant     Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  categories CategoryAttribute[]
 
   @@unique([tenantId, key])
   @@index([tenantId])
 }
 
+// Atributos de variante que usa una categoría. Una subcategoría suma los de todas
+// sus madres; un producto pide los de su categoría (sin categoría, ninguno).
+model CategoryAttribute {
+  categoryId  Int
+  attributeId Int
+
+  category  Categories      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  attribute TenantAttribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+
+  @@id([categoryId, attributeId])
+  @@index([attributeId])
+}
+
 model ProductVariant {
-  id          Int         @id @default(autoincrement())
-  tenantId    Int
-  productId   Int
+  id               Int         @id @default(autoincrement())
+  tenantId         Int
+  productId        Int
   // Atributos de la variante como pares key->valor (ej: {"color":"#fff","talle":"M"}).
   // Las keys deben existir en el catálogo `TenantAttribute` del tenant; se validan y
   // normalizan (orden por `position`) en el service, nunca se escriben crudas.
-  attributes  Json        @default("{}")
-  price       Float
+  attributes       Json        @default("{}")
+  // Valores de atributos que la categoría del producto ya no usa (se movió de
+  // categoría o la categoría dejó de usar el atributo). No se muestran ni se venden;
+  // vuelven a `attributes` si el atributo vuelve a aplicar.
+  hiddenAttributes Json        @default("{}")
+  price            Float
   // `Float` y no `Int` porque el stock está expresado en la unidad de venta del producto
   // (ver `Product.saleUnit`): 12 unidades, pero también 12,5 kilos. Se redondea al gramo
   // con `roundQuantity` (helpers/sale-unit.js) en todo lo que lo escribe.
-  stock       Float
-  sku         String
-  img         String?
-  imgPublicId String?
-  isActive    Boolean     @default(true)
-  product     Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
-  tenant      Tenant      @relation(fields: [tenantId], references: [id])
-  cartItems   CartItem[]
-  orderItems  OrderItem[]
+  stock            Float
+  sku              String
+  img              String?
+  imgPublicId      String?
+  isActive         Boolean     @default(true)
+  product          Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  tenant           Tenant      @relation(fields: [tenantId], references: [id])
+  cartItems        CartItem[]
+  orderItems       OrderItem[]
 
   // Reglas de combo que fijan ESTA variante como la única elegible de su producto.
   allowedInCombos ComboAllowedProduct[] @relation("AllowedVariantInCombos")

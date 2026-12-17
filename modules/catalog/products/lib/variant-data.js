@@ -4,7 +4,7 @@ import { generateUniqueVariantSku } from "./sku.js";
 
 // Punto único por el que pasan las variantes embebidas de create/edit: además del
 // sku, valida y normaliza sus `attributes` contra el catálogo del tenant.
-export const buildVariantsWithSku = async ({ tenantId, productName, variants }) => {
+export const buildVariantsWithSku = async ({ tenantId, productName, variants, allowedKeys }) => {
   const reservedSkus = new Set();
   return Promise.all(
     variants.map(async (variant) => ({
@@ -12,6 +12,7 @@ export const buildVariantsWithSku = async ({ tenantId, productName, variants }) 
       attributes: await TenantAttributeModel.validateAttributes({
         tenantId,
         attributes: variant.attributes,
+        allowedKeys,
       }),
       sku: await generateUniqueVariantSku({ prisma, tenantId, productName, reservedSkus }),
     }))

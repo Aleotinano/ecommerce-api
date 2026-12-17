@@ -2,12 +2,13 @@ import prisma from "../../../shared/infra/prisma.js";
 import { createError } from "../../../shared/utils/error.js";
 import { generateUniqueVariantSku } from "./lib/sku.js";
 import { TenantAttributeModel } from "../../tenants/tenant-attributes.service.js";
+import { getAttributeKeysForCategory } from "../categories/lib/attributes.js";
 import { invalidateProductsCache } from "./lib/cache.js";
 
 const ensureProductIsNotCombo = async (tenantId, productId) => {
   const product = await prisma.product.findFirst({
     where: { id: productId, tenantId },
-    select: { id: true, name: true, type: true },
+    select: { id: true, name: true, type: true, categoryId: true },
   });
 
   if (!product) {
@@ -126,6 +127,7 @@ export const VariantModel = {
     const normalizedAttributes = await TenantAttributeModel.validateAttributes({
       tenantId,
       attributes,
+      allowedKeys: await getAttributeKeysForCategory(prisma, tenantId, product.categoryId),
     });
 
     const sku = await generateUniqueVariantSku({
@@ -164,13 +166,17 @@ export const VariantModel = {
     { tenantId, productId, variantId },
     { attributes, price, stock, img, imgPublicId, isActive }
   ) {
-    await ensureProductIsNotCombo(tenantId, productId);
+    const product = await ensureProductIsNotCombo(tenantId, productId);
     const existing = await this.getByIdForManagement({ tenantId, productId, variantId });
 
     // `attributes` reemplaza el objeto completo (semántica PUT del campo).
     const normalizedAttributes =
       attributes !== undefined
-        ? await TenantAttributeModel.validateAttributes({ tenantId, attributes })
+        ? await TenantAttributeModel.validateAttributes({
+            tenantId,
+            attributes,
+            allowedKeys: await getAttributeKeysForCategory(prisma, tenantId, product.categoryId),
+          })
         : undefined;
 
     // Desactivar la última variante activa de un producto lo dejaría invendible —

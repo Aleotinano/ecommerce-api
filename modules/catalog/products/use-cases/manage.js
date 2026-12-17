@@ -4,20 +4,24 @@ import { deleteCloudinaryImage } from "../../../../shared/storage/images.js";
 import { invalidateProductsCache } from "../lib/cache.js";
 import { ensureCategoryFitsProduct } from "../lib/guards.js";
 import { getByIdForManagement } from "./reads.js";
+import { reconcileVariantAttributes } from "../../categories/lib/attributes.js";
 
-export async function assignCategory({ tenantId, id, categoryId }) {
+export async function assignCategory({ tenantId, id, categoryId, confirmHide }) {
   const existing = await getByIdForManagement({ tenantId, id });
   await ensureCategoryFitsProduct(tenantId, categoryId, existing.type);
 
-  const result = await prisma.product.update({
-    where: { id },
-    data: { categoryId },
-    include: {
-      variants: {
-        where: { isActive: true },
-        orderBy: { id: "asc" },
+  const result = await prisma.$transaction(async (tx) => {
+    await tx.product.update({ where: { id }, data: { categoryId } });
+    await reconcileVariantAttributes(tx, { tenantId, productIds: [id], confirmHide });
+    return tx.product.findFirst({
+      where: { id, tenantId },
+      include: {
+        variants: {
+          where: { isActive: true },
+          orderBy: { id: "asc" },
+        },
       },
-    },
+    });
   });
 
   await invalidateProductsCache(tenantId);

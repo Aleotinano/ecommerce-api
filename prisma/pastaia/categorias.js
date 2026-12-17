@@ -3,7 +3,7 @@
 // descripción, ícono), no duplica categorías.
 //   node prisma/pastaia/categorias.js
 //
-// Las 4 son raíces HOJA (Sorrentinos, Ravioles, Raviolones, Salsas) y son los tiles
+// Las 3 son raíces HOJA (Sorrentinos, Ravioles, Gaseosas) y son los tiles
 // del grid de la landing: si el diseño cambia la cantidad de tiles, el árbol se ajusta
 // acá ANTES de cargar productos. `imageUrl` queda en null — las fotos se cargan desde
 // el panel y este seed no las pisa (no entran en `needsUpdate`).

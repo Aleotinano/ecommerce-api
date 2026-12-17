@@ -12,6 +12,13 @@ corrigen a mano: el borrador sale de los commits.
 
 ### Novedades
 
+- **Atributos de variante por categoría**: cada categoría elige qué atributos del comercio
+  piden sus variantes (`PUT /categories/:id/attributes`, que también crea nuevos) y una
+  subcategoría suma los de su madre. El catálogo del comercio pasa a ser editable. Mover un
+  producto o quitar un atributo no borra valores: quedan en `hiddenAttributes` y vuelven solos.
+  **Al deployar**: los comercios existentes no tienen atributos asignados a sus categorías, así
+  que sus variantes no admiten atributos hasta que se asignen desde la ficha de cada categoría.
+
 - **Tiempos de producción**: `TenantConfig.prepTimeValue/prepTimeUnit` (general) y
   `Product.prepTimeValue/prepTimeUnit` (excepción, que el panel todavía no ofrece), en minutos, horas o días de trabajo
   (`workDays`). `GET /store/cart` y los pedidos devuelven `prepTime`; al pasar a `PROCESSING` se

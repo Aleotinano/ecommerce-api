@@ -679,6 +679,11 @@ describe("Combos: whitelist a nivel de variante (allowedVariantId)", () => {
       tenantId: acme.id,
       name: "Categoría Packs",
     });
+    await CategoryModel.setAttributes({
+      tenantId: acme.id,
+      id: categoriaPacks.id,
+      attributeKeys: ["talle"],
+    });
 
     chipa = await ProductModel.create({
       tenantId: acme.id,

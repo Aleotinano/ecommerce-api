@@ -6,9 +6,9 @@
 //
 //   formatos (3) x rellenos (4)   -> 12 productos
 //   masas (3)    x cajas (3)      ->  9 variantes por producto
-//   + las salsas, que son producto aparte (una variante cada una)
+//   + las gaseosas, que son producto aparte (una variante cada una)
 //
-// Por qué la salsa no es un tercer eje de variante ni un combo: como eje daría 324
+// Por qué la gaseosa no es un tercer eje de variante ni un combo: como eje daría 324
 // variantes, y como combo el cliente podría meter la caja x48 en el combo de x12
 // (`ComboAllowedProduct` apunta a un Product, no a una ProductVariant — la brecha
 // abierta que documenta [[punto-healthy]]).
@@ -98,9 +98,9 @@ function resolvePrecio({ precios, formato, relleno, masa, caja, faltantes }) {
 }
 
 function buildCategorias(menu) {
-  // Las 4 son raíces hoja: con 3-4 productos cada una un segundo nivel no aporta nada,
+  // Las 3 son raíces hoja: con 3-4 productos cada una un segundo nivel no aporta nada,
   // y `Categories` tiene @@unique([tenantId, name]) GLOBAL, no por padre.
-  const categorias = [...menu.formatos, menu.salsas.categoria].map((spec, position) => ({
+  const categorias = [...menu.formatos, menu.gaseosas.categoria].map((spec, position) => ({
     name: spec.name,
     parent: null,
     position,
@@ -159,18 +159,18 @@ function buildProductos(menu, taken, faltantes) {
     }
   }
 
-  for (const salsa of menu.salsas.productos) {
-    if (salsa.price == null) faltantes.add(`salsas.productos["${salsa.name}"].price`);
+  for (const gaseosa of menu.gaseosas.productos) {
+    if (gaseosa.price == null) faltantes.add(`gaseosas.productos["${gaseosa.name}"].price`);
     productos.push({
-      name: salsa.name,
-      category: menu.salsas.categoria.name,
-      description: salsa.description ?? null,
-      // Una sola variante y `attributes: {}`: la salsa no tiene ejes de elección.
+      name: gaseosa.name,
+      category: menu.gaseosas.categoria.name,
+      description: gaseosa.description ?? null,
+      // Una sola variante y `attributes: {}`: la gaseosa no tiene ejes de elección.
       variants: [
         {
-          sku: buildSku([salsa.name], taken),
+          sku: buildSku([gaseosa.name], taken),
           attributes: {},
-          price: salsa.price,
+          price: gaseosa.price,
           stock: STOCK_INICIAL,
           isDefault: true,
         },
@@ -214,11 +214,11 @@ function imprimirGrilla(menu, productos) {
     }
   }
 
-  const salsas = productos.filter((p) => p.variants.length === 1);
-  if (salsas.length) {
-    console.log("    Salsas");
-    for (const salsa of salsas) {
-      console.log(`      ${salsa.name.padEnd(anchoMasa + 22)}${pesos(salsa.variants[0].price).padStart(11)}`);
+  const gaseosas = productos.filter((p) => p.variants.length === 1);
+  if (gaseosas.length) {
+    console.log("    Gaseosas");
+    for (const gaseosa of gaseosas) {
+      console.log(`      ${gaseosa.name.padEnd(anchoMasa + 22)}${pesos(gaseosa.variants[0].price).padStart(11)}`);
     }
   }
 }
@@ -249,15 +249,15 @@ function main() {
 
   const variantes = productos.reduce((sum, p) => sum + p.variants.length, 0);
   const pastas = productos.filter((p) => p.variants.length > 1);
-  const salsas = productos.length - pastas.length;
+  const gaseosas = productos.length - pastas.length;
 
   console.log("catalogo.json escrito desde menu.json");
   console.log(`  ${categorias.length} categorías, todas raíces hoja`);
   console.log(
-    `  ${productos.length} productos: ${pastas.length} de pasta (${menu.formatos.length} formatos x ${menu.rellenos.length} rellenos) + ${salsas} salsas`
+    `  ${productos.length} productos: ${pastas.length} de pasta (${menu.formatos.length} formatos x ${menu.rellenos.length} rellenos) + ${gaseosas} gaseosas`
   );
   console.log(
-    `  ${variantes} variantes: ${pastas.length} x ${menu.masas.length} masas x ${menu.cajas.length} cajas + ${salsas}`
+    `  ${variantes} variantes: ${pastas.length} x ${menu.masas.length} masas x ${menu.cajas.length} cajas + ${gaseosas}`
   );
   console.log(`  stock inicial ${STOCK_INICIAL} por variante (solo al crear)`);
 

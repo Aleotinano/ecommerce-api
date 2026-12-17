@@ -339,6 +339,7 @@ export const updateProduct = z
       .url("La URL de la imagen no es válida")
       .nullable()
       .optional(),
+    confirmHide: z.boolean().optional(),
     isActive: z
       .boolean({ invalid_type_error: "El valor debe ser booleano" })
       .optional(),
@@ -407,6 +408,7 @@ export const updateProduct = z
   });
 
 export const assignProductCategory = z.object({
+  confirmHide: z.boolean().optional(),
   categoryId: z.coerce
     .number({ invalid_type_error: "El ID de categoría debe ser un número" })
     .int("El ID de categoría debe ser un número entero")

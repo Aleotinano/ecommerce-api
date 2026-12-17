@@ -192,6 +192,7 @@ export class ProductController {
         serviceRecipientLabel,
         prepTimeValue,
         prepTimeUnit,
+        confirmHide,
       } = req.body;
 
       const imageData = {};
@@ -230,6 +231,7 @@ export class ProductController {
           serviceRecipientLabel,
           prepTimeValue,
           prepTimeUnit,
+          confirmHide,
           ...imageData,
         }
       );
@@ -259,12 +261,13 @@ export class ProductController {
   static async assignCategory(req, res, next) {
     try {
       const { id } = req.params;
-      const { categoryId } = req.body;
+      const { categoryId, confirmHide } = req.body;
 
       const updatedProduct = await ProductModel.assignCategory({
         tenantId: req.tenantId,
         id,
         categoryId,
+        confirmHide,
       });
 
       return res.json({

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { attributeLabel } from "../../tenants/tenant-attributes.schema.js";
 import { PRODUCT_TYPES } from "../products/products.schema.js";
 
 const categoryType = z.enum(PRODUCT_TYPES, {
@@ -92,4 +93,20 @@ export const updateCategory = z
 
 export const categoryQuery = z.object({
   type: categoryType.optional(),
+});
+
+export const setCategoryAttributes = z.object({
+  attributeKeys: z
+    .array(z.string().trim().toLowerCase().regex(/^[a-z0-9_-]{1,30}$/, "Key de atributo inválida"))
+    .max(12, "Máximo 12 atributos por categoría"),
+  newAttributes: z
+    .array(
+      z.object({
+        label: attributeLabel,
+        type: z.enum(["TEXT", "COLOR"], { invalid_type_error: "Tipo de atributo inválido" }).optional(),
+      })
+    )
+    .max(12, "Máximo 12 atributos nuevos")
+    .optional(),
+  confirmHide: z.boolean().optional(),
 });

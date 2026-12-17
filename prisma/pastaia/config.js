@@ -24,11 +24,11 @@ const CONFIG = {
   // El horario va embebido acá porque TenantConfig NO tiene campo de horarios de
   // atención (mismo workaround que maikai).
   storeDescription:
-    "Sorrentinos, ravioles y raviolones caseros, congelados y listos para cocinar. Elegí masa, relleno y el tamaño de la caja: 12, 24 o 48 unidades. Entregas a domicilio de martes a domingo.",
+    "Sorrentinos y ravioles caseros, congelados y listos para cocinar. Elegí masa, relleno y el tamaño de la caja: 12, 24 o 48 unidades. Entregas a domicilio de martes a domingo.",
 
   seoTitle: "Pastaia — Pastas caseras congeladas con envío",
   seoDescription:
-    "Sorrentinos, ravioles y raviolones caseros congelados. Masas clásica, de remolacha y de albahaca, cuatro rellenos y salsas. Cajas de 12, 24 y 48. Envíos de martes a domingo.",
+    "Sorrentinos y ravioles caseros congelados. Masas clásica, de remolacha y de albahaca, cuatro rellenos y gaseosas. Cajas de 12, 24 y 48. Envíos de martes a domingo.",
 
   // Solo con lo que sabemos: la zona de cobertura y el costo del envío todavía no los
   // tenemos, y no hay campos propios para eso en el modelo (ver la ficha del tenant).

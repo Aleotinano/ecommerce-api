@@ -32,6 +32,7 @@ import { hashPassword } from "../../shared/utils/password.js";
 import { UserModel } from "../../modules/auth/users.service.js";
 import { registerSchema } from "../../modules/auth/auth.schema.js";
 import { CategoryModel } from "../../modules/catalog/categories/categories.service.js";
+import { setCategoryAttributes } from "../../modules/catalog/categories/lib/attributes.js";
 import {
   ProductModel,
   invalidateProductsCache,
@@ -257,8 +258,8 @@ async function seedConfig(tenantId) {
 }
 
 async function seedAtributos(tenantId) {
-  // Upsert por Prisma y no `TenantAttributeModel.setup`, que es one-time y daría 409
-  // en la segunda corrida.
+  // Upsert por Prisma y no `TenantAttributeModel.replace`, que quita los atributos
+  // que no vienen en la lista.
   for (const [position, { key, label, type }] of ATRIBUTOS.entries()) {
     await prisma.tenantAttribute.upsert({
       where: { tenantId_key: { tenantId, key } },
@@ -288,6 +289,29 @@ async function seedCategorias(tenantId) {
   }
   console.log(`  ${CATEGORIAS.length} categorías`);
   return idByName;
+}
+
+async function seedAtributosPorCategoria(tenantId, categoryIds) {
+  const keysByCategory = new Map();
+  for (const spec of PRODUCTOS) {
+    const keys = keysByCategory.get(spec.category) ?? new Set();
+    for (const variant of spec.variants) {
+      for (const key of Object.keys(variant.attributes ?? {})) keys.add(key);
+    }
+    keysByCategory.set(spec.category, keys);
+  }
+  for (const [name, keys] of keysByCategory) {
+    await prisma.$transaction((tx) =>
+      setCategoryAttributes(tx, {
+        tenantId,
+        categoryId: categoryIds.get(name),
+        attributeKeys: [...keys],
+        confirmHide: true,
+      })
+    );
+  }
+  await del(`${tenantNs(tenantId)}:attrs`);
+  await delPattern(`${tenantNs(tenantId)}:cat:*`);
 }
 
 async function seedProductos(tenantId, categoryIds) {
@@ -426,6 +450,7 @@ async function main() {
   await seedConfig(tenant.id);
   await seedAtributos(tenant.id);
   const categoryIds = await seedCategorias(tenant.id);
+  await seedAtributosPorCategoria(tenant.id, categoryIds);
   const productIds = await seedProductos(tenant.id, categoryIds);
   productIds.push(await seedCombo(tenant.id, categoryIds));
   await limpiarVisitantes(tenant.id, { productIds, categoryIds: [...categoryIds.values()] });

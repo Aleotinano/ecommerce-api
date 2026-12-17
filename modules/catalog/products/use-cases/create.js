@@ -11,6 +11,7 @@ import {
   deriveComboRange,
 } from "../lib/combo-rules.js";
 import { buildVariantsWithSku, toVariantCreateData } from "../lib/variant-data.js";
+import { getAttributeKeysForCategory } from "../../categories/lib/attributes.js";
 
 export async function create({
   tenantId,
@@ -54,6 +55,7 @@ export async function create({
         tenantId,
         productName: name,
         variants: effectiveVariants,
+        allowedKeys: await getAttributeKeysForCategory(prisma, tenantId, categoryId ?? null),
       });
     }
   } else if (type === "COMBO") {

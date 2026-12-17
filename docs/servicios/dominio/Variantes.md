@@ -1,7 +1,7 @@
 ---
 tags: [servicio, dominio/variantes]
 estado: estable
-ultima-revision: 2026-07-11
+ultima-revision: 2026-12-17
 lado: backend
 ---
 
@@ -16,13 +16,16 @@ lado: backend
 CRUD standalone de las variantes de un producto `PRODUCTO`: cada una es la unidad real de venta
 (stock, precio propio, SKU único). Desde 2026-07-11 los ejes de variación son **atributos flexibles
 por tenant** (ropa: color/talle; mesa dulce: sabor/tamaño) en lugar de las columnas fijas
-`color`/`size`.
+`color`/`size`. Desde 2026-12-17 **cada categoría elige cuáles usa** (Pastaia: Sorrentinos y
+Ravioles usan Masa y Caja; Gaseosas, ninguno), y el producto pide los de su categoría.
 
 ## Modelo de datos
-Fuente: `prisma/schema.prisma` (modelos `ProductVariant`, `TenantAttribute`, enum `AttributeType`).
+Fuente: `prisma/schema.prisma` (modelos `ProductVariant`, `TenantAttribute`, `CategoryAttribute`,
+enum `AttributeType`).
 
 - **`ProductVariant`** — `tenantId`, `productId`, `attributes: Json = {}` (pares key→valor, ej.
-  `{"color":"#fff","talle":"M"}` o `{"sabor":"chocolate"}`), `price: Float` (**NOT NULL** — no hay
+  `{"color":"#fff","talle":"M"}` o `{"sabor":"chocolate"}`), `hiddenAttributes: Json = {}` (valores
+  que la categoría del producto ya no usa; ver «Atributos por categoría»), `price: Float` (**NOT NULL** — no hay
   fallback a `Product.price`), `stock: Int`, `sku` (único por `tenantId`, autogenerado),
   `img?`/`imgPublicId?`, `isActive=true`, `isDefault=false` (la "principal"; índice único parcial
   garantiza a lo sumo una por producto, solo en SQL — ver [[Productos]]).
@@ -30,13 +33,34 @@ Fuente: `prisma/schema.prisma` (modelos `ProductVariant`, `TenantAttribute`, enu
   `^[a-z0-9_-]{1,30}$` — sin ñ; el label sí puede llevarla), `label` (display), `type: AttributeType`
   (`TEXT` | `COLOR` — COLOR exige valor HEX `#RGB`/`#RRGGBB`, pensado para swatch), `position`
   (orden de display y de normalización). Único `(tenantId, key)`, cascade delete con el tenant.
+- **`CategoryAttribute`** — `(categoryId, attributeId)`: qué atributos usa una categoría. Cascade
+  con los dos lados. Migración `20261217120000_category_attributes` (sin backfill: los comercios
+  existentes asignan desde la ficha de la categoría o desde su seed).
 
-### El catálogo es un seteo ONE-TIME
-El catálogo de atributos se define **una sola vez** (onboarding): `PUT /tenant-attributes/:tenantId`
-devuelve `409 ATTRIBUTES_ALREADY_SET` si ya existe. Cambiar keys/tipos después dejaría inconsistentes
-las `attributes` ya escritas en las variantes — ese es el motivo del guard. Un catálogo **vacío es un
-estado válido**: el tenant puede vender sin atributos (variante default con `attributes: {}`) y hacer
-el setup más adelante, cuando aparezca la primera necesidad real.
+### El catálogo es editable (desde 2026-12-17)
+Antes era un seteo one-time (`409 ATTRIBUTES_ALREADY_SET`). Ahora `PUT /tenant-attributes/:tenantId`
+manda la **lista completa**: se suman atributos, se renombra el `label`, se reordena (`position` =
+orden del array) y se quita uno. Lo que sigue fijo: `key` y `type` de un atributo existente
+(`400 ATTRIBUTE_TYPE_IMMUTABLE`), porque los valores de las variantes se escriben por key. Quitar uno
+que alguna categoría usa → `409 ATTRIBUTE_IN_USE` con `details: { key, categories }`; quitar uno sin
+uso borra también sus valores (visibles o guardados) de todas las variantes del tenant. Máximo 12.
+Un catálogo **vacío es un estado válido**.
+
+### Atributos por categoría (desde 2026-12-17)
+- Los atributos de una categoría son **los suyos más los de todas sus madres**: una subcategoría
+  hereda y puede sumar, no quitar lo heredado.
+- Un producto pide los de su categoría; **sin categoría, ninguno** (solo precio y stock). No hay
+  excepciones por producto.
+- **Nunca se borra un valor por cambiar de categoría.** Al mover un producto, al quitarle un
+  atributo a una categoría o al cambiarle la madre, lo que deja de aplicar pasa de `attributes` a
+  `hiddenAttributes`, y vuelve solo si el atributo vuelve a aplicar
+  (`reconcileVariantAttributes`, `modules/catalog/categories/lib/attributes.js`). Como la tienda, el
+  bot y MercadoPago leen solo `attributes`, no hubo que tocarlos.
+- **Esconder valores pide confirmación**: mover un producto (`PATCH /products/:id`,
+  `PATCH /products/:id/category`) o cambiar los atributos de una categoría sin `confirmHide: true`
+  responde `409 ATTRIBUTE_VALUES_WILL_HIDE` con `details: { variants, products, collisions }`
+  (`collisions` = productos donde dos variantes activas dejarían de distinguirse). Cambiar la
+  madre de una categoría reacomoda sin preguntar.
 
 > [!tip] Atributo = eje de elección, no descripción
 > Un atributo existe solo si el cliente elige entre opciones del mismo producto (talle de una
@@ -49,7 +73,9 @@ el setup más adelante, cuando aparezca la primera necesidad real.
   `400 PRODUCT_IS_COMBO` si el producto es un combo (`modules/catalog/products/variants.service.js`).
 - **`attributes` se valida contra el catálogo del tenant** en el service
   (`TenantAttributeModel.validateAttributes`, `modules/tenants/tenant-attributes.service.js`): toda key debe existir
-  (`400 UNKNOWN_ATTRIBUTE`, con `details.validKeys`), los valores se trimean (1–80 chars) y si el
+  (`400 UNKNOWN_ATTRIBUTE`, con `details.validKeys`) y ser de la categoría del producto
+  (`400 ATTRIBUTE_NOT_IN_CATEGORY`, con `details.validKeys`; lo pasan `createVariant`,
+  `editVariant` y las variantes embebidas de create/edit vía `allowedKeys`), los valores se trimean (1–80 chars) y si el
   atributo es `COLOR` se exige HEX (`400 INVALID_ATTRIBUTE_VALUE`). El objeto se **normaliza**: keys
   en minúsculas y en el orden de `position` del catálogo — así el orden de inserción JSON es estable
   y downstream (título de MercadoPago, vistas del bot) puede usar `Object.values()` sin conocer el
@@ -80,8 +106,14 @@ el setup más adelante, cuando aparezca la primera necesidad real.
 
 | Método | Ruta | Qué hace | Auth / rol |
 | --- | --- | --- | --- |
-| GET | `/:tenantId` | Catálogo ordenado por `position` → `{ attributes: [{ key, label, type, position }] }` | Público (`attachUser`) |
-| PUT | `/:tenantId` | Setup ONE-TIME: `{ attributes: [{ key, label, type? }] }` (1–6, `position` = orden del array). `409` si ya existe | `ADMIN` |
+| GET | `/:tenantId` | Catálogo ordenado por `position` → `{ attributes: [{ key, label, type, position, categoryCount }] }` | Público (`attachUser`) |
+| PUT | `/:tenantId` | Lista completa: `{ attributes: [{ key, label, type? }] }` (0–12, `position` = orden del array). `409 ATTRIBUTE_IN_USE`, `400 ATTRIBUTE_TYPE_IMMUTABLE` | `ADMIN` |
+
+La asignación a categorías vive en `PUT /categories/:id/attributes` — ver [[Categorías]]. Ese mismo
+endpoint puede **crear** atributos (`newAttributes`, `ensureTenantAttributes` en
+`tenant-attributes.service.js`): el panel los crea desde la ficha de la categoría y siguen siendo
+del comercio, compartidos entre categorías. Los nombres se guardan normalizados (espacios
+colapsados y primera letra en mayúscula, `attributeLabel` en `tenant-attributes.schema.js`).
 
 El storefront no necesita endpoint propio: el catálogo (labels + tipos + valores en uso) viaja en
 `GET /store/products/options` — ver [[Productos]].
@@ -96,8 +128,9 @@ El storefront no necesita endpoint propio: el catálogo (labels + tipos + valore
   `variantId`.
 - [[Chat de tienda]] — las tools del bot filtran/desambiguan por `attributes` y usan los `label` del
   catálogo para hablar con el cliente.
-- [[Redis y cache]] — el catálogo se cachea (`t<id>:attrs`, TTL 600s); el setup invalida ese key y
-  todo `prod:*` del tenant.
+- [[Redis y cache]] — el catálogo se cachea (`t<id>:attrs`, TTL 600s, incluye `categoryCount`);
+  guardarlo o cambiar los atributos de una categoría invalida ese key, `prod:*` y `cat:*`.
+- [[Categorías]] — cada categoría elige qué atributos usan sus productos.
 - [[Almacenamiento de imágenes]] (Cloudinary) — imagen de variante.
 
 ## Integraciones externas
@@ -108,13 +141,16 @@ El storefront no necesita endpoint propio: el catálogo (labels + tipos + valore
 ## Deuda técnica / cosas raras
 Etiquetas por tipo de acción — ver convención en [[App]].
 
-- `[riesgo]` **Editar variantes no invalida el cache `prod:*` de Redis** (TTL 180s de listados):
-  un cambio de atributos/precio/stock vía `/variants` puede tardar hasta 3 min en reflejarse en el
-  storefront. Preexistente al rediseño de atributos (pasaba igual con color/size).
+- `[nota]` La nota decía que editar una variante no invalidaba `prod:*`; al 2026-12-17 sí lo
+  hace (`invalidateProductsCache` en create/edit/delete de `variants.service.js`).
+- `[nota]` La normalización del orden de keys no sobrevive a `jsonb`: Postgres reordena las keys
+  (por largo y después alfabético), así que `Object.values()` no sigue el `position` del catálogo
+  en lo que vuelve de la base. Se nota en el seed de Pastaia, que «actualiza» las 72 variantes en
+  cada corrida porque compara JSON por string. Preexistente; sin arreglar.
 - `[nota]` El match del filtro JSON (`attributes: { path: [key], equals: value }`) es
   **case-sensitive** sobre el valor — mismo contrato que tenían las columnas. El bot en cambio
   matchea case-insensitive (`attributesMatch` en `modules/_beta/chat/tools.js`).
 
 ## Preguntas abiertas / mejoras candidatas
-- ¿Permitir editar `label` (cosmético) del catálogo post-setup, manteniendo inmutables `key`/`type`?
+- ~~¿Permitir editar `label` del catálogo post-setup?~~ Hecho el 2026-12-17 (catálogo editable).
 - ¿Tipo `SELECT` con `options` (valores permitidos cerrados) para catálogos más estrictos?

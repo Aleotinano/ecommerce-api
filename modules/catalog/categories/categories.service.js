@@ -2,6 +2,17 @@ import prisma from "../../../shared/infra/prisma.js";
 import { createError } from "../../../shared/utils/error.js";
 import { wrap, delPattern, tenantNs } from "../../../shared/infra/cache.js";
 import { invalidateProductsCache } from "../products/products.service.js";
+import {
+  ensureTenantAttributes,
+  invalidateAttributesCache,
+} from "../../tenants/tenant-attributes.service.js";
+import {
+  getCategoryAttributeValues,
+  getCategoryAttributes,
+  productIdsInCategories,
+  reconcileVariantAttributes,
+  setCategoryAttributes,
+} from "./lib/attributes.js";
 
 const CATEGORIES_TREE_TTL = 300;
 
@@ -200,6 +211,11 @@ export const CategoryModel = {
       throw createError("La categoría no existe", "CATEGORY_NOT_FOUND", 404);
     }
 
+    Object.assign(category, await getCategoryAttributes(prisma, tenantId, id));
+    if (!onlyActive) {
+      category.attributeValues = await getCategoryAttributeValues(prisma, tenantId, id);
+    }
+
     if (onlyActive) {
       const visibles = await visibleCategories(tenantId);
       const visibleIds = new Set(visibles.map((c) => c.id));
@@ -326,7 +342,7 @@ export const CategoryModel = {
         await ensureTypeChangeAllowed(tx, tenantId, id, targetType);
       }
 
-      return tx.categories.update({
+      const updated = await tx.categories.update({
         where: { id },
         data: {
           ...(name !== undefined && { name }),
@@ -344,9 +360,43 @@ export const CategoryModel = {
           children: { orderBy: CATEGORY_ORDER },
         },
       });
+
+      if (parentId !== undefined && parentId !== category.parentId) {
+        const descendants = await tx.categories.findMany({
+          where: { tenantId },
+          select: { id: true, parentId: true },
+        });
+        const ids = [id];
+        for (let i = 0; i < ids.length; i++) {
+          for (const row of descendants) if (row.parentId === ids[i]) ids.push(row.id);
+        }
+        await reconcileVariantAttributes(tx, {
+          tenantId,
+          productIds: await productIdsInCategories(tx, tenantId, ids),
+          confirmHide: true,
+        });
+      }
+
+      return Object.assign(updated, await getCategoryAttributes(tx, tenantId, id));
     });
 
     await invalidateCategoriesCache(tenantId);
+    return result;
+  },
+
+  async setAttributes({ tenantId, id, attributeKeys, newAttributes, confirmHide }) {
+    const result = await prisma.$transaction(async (tx) => {
+      const category = await tx.categories.findFirst({ where: { id, tenantId } });
+      if (!category) {
+        throw createError("La categoría no existe", "CATEGORY_NOT_FOUND", 404);
+      }
+      const createdKeys = await ensureTenantAttributes(tx, { tenantId, newAttributes });
+      const keys = [...new Set([...attributeKeys, ...createdKeys])];
+      await setCategoryAttributes(tx, { tenantId, categoryId: id, attributeKeys: keys, confirmHide });
+      return getCategoryAttributes(tx, tenantId, id);
+    });
+
+    await Promise.all([invalidateCategoriesCache(tenantId), invalidateAttributesCache(tenantId)]);
     return result;
   },
 

@@ -3,14 +3,18 @@ import prisma from "../shared/infra/prisma.js";
 import { ProductModel } from "../modules/catalog/products/products.service.js";
 import { VariantModel } from "../modules/catalog/products/variants.service.js";
 import { CartModel } from "../modules/cart/cart.service.js";
+import { CategoryModel } from "../modules/catalog/categories/categories.service.js";
 import { seedTenants } from "./helpers.js";
 
 let acme;
 let customer;
+let colores;
 
 beforeAll(async () => {
   ({ acme } = await seedTenants());
   customer = acme.users.find((u) => u.role === "CUSTOMER");
+  colores = await CategoryModel.create({ tenantId: acme.id, name: "Con colores" });
+  await CategoryModel.setAttributes({ tenantId: acme.id, id: colores.id, attributeKeys: ["color"] });
 });
 
 afterAll(async () => {
@@ -23,6 +27,7 @@ describe("Variante default: promoción automática", () => {
       tenantId: acme.id,
       name: "Remera multicolor",
       type: "PRODUCTO",
+      categoryId: colores.id,
       variants: [{ attributes: { color: "#000000" }, stock: 5, price: 1000 }],
     });
     const defaultVariant = product.variants[0];
@@ -51,6 +56,7 @@ describe("Variante default: promoción automática", () => {
       tenantId: acme.id,
       name: "Buzo dos colores",
       type: "PRODUCTO",
+      categoryId: colores.id,
       variants: [{ attributes: { color: "#111111" }, stock: 5, price: 2000 }],
     });
     const first = product.variants[0];

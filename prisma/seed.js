@@ -302,7 +302,7 @@ async function seedCategories(tenantId, specs) {
   return idByName;
 }
 
-// Catálogo de atributos del tenant (equivale al setup one-time del onboarding).
+// Catálogo de atributos del tenant.
 async function seedTenantAttributes(tenantId, specs) {
   await prisma.tenantAttribute.createMany({
     data: specs.map((attribute, index) => ({
@@ -346,6 +346,20 @@ async function seedProducts(tenantId, categoryIdByName, specs) {
       },
     });
   }
+
+  const attributes = await prisma.tenantAttribute.findMany({ where: { tenantId } });
+  const idByKey = new Map(attributes.map((attribute) => [attribute.key, attribute.id]));
+  const rows = new Map();
+  for (const p of specs) {
+    const categoryId = categoryIdByName.get(p.category);
+    if (!categoryId) continue;
+    for (const v of p.variants) {
+      for (const key of Object.keys(v.attributes ?? {})) {
+        rows.set(`${categoryId}:${key}`, { categoryId, attributeId: idByKey.get(key) });
+      }
+    }
+  }
+  await prisma.categoryAttribute.createMany({ data: [...rows.values()], skipDuplicates: true });
 }
 
 async function seedCartForUser({ tenantId, userId, items }) {

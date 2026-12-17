@@ -93,6 +93,22 @@ export class CategoryController {
     }
   }
 
+  static async setAttributes(req, res, next) {
+    try {
+      const { attributeKeys, newAttributes, confirmHide } = req.body;
+      const attributes = await CategoryModel.setAttributes({
+        tenantId: req.tenantId,
+        id: req.params.id,
+        attributeKeys,
+        newAttributes,
+        confirmHide,
+      });
+      res.json({ message: "Atributos de la categoría guardados", ...attributes });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   static async edit(req, res, next) {
     const uploadedFile = getUploadedImageFile(req);
     let uploadedImage;

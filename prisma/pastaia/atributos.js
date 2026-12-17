@@ -7,13 +7,11 @@
 //
 // Pastaia es el primer tenant con DOS ejes de variación en el mismo producto (los
 // demás registran varios atributos pero cada producto usa uno solo): cada pasta tiene
-// 3 masas x 3 cajas = 9 variantes, el producto cartesiano completo.
+// 3 masas x 3 cajas = 9 variantes, el producto cartesiano completo. Los dos atributos
+// son de las pastas (Sorrentinos, Ravioles); Gaseosas no usa ninguno.
 //
-// Va por Prisma y no por `TenantAttributeModel.setup`: ese service es one-time y
-// devuelve 409 si el catálogo ya existe (cambiar keys después dejaría inconsistentes
-// las variantes ya escritas), lo que haría fallar la segunda corrida del seed. Acá se
-// hace upsert por (tenantId, key) — que es exactamente lo mismo mientras las keys no
-// cambien, y es lo único que este seed hace.
+// Va por upsert y no por `TenantAttributeModel.replace`: ese service quita los
+// atributos que no vienen en la lista, y este seed solo agrega o actualiza.
 import "dotenv/config";
 import { pathToFileURL } from "node:url";
 
@@ -21,17 +19,22 @@ import prisma from "../../shared/infra/prisma.js";
 import { closeRedis } from "../../shared/infra/redis.js";
 import { del, delPattern, tenantNs } from "../../shared/infra/cache.js";
 import { requireTenant } from "./categorias.js";
+import { setCategoryAttributes } from "../../modules/catalog/categories/lib/attributes.js";
 
 // El orden es el de display y el de normalización de las keys en las variantes: por
 // eso toda variante queda {"masa": ..., "caja": ...} y no al revés, y `Object.values()`
 // downstream (título de MercadoPago, vistas del bot) es estable.
 //
-// Si las salsas pasan a tener más de un tamaño de pote, el atributo nuevo se suma acá
-// (el upsert lo toma sin problema; el one-time no lo bloquea).
 const ATRIBUTOS = [
   { key: "masa", label: "Masa", type: "TEXT" },
   { key: "caja", label: "Caja", type: "TEXT" },
 ];
+
+const ATRIBUTOS_POR_CATEGORIA = {
+  Sorrentinos: ["masa", "caja"],
+  Ravioles: ["masa", "caja"],
+  Gaseosas: [],
+};
 
 export async function seedPastaiaAtributos() {
   const tenant = await requireTenant();
@@ -47,10 +50,27 @@ export async function seedPastaiaAtributos() {
     });
   }
 
+  for (const [name, attributeKeys] of Object.entries(ATRIBUTOS_POR_CATEGORIA)) {
+    const category = await prisma.categories.findFirst({ where: { tenantId: tenant.id, name } });
+    if (!category) {
+      throw new Error(`Categoría "${name}" no encontrada para pastaia — corré antes ./categorias.js.`);
+    }
+    await prisma.$transaction((tx) =>
+      setCategoryAttributes(tx, {
+        tenantId: tenant.id,
+        categoryId: category.id,
+        attributeKeys,
+        confirmHide: true,
+      })
+    );
+    console.log(`  ${name}: ${attributeKeys.length ? attributeKeys.join(", ") : "sin atributos"}`);
+  }
+
   // Mismo par de invalidaciones que hace el service al escribir el catálogo: la
   // respuesta de atributos y el shape de opciones/filtros del storefront.
   await del(`${tenantNs(tenant.id)}:attrs`);
   await delPattern(`${tenantNs(tenant.id)}:prod:*`);
+  await delPattern(`${tenantNs(tenant.id)}:cat:*`);
 
   console.log(`  ${ATRIBUTOS.length} atributos: ${ATRIBUTOS.map((a) => a.label).join(", ")}`);
   return ATRIBUTOS;

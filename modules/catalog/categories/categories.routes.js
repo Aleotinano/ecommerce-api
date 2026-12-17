@@ -15,7 +15,12 @@ import {
   requireBodyOrImage,
   uploadImage,
 } from "../../../shared/middleware/upload.js";
-import { categoryQuery, createCategory, updateCategory } from "./categories.schema.js";
+import {
+  categoryQuery,
+  createCategory,
+  setCategoryAttributes,
+  updateCategory,
+} from "./categories.schema.js";
 import { validateId } from "../../../shared/schemas/id.schema.js";
 
 export const categoriesRouter = Router();
@@ -29,6 +34,7 @@ const validation = {
   create: validate({ body: createCategory }),
   update: validate({ body: updateCategory, params: validateId }),
   id: validate({ params: validateId }),
+  attributes: validate({ body: setCategoryAttributes, params: validateId }),
   query: validate({ query: categoryQuery }),
 };
 
@@ -67,6 +73,14 @@ categoriesRouter.patch(
   demoLockImage,
   validation.update,
   CategoryController.edit
+);
+
+categoriesRouter.put(
+  "/:id/attributes",
+  verifyToken,
+  requirePermission(PERMISSIONS.CATALOGO),
+  validation.attributes,
+  CategoryController.setAttributes
 );
 
 categoriesRouter.delete(
