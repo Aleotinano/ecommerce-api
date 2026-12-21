@@ -16,12 +16,14 @@ import { closeRedis } from "../../shared/infra/redis.js";
 import { seedPastaiaCategorias } from "./categorias.js";
 import { seedPastaiaAtributos } from "./atributos.js";
 import { seedPastaiaProductos } from "./productos.js";
+import { seedPastaiaCombos } from "./combos.js";
 import { seedPastaiaConfig } from "./config.js";
 
 async function main() {
   await seedPastaiaCategorias();
   await seedPastaiaAtributos();
   await seedPastaiaProductos();
+  await seedPastaiaCombos();
   await seedPastaiaConfig();
 }
 

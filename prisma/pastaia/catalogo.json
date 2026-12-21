@@ -5,33 +5,44 @@
       "parent": null,
       "position": 0,
       "icon": "circle-dot",
-      "description": "Sorrentinos caseros congelados, en masa y relleno a elección."
+      "description": "Sorrentinos caseros congelados, con relleno y caja a elección.",
+      "type": "PRODUCTO"
     },
     {
       "name": "Ravioles",
       "parent": null,
       "position": 1,
       "icon": "grid-2x2",
-      "description": "Ravioles caseros congelados, en masa y relleno a elección."
+      "description": "Ravioles caseros congelados, con relleno y caja a elección.",
+      "type": "PRODUCTO"
     },
     {
       "name": "Gaseosas",
       "parent": null,
       "position": 2,
       "icon": "cup-soda",
-      "description": "Gaseosas para acompañar."
+      "description": "Gaseosas para acompañar.",
+      "type": "PRODUCTO"
+    },
+    {
+      "name": "Promo",
+      "parent": null,
+      "position": 3,
+      "icon": "gift",
+      "description": "Promos para compartir.",
+      "type": "COMBO"
     }
   ],
   "productos": [
     {
-      "name": "Sorrentinos de jamón y queso",
+      "name": "Sorrentinos",
       "category": "Sorrentinos",
-      "description": "Sorrentinos rellenos de jamón y queso. Elegí la masa y el tamaño de la caja. Se entregan congelados, listos para cocinar.",
+      "description": "Sorrentinos caseros de masa clásica. Elegí el relleno y el tamaño de la caja. Se entregan congelados, listos para cocinar.",
       "variants": [
         {
-          "sku": "PA-SORRENTINOS-DE-JAMON-Y-QUESO-CLASICA-X12",
+          "sku": "PA-SORRENTINOS-JAMON-Y-QUESO-X12",
           "attributes": {
-            "masa": "Clásica",
+            "relleno": "jamón y queso",
             "caja": "12 unidades"
           },
           "price": 15000,
@@ -39,9 +50,9 @@
           "isDefault": true
         },
         {
-          "sku": "PA-SORRENTINOS-DE-JAMON-Y-QUESO-CLASICA-X24",
+          "sku": "PA-SORRENTINOS-JAMON-Y-QUESO-X24",
           "attributes": {
-            "masa": "Clásica",
+            "relleno": "jamón y queso",
             "caja": "24 unidades"
           },
           "price": 26000,
@@ -49,9 +60,9 @@
           "isDefault": false
         },
         {
-          "sku": "PA-SORRENTINOS-DE-JAMON-Y-QUESO-CLASICA-X48",
+          "sku": "PA-SORRENTINOS-JAMON-Y-QUESO-X48",
           "attributes": {
-            "masa": "Clásica",
+            "relleno": "jamón y queso",
             "caja": "48 unidades"
           },
           "price": 35000,
@@ -59,86 +70,19 @@
           "isDefault": false
         },
         {
-          "sku": "PA-SORRENTINOS-DE-JAMON-Y-QUESO-REMOLACHA-X12",
+          "sku": "PA-SORRENTINOS-RICOTA-Y-NUEZ-X12",
           "attributes": {
-            "masa": "Remolacha",
-            "caja": "12 unidades"
-          },
-          "price": 15600,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-JAMON-Y-QUESO-REMOLACHA-X24",
-          "attributes": {
-            "masa": "Remolacha",
-            "caja": "24 unidades"
-          },
-          "price": 27200,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-JAMON-Y-QUESO-REMOLACHA-X48",
-          "attributes": {
-            "masa": "Remolacha",
-            "caja": "48 unidades"
-          },
-          "price": 37400,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-JAMON-Y-QUESO-ALBAHACA-X12",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "12 unidades"
-          },
-          "price": 15600,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-JAMON-Y-QUESO-ALBAHACA-X24",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "24 unidades"
-          },
-          "price": 27200,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-JAMON-Y-QUESO-ALBAHACA-X48",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "48 unidades"
-          },
-          "price": 37400,
-          "stock": 999,
-          "isDefault": false
-        }
-      ]
-    },
-    {
-      "name": "Sorrentinos de ricota y nuez",
-      "category": "Sorrentinos",
-      "description": "Sorrentinos rellenos de ricota y nuez. Elegí la masa y el tamaño de la caja. Se entregan congelados, listos para cocinar.",
-      "variants": [
-        {
-          "sku": "PA-SORRENTINOS-DE-RICOTA-Y-NUEZ-CLASICA-X12",
-          "attributes": {
-            "masa": "Clásica",
+            "relleno": "ricota y nuez",
             "caja": "12 unidades"
           },
           "price": 15000,
           "stock": 999,
-          "isDefault": true
+          "isDefault": false
         },
         {
-          "sku": "PA-SORRENTINOS-DE-RICOTA-Y-NUEZ-CLASICA-X24",
+          "sku": "PA-SORRENTINOS-RICOTA-Y-NUEZ-X24",
           "attributes": {
-            "masa": "Clásica",
+            "relleno": "ricota y nuez",
             "caja": "24 unidades"
           },
           "price": 26000,
@@ -146,9 +90,9 @@
           "isDefault": false
         },
         {
-          "sku": "PA-SORRENTINOS-DE-RICOTA-Y-NUEZ-CLASICA-X48",
+          "sku": "PA-SORRENTINOS-RICOTA-Y-NUEZ-X48",
           "attributes": {
-            "masa": "Clásica",
+            "relleno": "ricota y nuez",
             "caja": "48 unidades"
           },
           "price": 35000,
@@ -156,86 +100,19 @@
           "isDefault": false
         },
         {
-          "sku": "PA-SORRENTINOS-DE-RICOTA-Y-NUEZ-REMOLACHA-X12",
+          "sku": "PA-SORRENTINOS-POLLO-Y-VERDURA-X12",
           "attributes": {
-            "masa": "Remolacha",
-            "caja": "12 unidades"
-          },
-          "price": 15600,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-RICOTA-Y-NUEZ-REMOLACHA-X24",
-          "attributes": {
-            "masa": "Remolacha",
-            "caja": "24 unidades"
-          },
-          "price": 27200,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-RICOTA-Y-NUEZ-REMOLACHA-X48",
-          "attributes": {
-            "masa": "Remolacha",
-            "caja": "48 unidades"
-          },
-          "price": 37400,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-RICOTA-Y-NUEZ-ALBAHACA-X12",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "12 unidades"
-          },
-          "price": 15600,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-RICOTA-Y-NUEZ-ALBAHACA-X24",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "24 unidades"
-          },
-          "price": 27200,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-RICOTA-Y-NUEZ-ALBAHACA-X48",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "48 unidades"
-          },
-          "price": 37400,
-          "stock": 999,
-          "isDefault": false
-        }
-      ]
-    },
-    {
-      "name": "Sorrentinos de pollo y verdura",
-      "category": "Sorrentinos",
-      "description": "Sorrentinos rellenos de pollo y verdura. Elegí la masa y el tamaño de la caja. Se entregan congelados, listos para cocinar.",
-      "variants": [
-        {
-          "sku": "PA-SORRENTINOS-DE-POLLO-Y-VERDURA-CLASICA-X12",
-          "attributes": {
-            "masa": "Clásica",
+            "relleno": "pollo y verdura",
             "caja": "12 unidades"
           },
           "price": 15000,
           "stock": 999,
-          "isDefault": true
+          "isDefault": false
         },
         {
-          "sku": "PA-SORRENTINOS-DE-POLLO-Y-VERDURA-CLASICA-X24",
+          "sku": "PA-SORRENTINOS-POLLO-Y-VERDURA-X24",
           "attributes": {
-            "masa": "Clásica",
+            "relleno": "pollo y verdura",
             "caja": "24 unidades"
           },
           "price": 26000,
@@ -243,9 +120,9 @@
           "isDefault": false
         },
         {
-          "sku": "PA-SORRENTINOS-DE-POLLO-Y-VERDURA-CLASICA-X48",
+          "sku": "PA-SORRENTINOS-POLLO-Y-VERDURA-X48",
           "attributes": {
-            "masa": "Clásica",
+            "relleno": "pollo y verdura",
             "caja": "48 unidades"
           },
           "price": 35000,
@@ -253,86 +130,19 @@
           "isDefault": false
         },
         {
-          "sku": "PA-SORRENTINOS-DE-POLLO-Y-VERDURA-REMOLACHA-X12",
+          "sku": "PA-SORRENTINOS-CALABAZA-Y-QUESO-X12",
           "attributes": {
-            "masa": "Remolacha",
-            "caja": "12 unidades"
-          },
-          "price": 15600,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-POLLO-Y-VERDURA-REMOLACHA-X24",
-          "attributes": {
-            "masa": "Remolacha",
-            "caja": "24 unidades"
-          },
-          "price": 27200,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-POLLO-Y-VERDURA-REMOLACHA-X48",
-          "attributes": {
-            "masa": "Remolacha",
-            "caja": "48 unidades"
-          },
-          "price": 37400,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-POLLO-Y-VERDURA-ALBAHACA-X12",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "12 unidades"
-          },
-          "price": 15600,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-POLLO-Y-VERDURA-ALBAHACA-X24",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "24 unidades"
-          },
-          "price": 27200,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-POLLO-Y-VERDURA-ALBAHACA-X48",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "48 unidades"
-          },
-          "price": 37400,
-          "stock": 999,
-          "isDefault": false
-        }
-      ]
-    },
-    {
-      "name": "Sorrentinos de calabaza y queso",
-      "category": "Sorrentinos",
-      "description": "Sorrentinos rellenos de calabaza y queso. Elegí la masa y el tamaño de la caja. Se entregan congelados, listos para cocinar.",
-      "variants": [
-        {
-          "sku": "PA-SORRENTINOS-DE-CALABAZA-Y-QUESO-CLASICA-X12",
-          "attributes": {
-            "masa": "Clásica",
+            "relleno": "calabaza y queso",
             "caja": "12 unidades"
           },
           "price": 15000,
           "stock": 999,
-          "isDefault": true
+          "isDefault": false
         },
         {
-          "sku": "PA-SORRENTINOS-DE-CALABAZA-Y-QUESO-CLASICA-X24",
+          "sku": "PA-SORRENTINOS-CALABAZA-Y-QUESO-X24",
           "attributes": {
-            "masa": "Clásica",
+            "relleno": "calabaza y queso",
             "caja": "24 unidades"
           },
           "price": 26000,
@@ -340,86 +150,26 @@
           "isDefault": false
         },
         {
-          "sku": "PA-SORRENTINOS-DE-CALABAZA-Y-QUESO-CLASICA-X48",
+          "sku": "PA-SORRENTINOS-CALABAZA-Y-QUESO-X48",
           "attributes": {
-            "masa": "Clásica",
+            "relleno": "calabaza y queso",
             "caja": "48 unidades"
           },
           "price": 35000,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-CALABAZA-Y-QUESO-REMOLACHA-X12",
-          "attributes": {
-            "masa": "Remolacha",
-            "caja": "12 unidades"
-          },
-          "price": 15600,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-CALABAZA-Y-QUESO-REMOLACHA-X24",
-          "attributes": {
-            "masa": "Remolacha",
-            "caja": "24 unidades"
-          },
-          "price": 27200,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-CALABAZA-Y-QUESO-REMOLACHA-X48",
-          "attributes": {
-            "masa": "Remolacha",
-            "caja": "48 unidades"
-          },
-          "price": 37400,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-CALABAZA-Y-QUESO-ALBAHACA-X12",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "12 unidades"
-          },
-          "price": 15600,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-CALABAZA-Y-QUESO-ALBAHACA-X24",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "24 unidades"
-          },
-          "price": 27200,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-SORRENTINOS-DE-CALABAZA-Y-QUESO-ALBAHACA-X48",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "48 unidades"
-          },
-          "price": 37400,
           "stock": 999,
           "isDefault": false
         }
       ]
     },
     {
-      "name": "Ravioles de jamón y queso",
+      "name": "Ravioles",
       "category": "Ravioles",
-      "description": "Ravioles rellenos de jamón y queso. Elegí la masa y el tamaño de la caja. Se entregan congelados, listos para cocinar.",
+      "description": "Ravioles caseros de masa clásica. Elegí el relleno y el tamaño de la caja. Se entregan congelados, listos para cocinar.",
       "variants": [
         {
-          "sku": "PA-RAVIOLES-DE-JAMON-Y-QUESO-CLASICA-X12",
+          "sku": "PA-RAVIOLES-JAMON-Y-QUESO-X12",
           "attributes": {
-            "masa": "Clásica",
+            "relleno": "jamón y queso",
             "caja": "12 unidades"
           },
           "price": 15000,
@@ -427,9 +177,9 @@
           "isDefault": true
         },
         {
-          "sku": "PA-RAVIOLES-DE-JAMON-Y-QUESO-CLASICA-X24",
+          "sku": "PA-RAVIOLES-JAMON-Y-QUESO-X24",
           "attributes": {
-            "masa": "Clásica",
+            "relleno": "jamón y queso",
             "caja": "24 unidades"
           },
           "price": 26000,
@@ -437,9 +187,9 @@
           "isDefault": false
         },
         {
-          "sku": "PA-RAVIOLES-DE-JAMON-Y-QUESO-CLASICA-X48",
+          "sku": "PA-RAVIOLES-JAMON-Y-QUESO-X48",
           "attributes": {
-            "masa": "Clásica",
+            "relleno": "jamón y queso",
             "caja": "48 unidades"
           },
           "price": 35000,
@@ -447,86 +197,19 @@
           "isDefault": false
         },
         {
-          "sku": "PA-RAVIOLES-DE-JAMON-Y-QUESO-REMOLACHA-X12",
+          "sku": "PA-RAVIOLES-RICOTA-Y-NUEZ-X12",
           "attributes": {
-            "masa": "Remolacha",
-            "caja": "12 unidades"
-          },
-          "price": 15600,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-JAMON-Y-QUESO-REMOLACHA-X24",
-          "attributes": {
-            "masa": "Remolacha",
-            "caja": "24 unidades"
-          },
-          "price": 27200,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-JAMON-Y-QUESO-REMOLACHA-X48",
-          "attributes": {
-            "masa": "Remolacha",
-            "caja": "48 unidades"
-          },
-          "price": 37400,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-JAMON-Y-QUESO-ALBAHACA-X12",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "12 unidades"
-          },
-          "price": 15600,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-JAMON-Y-QUESO-ALBAHACA-X24",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "24 unidades"
-          },
-          "price": 27200,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-JAMON-Y-QUESO-ALBAHACA-X48",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "48 unidades"
-          },
-          "price": 37400,
-          "stock": 999,
-          "isDefault": false
-        }
-      ]
-    },
-    {
-      "name": "Ravioles de ricota y nuez",
-      "category": "Ravioles",
-      "description": "Ravioles rellenos de ricota y nuez. Elegí la masa y el tamaño de la caja. Se entregan congelados, listos para cocinar.",
-      "variants": [
-        {
-          "sku": "PA-RAVIOLES-DE-RICOTA-Y-NUEZ-CLASICA-X12",
-          "attributes": {
-            "masa": "Clásica",
+            "relleno": "ricota y nuez",
             "caja": "12 unidades"
           },
           "price": 15000,
           "stock": 999,
-          "isDefault": true
+          "isDefault": false
         },
         {
-          "sku": "PA-RAVIOLES-DE-RICOTA-Y-NUEZ-CLASICA-X24",
+          "sku": "PA-RAVIOLES-RICOTA-Y-NUEZ-X24",
           "attributes": {
-            "masa": "Clásica",
+            "relleno": "ricota y nuez",
             "caja": "24 unidades"
           },
           "price": 26000,
@@ -534,9 +217,9 @@
           "isDefault": false
         },
         {
-          "sku": "PA-RAVIOLES-DE-RICOTA-Y-NUEZ-CLASICA-X48",
+          "sku": "PA-RAVIOLES-RICOTA-Y-NUEZ-X48",
           "attributes": {
-            "masa": "Clásica",
+            "relleno": "ricota y nuez",
             "caja": "48 unidades"
           },
           "price": 35000,
@@ -544,86 +227,19 @@
           "isDefault": false
         },
         {
-          "sku": "PA-RAVIOLES-DE-RICOTA-Y-NUEZ-REMOLACHA-X12",
+          "sku": "PA-RAVIOLES-POLLO-Y-VERDURA-X12",
           "attributes": {
-            "masa": "Remolacha",
-            "caja": "12 unidades"
-          },
-          "price": 15600,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-RICOTA-Y-NUEZ-REMOLACHA-X24",
-          "attributes": {
-            "masa": "Remolacha",
-            "caja": "24 unidades"
-          },
-          "price": 27200,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-RICOTA-Y-NUEZ-REMOLACHA-X48",
-          "attributes": {
-            "masa": "Remolacha",
-            "caja": "48 unidades"
-          },
-          "price": 37400,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-RICOTA-Y-NUEZ-ALBAHACA-X12",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "12 unidades"
-          },
-          "price": 15600,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-RICOTA-Y-NUEZ-ALBAHACA-X24",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "24 unidades"
-          },
-          "price": 27200,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-RICOTA-Y-NUEZ-ALBAHACA-X48",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "48 unidades"
-          },
-          "price": 37400,
-          "stock": 999,
-          "isDefault": false
-        }
-      ]
-    },
-    {
-      "name": "Ravioles de pollo y verdura",
-      "category": "Ravioles",
-      "description": "Ravioles rellenos de pollo y verdura. Elegí la masa y el tamaño de la caja. Se entregan congelados, listos para cocinar.",
-      "variants": [
-        {
-          "sku": "PA-RAVIOLES-DE-POLLO-Y-VERDURA-CLASICA-X12",
-          "attributes": {
-            "masa": "Clásica",
+            "relleno": "pollo y verdura",
             "caja": "12 unidades"
           },
           "price": 15000,
           "stock": 999,
-          "isDefault": true
+          "isDefault": false
         },
         {
-          "sku": "PA-RAVIOLES-DE-POLLO-Y-VERDURA-CLASICA-X24",
+          "sku": "PA-RAVIOLES-POLLO-Y-VERDURA-X24",
           "attributes": {
-            "masa": "Clásica",
+            "relleno": "pollo y verdura",
             "caja": "24 unidades"
           },
           "price": 26000,
@@ -631,9 +247,9 @@
           "isDefault": false
         },
         {
-          "sku": "PA-RAVIOLES-DE-POLLO-Y-VERDURA-CLASICA-X48",
+          "sku": "PA-RAVIOLES-POLLO-Y-VERDURA-X48",
           "attributes": {
-            "masa": "Clásica",
+            "relleno": "pollo y verdura",
             "caja": "48 unidades"
           },
           "price": 35000,
@@ -641,86 +257,19 @@
           "isDefault": false
         },
         {
-          "sku": "PA-RAVIOLES-DE-POLLO-Y-VERDURA-REMOLACHA-X12",
+          "sku": "PA-RAVIOLES-CALABAZA-Y-QUESO-X12",
           "attributes": {
-            "masa": "Remolacha",
-            "caja": "12 unidades"
-          },
-          "price": 15600,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-POLLO-Y-VERDURA-REMOLACHA-X24",
-          "attributes": {
-            "masa": "Remolacha",
-            "caja": "24 unidades"
-          },
-          "price": 27200,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-POLLO-Y-VERDURA-REMOLACHA-X48",
-          "attributes": {
-            "masa": "Remolacha",
-            "caja": "48 unidades"
-          },
-          "price": 37400,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-POLLO-Y-VERDURA-ALBAHACA-X12",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "12 unidades"
-          },
-          "price": 15600,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-POLLO-Y-VERDURA-ALBAHACA-X24",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "24 unidades"
-          },
-          "price": 27200,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-POLLO-Y-VERDURA-ALBAHACA-X48",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "48 unidades"
-          },
-          "price": 37400,
-          "stock": 999,
-          "isDefault": false
-        }
-      ]
-    },
-    {
-      "name": "Ravioles de calabaza y queso",
-      "category": "Ravioles",
-      "description": "Ravioles rellenos de calabaza y queso. Elegí la masa y el tamaño de la caja. Se entregan congelados, listos para cocinar.",
-      "variants": [
-        {
-          "sku": "PA-RAVIOLES-DE-CALABAZA-Y-QUESO-CLASICA-X12",
-          "attributes": {
-            "masa": "Clásica",
+            "relleno": "calabaza y queso",
             "caja": "12 unidades"
           },
           "price": 15000,
           "stock": 999,
-          "isDefault": true
+          "isDefault": false
         },
         {
-          "sku": "PA-RAVIOLES-DE-CALABAZA-Y-QUESO-CLASICA-X24",
+          "sku": "PA-RAVIOLES-CALABAZA-Y-QUESO-X24",
           "attributes": {
-            "masa": "Clásica",
+            "relleno": "calabaza y queso",
             "caja": "24 unidades"
           },
           "price": 26000,
@@ -728,88 +277,39 @@
           "isDefault": false
         },
         {
-          "sku": "PA-RAVIOLES-DE-CALABAZA-Y-QUESO-CLASICA-X48",
+          "sku": "PA-RAVIOLES-CALABAZA-Y-QUESO-X48",
           "attributes": {
-            "masa": "Clásica",
+            "relleno": "calabaza y queso",
             "caja": "48 unidades"
           },
           "price": 35000,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-CALABAZA-Y-QUESO-REMOLACHA-X12",
-          "attributes": {
-            "masa": "Remolacha",
-            "caja": "12 unidades"
-          },
-          "price": 15600,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-CALABAZA-Y-QUESO-REMOLACHA-X24",
-          "attributes": {
-            "masa": "Remolacha",
-            "caja": "24 unidades"
-          },
-          "price": 27200,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-CALABAZA-Y-QUESO-REMOLACHA-X48",
-          "attributes": {
-            "masa": "Remolacha",
-            "caja": "48 unidades"
-          },
-          "price": 37400,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-CALABAZA-Y-QUESO-ALBAHACA-X12",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "12 unidades"
-          },
-          "price": 15600,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-CALABAZA-Y-QUESO-ALBAHACA-X24",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "24 unidades"
-          },
-          "price": 27200,
-          "stock": 999,
-          "isDefault": false
-        },
-        {
-          "sku": "PA-RAVIOLES-DE-CALABAZA-Y-QUESO-ALBAHACA-X48",
-          "attributes": {
-            "masa": "Albahaca",
-            "caja": "48 unidades"
-          },
-          "price": 37400,
           "stock": 999,
           "isDefault": false
         }
       ]
     },
     {
-      "name": "Coca-Cola 1,5 L",
+      "name": "Coca-Cola",
       "category": "Gaseosas",
       "description": null,
       "variants": [
         {
           "sku": "PA-COCA-COLA-1-5-L",
-          "attributes": {},
+          "attributes": {
+            "tamano": "1,5 L"
+          },
           "price": 3500,
           "stock": 999,
           "isDefault": true
+        },
+        {
+          "sku": "PA-COCA-COLA-2-L",
+          "attributes": {
+            "tamano": "2 L"
+          },
+          "price": 4500,
+          "stock": 999,
+          "isDefault": false
         }
       ]
     },
@@ -840,6 +340,37 @@
           "isDefault": true
         }
       ]
+    }
+  ],
+  "promos": [
+    {
+      "name": "Combo Familiar",
+      "description": "Una caja de sorrentinos y una de ravioles de 24 unidades, con el relleno a elección, y una Coca-Cola de 1,5 L.",
+      "price": 49900,
+      "productos": [
+        {
+          "product": "Sorrentinos",
+          "qty": 1,
+          "fijos": {
+            "caja": "24 unidades"
+          }
+        },
+        {
+          "product": "Ravioles",
+          "qty": 1,
+          "fijos": {
+            "caja": "24 unidades"
+          }
+        },
+        {
+          "product": "Coca-Cola",
+          "qty": 1,
+          "fijos": {
+            "tamano": "1,5 L"
+          }
+        }
+      ],
+      "category": "Promo"
     }
   ]
 }

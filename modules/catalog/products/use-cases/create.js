@@ -9,6 +9,8 @@ import {
   ensureComboCategoryOptionsValid,
   buildComboMemberRows,
   deriveComboRange,
+  isFixedComboOptions,
+  fixedAttributesData,
 } from "../lib/combo-rules.js";
 import { buildVariantsWithSku, toVariantCreateData } from "../lib/variant-data.js";
 import { getAttributeKeysForCategory } from "../../categories/lib/attributes.js";
@@ -69,10 +71,10 @@ export async function create({
         400
       );
     }
-    if (comboCategoryOptions.length > 0) {
-      // El rango total se deriva de la suma por categoría; si el cliente mandó
-      // min/max explícitos se ignoran (fuente única: las reglas de categoría).
-      ({ comboMinItems, comboMaxItems } = deriveComboRange(comboCategoryOptions));
+    if (comboCategoryOptions.length > 0 || isFixedComboOptions(comboOptions)) {
+      // El rango total se deriva de la suma de las reglas; si el cliente mandó
+      // min/max explícitos se ignoran (fuente única: las reglas).
+      ({ comboMinItems, comboMaxItems } = deriveComboRange(comboCategoryOptions, comboOptions));
     } else if (comboMinItems == null || comboMaxItems == null) {
       // Camino legacy: whitelist solo por producto suelto exige rango explícito.
       throw createError(
@@ -133,6 +135,7 @@ export async function create({
                   tenantId,
                   allowedProductId: option.allowedProductId,
                   allowedVariantId: option.allowedVariantId ?? null,
+                  allowedAttributes: fixedAttributesData(option.allowedAttributes),
                   minQty: option.minQty ?? 0,
                   maxQty: option.maxQty ?? null,
                 })),

@@ -4,14 +4,12 @@
 // A diferencia de punto-healthy/build-menu.js, que reorganiza la transcripción de una
 // carta impresa, acá menu.json es una MATRIZ y este archivo la EXPANDE:
 //
-//   formatos (3) x rellenos (4)   -> 12 productos
-//   masas (3)    x cajas (3)      ->  9 variantes por producto
-//   + las gaseosas, que son producto aparte (una variante cada una)
+//   formatos (2)                  ->  2 productos
+//   rellenos (4) x cajas (3)      -> 12 variantes por producto
+//   + las gaseosas, que son producto aparte, y las promos
 //
-// Por qué la gaseosa no es un tercer eje de variante ni un combo: como eje daría 324
-// variantes, y como combo el cliente podría meter la caja x48 en el combo de x12
-// (`ComboAllowedProduct` apunta a un Product, no a una ProductVariant — la brecha
-// abierta que documenta [[punto-healthy]]).
+// La gaseosa no es un eje de la pasta: va como producto aparte y se junta con la pasta en
+// una promo, que fija la caja y el tamaño por eje (`allowedAttributes`).
 //
 // Lo que decide este archivo y menu.json no dice: `position` de cada categoría, los
 // SKUs, el stock inicial y el redondeo de los precios calculados.
@@ -70,43 +68,34 @@ const pesos = (n) => `$${n.toLocaleString("es-AR")}`;
 
 /**
  * precio = base(formato, caja)
- *        + recargoMasa    * unidades  (si la masa no es la que no lleva recargo)
  *        + recargoRelleno * unidades  (si ese relleno tiene sobreprecio)
  *
  * Acumula en `faltantes` en vez de tirar en el primer null, para que el error final
  * liste TODO lo que hay que completar de una y no de a un dato por corrida.
  */
-function resolvePrecio({ precios, formato, relleno, masa, caja, faltantes }) {
+function resolvePrecio({ precios, formato, relleno, caja, faltantes }) {
   const base = precios.base?.[formato]?.[caja.label];
   if (base == null) {
     faltantes.add(`precios.base["${formato}"]["${caja.label}"]`);
+    return null;
   }
-
-  let recargoMasa = 0;
-  if (masa !== precios.masaSinRecargo) {
-    if (precios.recargoMasaPorUnidad == null) {
-      faltantes.add("precios.recargoMasaPorUnidad");
-    } else {
-      recargoMasa = precios.recargoMasaPorUnidad * caja.unidades;
-    }
-  }
-
   const recargoRelleno = (sinNotas(precios.recargoRellenoPorUnidad)[relleno] ?? 0) * caja.unidades;
-
-  if (base == null) return null;
-  return redondear(base + recargoMasa + recargoRelleno);
+  return redondear(base + recargoRelleno);
 }
 
 function buildCategorias(menu) {
   // Las 3 son raíces hoja: con 3-4 productos cada una un segundo nivel no aporta nada,
   // y `Categories` tiene @@unique([tenantId, name]) GLOBAL, no por padre.
-  const categorias = [...menu.formatos, menu.gaseosas.categoria].map((spec, position) => ({
-    name: spec.name,
-    parent: null,
-    position,
-    icon: spec.icon,
-    description: spec.description ?? null,
-  }));
+  const categorias = [...menu.formatos, menu.gaseosas.categoria, menu.promos.categoria].map(
+    (spec, position) => ({
+      name: spec.name,
+      parent: null,
+      position,
+      icon: spec.icon,
+      description: spec.description ?? null,
+      type: spec.type ?? "PRODUCTO",
+    })
+  );
 
   for (const categoria of categorias) {
     if (!categoria.icon) {
@@ -121,60 +110,50 @@ function buildProductos(menu, taken, faltantes) {
   const productos = [];
 
   for (const formato of menu.formatos) {
-    for (const relleno of menu.rellenos) {
-      const name = `${formato.name} de ${relleno}`;
-      const description = menu.descripcionTemplate
-        .replace("{formato}", formato.name)
-        .replace("{relleno}", relleno);
+    const name = formato.name;
+    const description = menu.descripcionTemplate.replace("{formato}", formato.name);
 
-      if (description.length > DESCRIPCION_MAX) {
-        throw new Error(
-          `La descripción de "${name}" mide ${description.length} caracteres y el máximo es ${DESCRIPCION_MAX} (modules/catalog/products/products.schema.js).`
-        );
-      }
-
-      const variants = [];
-      for (const masa of menu.masas) {
-        for (const caja of menu.cajas) {
-          variants.push({
-            sku: buildSku([name, masa, `x${caja.unidades}`], taken),
-            attributes: { masa, caja: caja.label },
-            price: resolvePrecio({
-              precios: menu.precios,
-              formato: formato.name,
-              relleno,
-              masa,
-              caja,
-              faltantes,
-            }),
-            stock: STOCK_INICIAL,
-            // La default es la primera: masa Clásica en la caja más chica, la opción
-            // de entrada. Mismo criterio que punto-healthy.
-            isDefault: variants.length === 0,
-          });
-        }
-      }
-
-      productos.push({ name, category: formato.name, description, variants });
+    if (description.length > DESCRIPCION_MAX) {
+      throw new Error(
+        `La descripción de "${name}" mide ${description.length} caracteres y el máximo es ${DESCRIPCION_MAX} (modules/catalog/products/products.schema.js).`
+      );
     }
+
+    const variants = [];
+    for (const relleno of menu.rellenos) {
+      for (const caja of menu.cajas) {
+        variants.push({
+          sku: buildSku([name, relleno, `x${caja.unidades}`], taken),
+          attributes: { relleno, caja: caja.label },
+          price: resolvePrecio({ precios: menu.precios, formato: formato.name, relleno, caja, faltantes }),
+          stock: STOCK_INICIAL,
+          isDefault: variants.length === 0,
+        });
+      }
+    }
+
+    productos.push({ name, category: formato.name, description, variants });
   }
 
   for (const gaseosa of menu.gaseosas.productos) {
-    if (gaseosa.price == null) faltantes.add(`gaseosas.productos["${gaseosa.name}"].price`);
+    const tamanos = gaseosa.tamanos ?? [{ label: null, price: gaseosa.price }];
+    const variants = tamanos.map((tamano, index) => {
+      if (tamano.price == null) {
+        faltantes.add(`gaseosas.productos["${gaseosa.name}"]${tamano.label ? `.tamanos["${tamano.label}"]` : ""}.price`);
+      }
+      return {
+        sku: buildSku(tamano.label ? [gaseosa.name, tamano.label] : [gaseosa.name], taken),
+        attributes: tamano.label ? { tamano: tamano.label } : {},
+        price: tamano.price,
+        stock: STOCK_INICIAL,
+        isDefault: index === 0,
+      };
+    });
     productos.push({
       name: gaseosa.name,
       category: menu.gaseosas.categoria.name,
       description: gaseosa.description ?? null,
-      // Una sola variante y `attributes: {}`: la gaseosa no tiene ejes de elección.
-      variants: [
-        {
-          sku: buildSku([gaseosa.name], taken),
-          attributes: {},
-          price: gaseosa.price,
-          stock: STOCK_INICIAL,
-          isDefault: true,
-        },
-      ],
+      variants,
     });
   }
 
@@ -193,32 +172,51 @@ function validarRellenosDeRecargos(menu) {
   }
 }
 
+function buildPromos(menu, productos) {
+  const nombres = new Set(productos.map((p) => p.name));
+  return menu.promos.combos.map((combo) => {
+    for (const linea of combo.productos) {
+      if (!nombres.has(linea.product)) {
+        throw new Error(`La promo "${combo.name}" lleva "${linea.product}", que no está en el catálogo.`);
+      }
+      const producto = productos.find((p) => p.name === linea.product);
+      const coincide = producto.variants.some((v) =>
+        Object.entries(linea.fijos ?? {}).every(([key, value]) => v.attributes[key] === value)
+      );
+      if (!coincide) {
+        throw new Error(`La promo "${combo.name}" fija ${JSON.stringify(linea.fijos)} en "${linea.product}" y ninguna variante coincide.`);
+      }
+    }
+    return { ...combo, category: menu.promos.categoria.name };
+  });
+}
+
 function imprimirGrilla(menu, productos) {
   console.log("");
   console.log("  Grilla de precios");
-  const anchoMasa = Math.max(...menu.masas.map((m) => m.length)) + 2;
+  const ancho = Math.max(...menu.rellenos.map((r) => r.length)) + 2;
 
   for (const producto of productos) {
-    if (producto.variants.length === 1) continue;
+    if (!menu.formatos.some((f) => f.name === producto.name)) continue;
     console.log(`    ${producto.name}`);
-    for (const masa of menu.masas) {
+    for (const relleno of menu.rellenos) {
       const fila = menu.cajas
         .map((caja) => {
           const v = producto.variants.find(
-            (x) => x.attributes.masa === masa && x.attributes.caja === caja.label
+            (x) => x.attributes.relleno === relleno && x.attributes.caja === caja.label
           );
           return pesos(v.price).padStart(11);
         })
         .join("");
-      console.log(`      ${masa.padEnd(anchoMasa)}${fila}`);
+      console.log(`      ${relleno.padEnd(ancho)}${fila}`);
     }
   }
 
-  const gaseosas = productos.filter((p) => p.variants.length === 1);
-  if (gaseosas.length) {
-    console.log("    Gaseosas");
-    for (const gaseosa of gaseosas) {
-      console.log(`      ${gaseosa.name.padEnd(anchoMasa + 22)}${pesos(gaseosa.variants[0].price).padStart(11)}`);
+  console.log("    Gaseosas");
+  for (const producto of productos.filter((p) => p.category === menu.gaseosas.categoria.name)) {
+    for (const v of producto.variants) {
+      const label = v.attributes.tamano ? `${producto.name} ${v.attributes.tamano}` : producto.name;
+      console.log(`      ${label.padEnd(ancho + 22)}${pesos(v.price).padStart(11)}`);
     }
   }
 }
@@ -245,20 +243,18 @@ function main() {
     );
   }
 
-  writeFileSync(OUTPUT, `${JSON.stringify({ categorias, productos }, null, 2)}\n`, "utf8");
+  const promos = buildPromos(menu, productos);
+
+  writeFileSync(OUTPUT, `${JSON.stringify({ categorias, productos, promos }, null, 2)}\n`, "utf8");
 
   const variantes = productos.reduce((sum, p) => sum + p.variants.length, 0);
-  const pastas = productos.filter((p) => p.variants.length > 1);
-  const gaseosas = productos.length - pastas.length;
 
   console.log("catalogo.json escrito desde menu.json");
   console.log(`  ${categorias.length} categorías, todas raíces hoja`);
   console.log(
-    `  ${productos.length} productos: ${pastas.length} de pasta (${menu.formatos.length} formatos x ${menu.rellenos.length} rellenos) + ${gaseosas} gaseosas`
+    `  ${productos.length} productos: ${menu.formatos.length} de pasta (${menu.rellenos.length} rellenos x ${menu.cajas.length} cajas) + ${productos.length - menu.formatos.length} gaseosas`
   );
-  console.log(
-    `  ${variantes} variantes: ${pastas.length} x ${menu.masas.length} masas x ${menu.cajas.length} cajas + ${gaseosas}`
-  );
+  console.log(`  ${variantes} variantes, ${promos.length} promos`);
   console.log(`  stock inicial ${STOCK_INICIAL} por variante (solo al crear)`);
 
   imprimirGrilla(menu, productos);

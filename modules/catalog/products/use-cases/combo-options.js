@@ -2,9 +2,10 @@ import prisma from "../../../../shared/infra/prisma.js";
 import { createError } from "../../../../shared/utils/error.js";
 import { wrap, tenantNs } from "../../../../shared/infra/cache.js";
 import { PRODUCT_DETAIL_TTL } from "../lib/cache.js";
+import { fixedAttributesData, matchesFixedAttributes } from "../lib/combo-rules.js";
 
-export async function getComboOptions({ tenantId, id }) {
-  const key = `${tenantNs(tenantId)}:prod:combo:${id}`;
+export async function getComboOptions({ tenantId, id, includeInactive = false }) {
+  const key = `${tenantNs(tenantId)}:prod:combo:${id}${includeInactive ? ":admin" : ""}`;
 
   return wrap(key, PRODUCT_DETAIL_TTL, async () => {
     const product = await prisma.product.findFirst({
@@ -41,10 +42,17 @@ export async function getComboOptions({ tenantId, id }) {
     // `validateComboSelection` va a rechazar con COMBO_VARIANT_NOT_ALLOWED. Se
     // devuelve además el id para que el front sepa que no hay nada que elegir y no
     // pinte un selector de una sola opción.
-    const toAllowedProduct = (product, minQty, maxQty, allowedVariantId = null) => ({
+    const toAllowedProduct = (
+      product,
+      minQty,
+      maxQty,
+      allowedVariantId = null,
+      allowedAttributes = null
+    ) => ({
       productId: product.id,
       name: product.name,
       img: product.img,
+      isActive: product.isActive,
       type: product.type,
       // El combo es siempre UNIT, pero sus COMPONENTES no: el panel los lista con
       // precio, y "18000" no dice lo mismo si ese componente se vende por kilo.
@@ -54,8 +62,10 @@ export async function getComboOptions({ tenantId, id }) {
       minQty,
       maxQty,
       allowedVariantId,
+      allowedAttributes: fixedAttributesData(allowedAttributes) ?? null,
       variants: product.variants
         .filter((variant) => allowedVariantId == null || variant.id === allowedVariantId)
+        .filter((variant) => matchesFixedAttributes(variant, fixedAttributesData(allowedAttributes)))
         .map((variant) => ({
           id: variant.id,
           attributes: variant.attributes,
@@ -132,19 +142,31 @@ export async function getComboOptions({ tenantId, id }) {
         })
     );
 
+    const allowedProducts = standaloneOptions.map((option) =>
+      toAllowedProduct(
+        option.allowedProduct,
+        option.minQty,
+        option.maxQty,
+        option.allowedVariantId ?? null,
+        option.allowedAttributes ?? null
+      )
+    );
+    const isAvailable =
+      allowedProducts.every(
+        (allowed) => !allowed.minQty || (allowed.isActive && allowed.variants.length > 0)
+      ) &&
+      allowedCategories.every(
+        (category) =>
+          !category.minQty || category.products.some((allowed) => allowed.variants.length > 0)
+      );
+
     return {
       comboMinItems: product.comboMinItems,
       comboMaxItems: product.comboMaxItems,
-      allowedProducts: standaloneOptions
-        .filter((option) => option.allowedProduct.isActive)
-        .map((option) =>
-          toAllowedProduct(
-            option.allowedProduct,
-            option.minQty,
-            option.maxQty,
-            option.allowedVariantId ?? null
-          )
-        ),
+      isAvailable,
+      allowedProducts: allowedProducts.filter(
+        (allowed) => includeInactive || allowed.isActive
+      ),
       allowedCategories,
     };
   });

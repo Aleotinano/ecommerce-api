@@ -4,12 +4,12 @@
 //   node prisma/pastaia/productos.js
 //
 // Requiere que las categorías y los atributos ya existan (./categorias.js,
-// ./atributos.js). No hay combos en este tenant.
+// ./atributos.js). Las promos van aparte, en ./combos.js.
 //
-// Todos son `type: PRODUCTO`. Las 8 pastas llevan 9 variantes cada una (masa x caja,
-// con `attributes` {"masa": "Remolacha", "caja": "24 unidades"}); las 3 gaseosas llevan
-// UNA variante sin atributos. En los dos casos el precio vive en la variante — en un
-// PRODUCTO nunca en `Product.price`, que queda en null.
+// Todos son `type: PRODUCTO`. Las 2 pastas llevan 12 variantes cada una (relleno x caja,
+// con `attributes` {"relleno": "ricota y nuez", "caja": "24 unidades"}); la Coca-Cola
+// una por tamaño y las otras gaseosas UNA sin atributos. El precio vive en la variante —
+// en un PRODUCTO nunca en `Product.price`, que queda en null.
 //
 // STOCK: se escribe SOLO al crear la variante (999, ver build-menu.js) y nunca se
 // vuelve a tocar. Pastaia vende (modo SHOP): si el seed lo re-escribiera en cada
@@ -32,7 +32,8 @@ async function categoryIdByName(tenantId, name) {
   return category.id;
 }
 
-const mismosAtributos = (a, b) => JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
+const ordenados = (attrs) => JSON.stringify(Object.entries(attrs ?? {}).sort(([x], [y]) => x.localeCompare(y)));
+const mismosAtributos = (a, b) => ordenados(a) === ordenados(b);
 
 async function ensureProduct({ tenantId, spec, categoryId, stats }) {
   // La identidad del producto es el SKU de su variante principal: sobrevive a un
@@ -97,7 +98,7 @@ async function ensureProduct({ tenantId, spec, categoryId, stats }) {
     const actual = porSku.get(variant.sku);
 
     if (!actual) {
-      // Masa o tamaño de caja que se sumó después. `isDefault` solo si el producto no
+      // Relleno o tamaño de caja que se sumó después. `isDefault` solo si el producto no
       // tiene ninguna todavía: el índice único parcial admite una sola.
       await prisma.productVariant.create({
         data: {

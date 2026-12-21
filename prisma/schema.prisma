@@ -679,6 +679,7 @@ model ComboAllowedProduct {
   // va con ella. La alternativa (SetNull) volvería a habilitar TODAS las variantes en
   // silencio, que es justo el bug que esta columna cierra.
   allowedVariantId       Int?
+  allowedAttributes      Json?
   minQty                 Int      @default(0)
   maxQty                 Int?
   isActive               Boolean  @default(true)

@@ -12,6 +12,10 @@ import { prepTimeFields, prepTimeTogether } from "../../../shared/schemas/prep-t
 // es de UI, no del modelo.
 const DESCRIPTION_MAX = 600;
 
+const isFixedComboOptions = (comboOptions) =>
+  comboOptions.length > 0 &&
+  comboOptions.every((o) => (o.minQty ?? 0) > 0 && o.maxQty === o.minQty);
+
 // Combos: una fila de la whitelist de productos permitidos dentro de un combo.
 // Combos: fija la regla a UNA variante del producto permitido. Ausente/null = cualquier
 // variante activa (el comportamiento histórico). Con valor, `validateComboSelection`
@@ -29,6 +33,18 @@ const comboOption = z.object({
     .int("El ID de producto debe ser un número entero")
     .positive("ID de producto inválido"),
   allowedVariantId,
+  allowedAttributes: z
+    .record(
+      z.string().trim().min(1, "El atributo fijado no puede estar vacío"),
+      z.union([
+        z.string().trim().min(1, "El valor fijado no puede estar vacío"),
+        z
+          .array(z.string().trim().min(1, "El valor fijado no puede estar vacío"))
+          .min(1, "Cada eje necesita al menos un valor"),
+      ])
+    )
+    .nullable()
+    .optional(),
   minQty: z.coerce
     .number({ invalid_type_error: "minQty debe ser un número" })
     .int("minQty debe ser un número entero")
@@ -193,9 +209,9 @@ export const createProduct = z
     // principal se agrega después vía /variants/:productId). COMBO: prohibido.
     variants: z.array(createVariant).optional().default([]),
     // Combos: solo aplica si type=COMBO (ver docs/servicios/dominio/Combos.md).
-    // Si viene `comboCategoryOptions` no vacío, min/max se DERIVAN de la suma de
-    // las cantidades por categoría y estos campos se ignoran; solo son requeridos
-    // en el camino legacy de whitelist standalone (`comboOptions` sin categorías).
+    // Si viene `comboCategoryOptions` no vacío, o `comboOptions` con cantidades
+    // fijas, min/max se DERIVAN de la suma de las reglas y estos campos se ignoran;
+    // solo son requeridos en el camino legacy de whitelist standalone abierta.
     comboMinItems: z.coerce
       .number({ invalid_type_error: "comboMinItems debe ser un número" })
       .int("comboMinItems debe ser un número entero")
@@ -234,13 +250,14 @@ export const createProduct = z
       }
       if (
         data.comboCategoryOptions.length === 0 &&
+        !isFixedComboOptions(data.comboOptions) &&
         (data.comboMinItems === undefined || data.comboMaxItems === undefined)
       ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["comboMinItems"],
           message:
-            "Un combo necesita categorías con cantidad (comboCategoryOptions) o comboMinItems/comboMaxItems explícitos",
+            "Un combo necesita categorías con cantidad (comboCategoryOptions), productos con cantidad fija (comboOptions) o comboMinItems/comboMaxItems explícitos",
         });
       }
       if (data.stock !== undefined) {

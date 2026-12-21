@@ -1,5 +1,6 @@
 import { createError } from "../../../shared/utils/error.js";
 import { resolveProductStock, resolveVariantForProduct } from "../../../shared/domain/price.js";
+import { fixedAttributesData, matchesFixedAttributes } from "../products/lib/combo-rules.js";
 
 const selectionKey = (s) => `${s.productId}::${s.variantId ?? ""}`;
 
@@ -120,6 +121,11 @@ export async function validateComboSelection({
       .filter((a) => a.allowedVariantId != null)
       .map((a) => [a.allowedProductId, a.allowedVariantId])
   );
+  const fixedAttributesByProduct = new Map(
+    allowed
+      .map((a) => [a.allowedProductId, fixedAttributesData(a.allowedAttributes)])
+      .filter(([, attributes]) => attributes)
+  );
   const rulesByCategory = new Map(allowedCategories.map((a) => [a.categoryId, a]));
   const ruleById = new Map(allowedCategories.map((a) => [a.id, a]));
   const memberRuleIdByProduct = new Map();
@@ -231,9 +237,30 @@ export async function validateComboSelection({
     // pack de 4 no tiene por qué nombrar la presentación. Si eligió una explícita, se
     // respeta y se valida abajo.
     const pinnedVariantId = pinnedVariantByProduct.get(line.productId) ?? null;
-    const variant = resolveVariantForProduct(product, line.variantId ?? pinnedVariantId);
+    const fixedAttributes = fixedAttributesByProduct.get(line.productId) ?? null;
+    let requestedVariantId = line.variantId ?? pinnedVariantId;
+    if (requestedVariantId == null && fixedAttributes) {
+      const eligible = product.variants
+        .filter((v) => v.isActive && matchesFixedAttributes(v, fixedAttributes))
+        .sort((a, b) => a.id - b.id);
+      requestedVariantId = (eligible.find((v) => v.isDefault) ?? eligible[0])?.id ?? null;
+    }
+    const variant = resolveVariantForProduct(product, requestedVariantId);
     if (!variant) {
       throw createError("Variante no encontrada", "VARIANT_NOT_FOUND", 404);
+    }
+    if (!matchesFixedAttributes(variant, fixedAttributes)) {
+      const error = createError(
+        "Ese producto entra al combo solo con algunos valores",
+        "COMBO_VARIANT_NOT_ALLOWED",
+        400
+      );
+      error.details = {
+        productId: line.productId,
+        elegida: variant.id,
+        atributos: fixedAttributes,
+      };
+      throw error;
     }
     if (pinnedVariantId != null && variant.id !== pinnedVariantId) {
       const error = createError(

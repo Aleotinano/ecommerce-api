@@ -321,7 +321,7 @@ describe("Combos: whitelist por categoría", () => {
       price: 2500,
       type: "COMBO",
       // Ignorados a propósito: con comboCategoryOptions presentes el rango total
-      // se DERIVA de la suma por categoría (acá: min 0 / max 2).
+      // se DERIVA de la suma de las reglas (acá: min 0 / max 2 + 2).
       comboMinItems: 1,
       comboMaxItems: 3,
       // galletaA queda whitelisteada explícitamente (standalone legacy, prioridad
@@ -334,9 +334,9 @@ describe("Combos: whitelist por categoría", () => {
     });
   });
 
-  it("create con comboCategoryOptions deriva comboMinItems/comboMaxItems de la suma por categoría", () => {
+  it("create con comboCategoryOptions deriva comboMinItems/comboMaxItems de la suma de las reglas", () => {
     expect(comboCategoria.comboMinItems).toBe(0);
-    expect(comboCategoria.comboMaxItems).toBe(2);
+    expect(comboCategoria.comboMaxItems).toBe(4);
   });
 
   it("comboCategoryOptions inexistente → CATEGORY_NOT_FOUND", async () => {
@@ -385,12 +385,12 @@ describe("Combos: whitelist por categoría", () => {
   });
 
   it("la cantidad de la categoría acota el total derivado del combo", async () => {
-    // maxQty 2 de la única categoría => comboMaxItems derivado 2; pedir 3 cae en el
-    // chequeo de total (que corre antes que el de suma por grupo).
+    // maxQty 2 de la categoría + 2 de galletaA => comboMaxItems derivado 4; pedir 5
+    // cae en el chequeo de total (que corre antes que el de suma por grupo).
     const res = await request(app)
       .post(`/store/cart/combo/${comboCategoria.id}`)
       .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
-      .send({ selection: [{ productId: galletaF.id, quantity: 3 }] });
+      .send({ selection: [{ productId: galletaF.id, quantity: 5 }] });
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe("COMBO_SELECTION_OUT_OF_RANGE");
@@ -845,5 +845,369 @@ describe("Combos: whitelist a nivel de variante (allowedVariantId)", () => {
     expect(packs.memberProductIds).toEqual([chipa.id]);
     expect(packs.products[0].allowedVariantId).toBeNull();
     expect(packs.products[0].variants).toHaveLength(2);
+  });
+});
+
+describe("Combos: productos fijos", () => {
+  let categoriaFijos;
+  let sorrentino;
+
+  beforeAll(async () => {
+    categoriaFijos = await CategoryModel.create({ tenantId: acme.id, name: "Categoría fijos" });
+    sorrentino = await ProductModel.create({
+      tenantId: acme.id,
+      name: "Sorrentino (fijos)",
+      type: "PRODUCTO",
+      variants: [{ price: 900, stock: 20 }],
+      categoryId: categoriaFijos.id,
+    });
+  });
+
+  it("un pack de productos fijos deriva el rango sin mandarlo", async () => {
+    const pack = await ProductModel.create({
+      tenantId: acme.id,
+      name: "Pack fijo",
+      price: 2000,
+      type: "COMBO",
+      comboOptions: [
+        { allowedProductId: galletaA.id, minQty: 2, maxQty: 2 },
+        { allowedProductId: galletaB.id, minQty: 1, maxQty: 1 },
+      ],
+    });
+    expect(pack.comboMinItems).toBe(3);
+    expect(pack.comboMaxItems).toBe(3);
+  });
+
+  it("POST /products acepta un pack fijo sin comboMinItems/comboMaxItems", async () => {
+    const res = await request(app)
+      .post("/products")
+      .set("Cookie", acmeAdminCookie)
+      .send({
+        name: "Pack fijo HTTP",
+        price: 1500,
+        type: "COMBO",
+        comboOptions: [{ allowedProductId: galletaA.id, minQty: 2, maxQty: 2 }],
+      });
+    expect(res.status).toBe(201);
+  });
+
+  it("una promo mixta cuenta las líneas fijas en el total y vende con la fija incluida", async () => {
+    const mixta = await ProductModel.create({
+      tenantId: acme.id,
+      name: "Promo mixta",
+      price: 3000,
+      type: "COMBO",
+      comboOptions: [{ allowedProductId: galletaA.id, minQty: 1, maxQty: 1 }],
+      comboCategoryOptions: [{ categoryId: categoriaFijos.id, minQty: 2, maxQty: 2 }],
+    });
+    expect(mixta.comboMinItems).toBe(3);
+    expect(mixta.comboMaxItems).toBe(3);
+
+    const res = await request(app)
+      .post(`/store/cart/combo/${mixta.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
+      .send({
+        selection: [
+          { productId: galletaA.id, quantity: 1 },
+          { productId: sorrentino.id, quantity: 2 },
+        ],
+      });
+    expect(res.status).toBe(201);
+  });
+
+  it("edit con solo comboOptions recalcula el rango con las categorías guardadas", async () => {
+    const mixta = await ProductModel.create({
+      tenantId: acme.id,
+      name: "Promo mixta 2",
+      price: 3000,
+      type: "COMBO",
+      comboOptions: [{ allowedProductId: galletaA.id, minQty: 1, maxQty: 1 }],
+      comboCategoryOptions: [{ categoryId: categoriaFijos.id, minQty: 2, maxQty: 2 }],
+    });
+    const edited = await ProductModel.edit(
+      { tenantId: acme.id, id: mixta.id },
+      { comboOptions: [{ allowedProductId: galletaA.id, minQty: 3, maxQty: 3 }] }
+    );
+    expect(edited.comboMinItems).toBe(5);
+    expect(edited.comboMaxItems).toBe(5);
+  });
+});
+
+describe("Combos: valores permitidos por eje (allowedAttributes)", () => {
+  let remera;
+  let negroL;
+  let blancoL;
+  let negroM;
+  let rojoL;
+  let promo;
+
+  beforeAll(async () => {
+    const categoria = await CategoryModel.create({ tenantId: acme.id, name: "Categoría ejes" });
+    await CategoryModel.setAttributes({
+      tenantId: acme.id,
+      id: categoria.id,
+      attributeKeys: ["color", "talle"],
+    });
+    remera = await ProductModel.create({
+      tenantId: acme.id,
+      name: "Remera ejes",
+      type: "PRODUCTO",
+      categoryId: categoria.id,
+      variants: [
+        { attributes: { color: "negro", talle: "M" }, price: 4000, stock: 20 },
+        { attributes: { color: "negro", talle: "L" }, price: 5000, stock: 20 },
+        { attributes: { color: "blanco", talle: "L" }, price: 5000, stock: 20 },
+        { attributes: { color: "rojo", talle: "L" }, price: 6000, stock: 20 },
+      ],
+    });
+    rojoL = remera.variants.find((v) => v.attributes.color === "rojo");
+    negroM = remera.variants.find((v) => v.attributes.talle === "M");
+    negroL = remera.variants.find((v) => v.attributes.color === "negro" && v.attributes.talle === "L");
+    blancoL = remera.variants.find((v) => v.attributes.color === "blanco");
+
+    promo = await ProductModel.create({
+      tenantId: acme.id,
+      name: "Promo talle L",
+      price: 9000,
+      type: "COMBO",
+      comboOptions: [
+        { allowedProductId: remera.id, allowedAttributes: { talle: "L" }, minQty: 2, maxQty: 2 },
+      ],
+    });
+  });
+
+  it("getComboOptions expone los valores fijos y recorta las variantes a las que los cumplen", async () => {
+    const options = await ProductModel.getComboOptions({ tenantId: acme.id, id: promo.id });
+    const [allowed] = options.allowedProducts;
+    expect(allowed.allowedAttributes).toEqual({ talle: ["L"] });
+    expect(allowed.variants.map((v) => v.id).sort()).toEqual(
+      [negroL.id, blancoL.id, rojoL.id].sort()
+    );
+  });
+
+  it("el cliente elige libre el eje que no está fijado", async () => {
+    const res = await request(app)
+      .post(`/store/cart/combo/${promo.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
+      .send({
+        selection: [
+          { productId: remera.id, variantId: negroL.id, quantity: 1 },
+          { productId: remera.id, variantId: blancoL.id, quantity: 1 },
+        ],
+      });
+    expect(res.status).toBe(201);
+  });
+
+  it("una variante con otro valor en el eje fijado → 400 COMBO_VARIANT_NOT_ALLOWED", async () => {
+    const res = await request(app)
+      .post(`/store/cart/combo/${promo.id}`)
+      .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
+      .send({ selection: [{ productId: remera.id, variantId: negroM.id, quantity: 2 }] });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("COMBO_VARIANT_NOT_ALLOWED");
+    expect(res.body.error.details).toMatchObject({ elegida: negroM.id, atributos: { talle: ["L"] } });
+  });
+
+  it("una línea sin variantId resuelve una variante que cumple los valores fijos", async () => {
+    const children = await validateComboSelection({
+      tx: prisma,
+      tenantId: acme.id,
+      comboProduct: promo,
+      selection: [{ productId: remera.id, quantity: 2 }],
+      checkStock: false,
+    });
+    expect([negroL.id, blancoL.id, rojoL.id]).toContain(children[0].variantId);
+  });
+
+  describe("con un producto pausado", () => {
+    let pausada;
+    let promoPausada;
+
+    beforeAll(async () => {
+      pausada = await ProductModel.create({
+        tenantId: acme.id,
+        name: "Gorra pausada",
+        type: "PRODUCTO",
+        variants: [{ attributes: {}, price: 2000, stock: 10 }],
+      });
+      promoPausada = await ProductModel.create({
+        tenantId: acme.id,
+        name: "Promo con pausado",
+        price: 9000,
+        type: "COMBO",
+        comboOptions: [
+          { allowedProductId: remera.id, allowedAttributes: { talle: "L" }, minQty: 1, maxQty: 1 },
+          { allowedProductId: pausada.id, minQty: 1, maxQty: 1 },
+        ],
+      });
+      await prisma.product.update({ where: { id: pausada.id }, data: { isActive: false } });
+    });
+
+    it("el admin recibe la línea pausada marcada con isActive: false", async () => {
+      const res = await request(app)
+        .get(`/products/${promoPausada.id}/combo-options`)
+        .set("Cookie", acmeAdminCookie);
+      expect(res.status).toBe(200);
+      const line = res.body.allowedProducts.find((p) => p.productId === pausada.id);
+      expect(line).toMatchObject({ isActive: false });
+      expect(
+        res.body.allowedProducts.find((p) => p.productId === remera.id).isActive
+      ).toBe(true);
+    });
+
+    it("la tienda no recibe la línea pausada", async () => {
+      const res = await request(app)
+        .get(`/store/products/${promoPausada.id}/combo-options`)
+        .set({ "X-Tenant-Slug": acme.slug });
+      expect(res.status).toBe(200);
+      expect(res.body.allowedProducts.map((p) => p.productId)).toEqual([remera.id]);
+      expect(res.body.isAvailable).toBe(false);
+    });
+  });
+
+  it("una línea cuyas opciones marcadas no están a la venta deja la promo no disponible", async () => {
+    const promoRota = await ProductModel.create({
+      tenantId: acme.id,
+      name: "Promo que se rompe",
+      price: 9000,
+      type: "COMBO",
+      comboOptions: [
+        { allowedProductId: remera.id, allowedAttributes: { talle: "M" }, minQty: 1, maxQty: 1 },
+      ],
+    });
+    await prisma.productVariant.update({ where: { id: negroM.id }, data: { isActive: false } });
+    try {
+      const options = await ProductModel.getComboOptions({ tenantId: acme.id, id: promoRota.id });
+      expect(options.allowedProducts[0].variants).toHaveLength(0);
+      expect(options.isAvailable).toBe(false);
+    } finally {
+      await prisma.productVariant.update({ where: { id: negroM.id }, data: { isActive: true } });
+    }
+  });
+
+  describe("con varios valores en un eje", () => {
+    let promoColores;
+
+    beforeAll(async () => {
+      promoColores = await ProductModel.create({
+        tenantId: acme.id,
+        name: "Promo negro o blanco",
+        price: 9000,
+        type: "COMBO",
+        comboOptions: [
+          {
+            allowedProductId: remera.id,
+            allowedAttributes: { color: ["negro", "blanco"], talle: "L" },
+            minQty: 1,
+            maxQty: 1,
+          },
+        ],
+      });
+    });
+
+    it("guarda la lista y recorta las variantes a los valores elegidos", async () => {
+      const options = await ProductModel.getComboOptions({
+        tenantId: acme.id,
+        id: promoColores.id,
+      });
+      const [allowed] = options.allowedProducts;
+      expect(options.isAvailable).toBe(true);
+      expect(allowed.allowedAttributes).toEqual({ color: ["negro", "blanco"], talle: ["L"] });
+      expect(allowed.variants.map((v) => v.id).sort()).toEqual([negroL.id, blancoL.id].sort());
+    });
+
+    it("el cliente elige entre los valores de la lista", async () => {
+      const res = await request(app)
+        .post(`/store/cart/combo/${promoColores.id}`)
+        .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
+        .send({ selection: [{ productId: remera.id, variantId: blancoL.id, quantity: 1 }] });
+      expect(res.status).toBe(201);
+    });
+
+    it("un valor fuera de la lista → 400 COMBO_VARIANT_NOT_ALLOWED", async () => {
+      const res = await request(app)
+        .post(`/store/cart/combo/${promoColores.id}`)
+        .set({ "X-Tenant-Slug": acme.slug, Authorization: bearerFor(acmeCustomer) })
+        .send({ selection: [{ productId: remera.id, variantId: rojoL.id, quantity: 1 }] });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("COMBO_VARIANT_NOT_ALLOWED");
+    });
+
+    it("un valor de la lista sin variante activa que lo cumpla → COMBO_ATTRIBUTES_NO_MATCH", async () => {
+      await expect(
+        ProductModel.create({
+          tenantId: acme.id,
+          name: "Promo con un color inexistente",
+          price: 9000,
+          type: "COMBO",
+          comboOptions: [
+            {
+              allowedProductId: remera.id,
+              allowedAttributes: { color: ["negro", "verde"] },
+              minQty: 1,
+              maxQty: 1,
+            },
+          ],
+        })
+      ).rejects.toMatchObject({
+        code: "COMBO_ATTRIBUTES_NO_MATCH",
+        details: { sinVariante: [{ eje: "color", valor: "verde" }] },
+      });
+    });
+
+    it("una lista vacía → 400 de validación", async () => {
+      const res = await request(app)
+        .post("/products")
+        .set("Cookie", acmeAdminCookie)
+        .send({
+          name: "Promo sin colores",
+          price: 9000,
+          type: "COMBO",
+          comboOptions: [
+            { allowedProductId: remera.id, allowedAttributes: { color: [] }, minQty: 1, maxQty: 1 },
+          ],
+        });
+      expect(res.status).toBe(400);
+    });
+  });
+
+  it("fijar un valor que ninguna variante activa tiene → COMBO_ATTRIBUTES_NO_MATCH", async () => {
+    await expect(
+      ProductModel.create({
+        tenantId: acme.id,
+        name: "Promo talle XL",
+        price: 9000,
+        type: "COMBO",
+        comboOptions: [
+          { allowedProductId: remera.id, allowedAttributes: { talle: "XL" }, minQty: 1, maxQty: 1 },
+        ],
+      })
+    ).rejects.toMatchObject({ code: "COMBO_ATTRIBUTES_NO_MATCH" });
+  });
+
+  it("POST /products acepta allowedAttributes y edit los reemplaza", async () => {
+    const res = await request(app)
+      .post("/products")
+      .set("Cookie", acmeAdminCookie)
+      .send({
+        name: "Promo color HTTP",
+        price: 9000,
+        type: "COMBO",
+        comboOptions: [
+          { allowedProductId: remera.id, allowedAttributes: { color: "negro" }, minQty: 1, maxQty: 1 },
+        ],
+      });
+    expect(res.status).toBe(201);
+
+    await ProductModel.edit(
+      { tenantId: acme.id, id: res.body.producto.id },
+      { comboOptions: [{ allowedProductId: remera.id, minQty: 1, maxQty: 1 }] }
+    );
+    const options = await ProductModel.getComboOptions({
+      tenantId: acme.id,
+      id: res.body.producto.id,
+    });
+    expect(options.allowedProducts[0].allowedAttributes).toBeNull();
+    expect(options.allowedProducts[0].variants).toHaveLength(4);
   });
 });

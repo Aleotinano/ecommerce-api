@@ -9,6 +9,8 @@ import {
   ensureComboCategoryOptionsValid,
   buildComboMemberRows,
   deriveComboRange,
+  isFixedComboOptions,
+  fixedAttributesData,
 } from "../lib/combo-rules.js";
 import { buildVariantsWithSku, toVariantCreateData } from "../lib/variant-data.js";
 import { getByIdForManagement } from "./reads.js";
@@ -88,9 +90,25 @@ export async function edit(
   }
   if (targetType === "COMBO" && comboCategoryOptions !== undefined) {
     await ensureComboCategoryOptionsValid(tenantId, comboCategoryOptions, id);
-    if (comboCategoryOptions.length > 0) {
-      // Fuente única del rango total: las reglas de categoría (ver create()).
-      ({ comboMinItems, comboMaxItems } = deriveComboRange(comboCategoryOptions));
+  }
+  if (
+    targetType === "COMBO" &&
+    (comboOptions !== undefined || comboCategoryOptions !== undefined)
+  ) {
+    const categoryRules =
+      comboCategoryOptions ??
+      (await prisma.comboAllowedCategory.findMany({
+        where: { comboProductId: id, tenantId, isActive: true },
+        select: { minQty: true, maxQty: true },
+      }));
+    const standaloneRules =
+      comboOptions ??
+      (await prisma.comboAllowedProduct.findMany({
+        where: { comboProductId: id, tenantId, isActive: true, comboAllowedCategoryId: null },
+        select: { minQty: true, maxQty: true },
+      }));
+    if (categoryRules.length > 0 || isFixedComboOptions(standaloneRules)) {
+      ({ comboMinItems, comboMaxItems } = deriveComboRange(categoryRules, standaloneRules));
     }
   }
 
@@ -230,6 +248,7 @@ export async function edit(
               comboProductId: id,
               allowedProductId: option.allowedProductId,
               allowedVariantId: option.allowedVariantId ?? null,
+              allowedAttributes: fixedAttributesData(option.allowedAttributes),
               minQty: option.minQty ?? 0,
               maxQty: option.maxQty ?? null,
             })),

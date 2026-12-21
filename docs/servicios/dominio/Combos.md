@@ -74,6 +74,7 @@ model ComboAllowedProduct {
   comboProductId         Int
   allowedProductId       Int
   allowedVariantId       Int?     // null = cualquier variante activa; con valor = SOLO esa
+  allowedAttributes      Json?    // { eje: [valores] } permitidos; el eje que no figura va libre
   comboAllowedCategoryId Int?
   minQty                 Int      @default(0)
   maxQty                 Int?
@@ -109,6 +110,34 @@ elegibles**.
 > `onDelete: Cascade`, igual que `allowedProductId`: si la variante fijada desaparece, la regla se
 > va con ella. La alternativa (`SetNull`) volvería a habilitar todas las variantes **en silencio**,
 > que es justo el bug que la columna cierra.
+
+> [!note] `allowedAttributes` — valores permitidos por eje (2026-12-19, lista desde el 21/12)
+> Migración `20261219120000_combo_allowed_attributes`. Acota **qué valores de cada eje** entran:
+> «Sorrentinos, caja 24 unidades, relleno jamón y queso o ricota» es
+> `{ "caja": ["24 unidades"], "relleno": ["jamón y queso", "ricota y nuez"] }`. Un valor solo = fijo;
+> varios = el cliente elige entre esos; eje ausente = libre. `null` o `{}` = sin restricción. Se
+> acepta un string suelto por eje y se guarda como lista de uno. Convive con `allowedVariantId`
+> (legacy, que sigue funcionando); el alta nueva del panel manda solo `allowedAttributes`.
+>
+> - Al guardar, `ensureComboOptionsValid` exige que **cada valor listado** tenga una variante
+>   activa que cumpla todo el filtro (`COMBO_ATTRIBUTES_NO_MATCH`, 400, con `details.productId`,
+>   `details.allowedAttributes` y `details.sinVariante: [{ eje, valor }]`). Una lista vacía es 400
+>   de validación.
+> - `getComboOptions` devuelve `allowedAttributes` y recorta `variants[]` a las que coinciden: la
+>   tienda y la caja siguen trabajando con lo que les llega, sin saber de ejes.
+> - `validateComboSelection` rechaza una variante que no coincide con `COMBO_VARIANT_NOT_ALLOWED`
+>   (`details.atributos`). Una línea sin `variantId` resuelve la default si coincide y si no la
+>   primera que coincide.
+> - Por ahora solo las reglas standalone (`comboOptions`) lo aceptan; los miembros de una regla de
+>   categoría siguen con `allowedVariantId`.
+>
+> **Productos pausados (2026-12-21).** `getComboOptions({ includeInactive })`: la ruta del admin
+> pasa `true` y recibe también las líneas standalone de productos pausados, con `isActive: false`
+> (caché aparte, `…:prod:combo:<id>:admin`). Así el panel las muestra y un guardado no las borra.
+> La tienda sigue sin recibirlas. La respuesta trae `isAvailable`: es `false` si una línea
+> obligatoria (`minQty > 0`) tiene el producto pausado o se quedó sin variantes que cumplan, o si
+> una regla de categoría obligatoria no tiene productos con variantes. Se calcula antes de omitir
+> las pausadas. La tienda muestra «No disponible por ahora» y el panel avisa.
 
 `comboAllowedCategoryId` distingue dos sabores de fila, según el comentario del propio schema:
 - **`null` — regla standalone** (legacy, ex sub-tab "Unidad" del admin): `minQty`/`maxQty` acotan
@@ -163,6 +192,18 @@ aunque la selección no incluya nada de esa categoría (el admin manda `minQty =
 exactamente N"). `Product.comboMinItems`/`comboMaxItems` del combo se **derivan sumando** estas
 reglas al guardar (`deriveComboRange`, `modules/catalog/products/lib/combo-rules.js`) cuando el combo usa
 `comboCategoryOptions` — dejan de ser un tope independiente que fija el admin a mano.
+
+> [!note] El rango también cuenta los productos fijos (2026-12-17)
+> `deriveComboRange` suma las reglas de categoría **y** las standalone, porque
+> `validateComboSelection` cuenta en el total todo lo elegido: antes, una promo con «elegí 4
+> sorrentinos + 1 Coca fija» quedaba con `comboMaxItems = 4` y rechazaba la selección completa.
+> Una whitelist standalone donde cada regla pide una cantidad exacta (`minQty === maxQty > 0`)
+> es un **pack de productos fijos**: su rango se deriva solo y no hace falta mandar
+> `comboMinItems`/`comboMaxItems`. La whitelist legacy abierta («elegí 12 entre A, B y C», reglas
+> con `minQty` 0) sigue necesitándolos. En el PATCH, si viene una sola de las dos whitelists, el
+> rango se calcula con la otra tal como está guardada. El panel del admin arma las promos así
+> desde esta fecha (ver la nota de producto «Promos — armado de la composición»), y la tienda y la
+> caja dan por incluido un producto fijo con una sola presentación: el cliente no lo elige.
 
 **Prioridad y resolución de membresía** (`validateComboSelection`, `modules/catalog/combos/combos.service.js:99-174`):
 1. Si el producto elegido tiene una **regla standalone** (`comboAllowedCategoryId: null`), esa gana

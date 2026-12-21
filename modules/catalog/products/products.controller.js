@@ -74,6 +74,7 @@ export class ProductController {
       const options = await ProductModel.getComboOptions({
         tenantId: req.tenantId,
         id,
+        includeInactive: true,
       });
       return res.json(options);
     } catch (error) {

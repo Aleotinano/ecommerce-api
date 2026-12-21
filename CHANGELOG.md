@@ -12,6 +12,15 @@ corrigen a mano: el borrador sale de los commits.
 
 ### Novedades
 
+- **Promos con valores por eje**: cada producto de `comboOptions` acepta `allowedAttributes`
+  (`{ eje: [valores] }`) para acotar qué valores de cada eje entran: uno solo lo fija, varios dejan
+  elegir entre esos («caja de 24, relleno jamón y queso o ricota»). `GET /products/:id/combo-options`
+  lo devuelve y recorta `variants[]` a las que coinciden; un valor sin variante activa da
+  `COMBO_ATTRIBUTES_NO_MATCH`. Cada producto trae `isActive`, y la ruta del admin incluye también
+  los pausados para que el panel no los pierda al guardar. `isAvailable` dice si la promo se
+  puede completar.
+  También: una promo de solo productos fijos ya no necesita `comboMinItems`/`comboMaxItems`.
+
 - **Atributos de variante por categoría**: cada categoría elige qué atributos del comercio
   piden sus variantes (`PUT /categories/:id/attributes`, que también crea nuevos) y una
   subcategoría suma los de su madre. El catálogo del comercio pasa a ser editable. Mover un

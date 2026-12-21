@@ -55,8 +55,9 @@ La whitelist de un combo se define por **categorías**: "el combo lleva 4 de la 
 
 ### Whitelist standalone (`comboOptions`, legacy)
 
-Cada entrada: `{ allowedProductId, allowedVariantId?, minQty, maxQty }` — un producto puntual con
-su propio rango per-producto. Se mantiene por compatibilidad (combos viejos) pero el admin nuevo ya no la genera.
+Cada entrada: `{ allowedProductId, allowedVariantId?, allowedAttributes?, minQty, maxQty }` — un
+producto puntual con su propio rango per-producto. Desde el 19/12 es lo que genera el alta del
+panel: cada producto de la promo es una entrada, con sus ejes fijados en `allowedAttributes`.
 Un producto con regla standalone aparece en `allowedProducts` con su propia regla y **no suma** al
 grupo de su categoría. Independiente de `comboCategoryOptions` (editar una no toca la otra).
 
@@ -89,6 +90,45 @@ dejaba elegir el pack de 12 ($18.000) y se cobraba igual.
   `variants[]` a la fijada** — no tenés que filtrar del lado del front.
 - Al armar la selección podés mandar ese `variantId` o **no mandar ninguno**: si la regla fija una
   variante, el backend resuelve esa (no la default del producto).
+
+### Valores permitidos por eje (`allowedAttributes`)
+
+Acota **qué valores de cada eje** entran a la promo. «Sorrentinos × 2, caja de 24, relleno jamón y
+queso o ricota»:
+
+```json
+{
+  "comboOptions": [
+    { "allowedProductId": 30,
+      "allowedAttributes": { "caja": ["24 unidades"], "relleno": ["jamón y queso", "ricota y nuez"] },
+      "minQty": 2, "maxQty": 2 }
+  ]
+}
+```
+
+- Un valor solo = fijo; varios = el cliente elige entre esos. Un eje que no figura va libre.
+  Ausente, `null` o `{}` = sin restricción.
+- Se acepta un string suelto por eje (`"caja": "24 unidades"`); se guarda y se devuelve como lista.
+- Cada valor listado tiene que tener una variante activa que cumpla todo el filtro, o falla con
+  `400 COMBO_ATTRIBUTES_NO_MATCH` (`details.sinVariante: [{ eje, valor }]`). Una lista vacía es 400.
+- `GET .../combo-options` devuelve `allowedAttributes` por producto y **recorta `variants[]`** a
+  las que coinciden: la tienda y la caja no tienen que filtrar. Un eje que quedó con un solo valor
+  ya no es elección: mostralo como dato ("24 unidades"), no como selector.
+- Elegir una variante que no coincide → `400 COMBO_VARIANT_NOT_ALLOWED`. Sin `variantId`, el
+  backend resuelve una que coincida.
+- Solo en `comboOptions`; los miembros de una regla de categoría siguen con `allowedVariantId`.
+
+### Productos pausados
+
+Cada producto de `allowedProducts` trae `isActive`. La ruta del admin
+(`GET /products/:id/combo-options`) devuelve también las líneas de productos pausados, con
+`isActive: false`, para que el panel las muestre y no las borre al guardar. La de la tienda
+(`GET /store/products/:id/combo-options`) las sigue omitiendo.
+
+La respuesta trae además `isAvailable`: es `false` cuando una línea obligatoria (`minQty > 0`) no
+se puede cumplir, sea porque su producto está pausado o porque ninguna de sus variantes activas
+cumple los valores marcados. También cuando una regla de categoría obligatoria no tiene productos
+con variantes. La tienda la muestra como «No disponible por ahora» en vez de dejar armarla.
 
 ---
 
@@ -212,6 +252,7 @@ dejaba elegir el pack de 12 ($18.000) y se cobraba igual.
    type ComboOption = {
      productId: number; name: string; img: string | null;
      allowedVariantId: number | null;   // no-null => presentación fija, sin picker
+     allowedAttributes: Record<string, string[]> | null; // valores permitidos por eje; ya recortados en variants
      variants: { id: number; attributes: Record<string, string>; price: number; stock: number }[];
      groupKey: string;    // `category:${categoryId}` o "standalone"
      groupLabel: string; groupMinQty: number; groupMaxQty: number | null;

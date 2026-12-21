@@ -2,7 +2,7 @@
   "_nota": [
     "Spec del catálogo de Pastaia. A diferencia de punto-healthy/menu.json (que es la",
     "transcripción de una carta impresa), esto es una MATRIZ: ./build-menu.js expande",
-    "formatos x rellenos en productos, y masas x cajas en variantes.",
+    "cada formato en un producto con rellenos x cajas como variantes.",
     "",
     "Este es el archivo que se edita a mano para un cambio de precio o para sumar un",
     "relleno. Después de tocarlo: pnpm pastaia:build-menu",
@@ -11,46 +11,129 @@
     "tenemos. El build FALLA mientras siga habiendo alguno: un precio inventado que",
     "llegue a producción se cobra de verdad."
   ],
-
-  "masas": ["Clásica", "Remolacha", "Albahaca"],
-
   "cajas": [
-    { "label": "12 unidades", "unidades": 12 },
-    { "label": "24 unidades", "unidades": 24 },
-    { "label": "48 unidades", "unidades": 48 }
-  ],
-
-  "_notaIconos": "Íconos lucide provisorios: las raíces son los tiles de la landing y van a mostrar foto (imageUrl), no ícono. Revisar cuando esté el diseño.",
-
-  "formatos": [
-    { "name": "Sorrentinos", "icon": "circle-dot", "description": "Sorrentinos caseros congelados, en masa y relleno a elección." },
-    { "name": "Ravioles", "icon": "grid-2x2", "description": "Ravioles caseros congelados, en masa y relleno a elección." }
-  ],
-
-  "rellenos": ["jamón y queso", "ricota y nuez", "pollo y verdura", "calabaza y queso"],
-
-  "descripcionTemplate": "{formato} rellenos de {relleno}. Elegí la masa y el tamaño de la caja. Se entregan congelados, listos para cocinar.",
-
-  "precios": {
-    "_nota": "base = precio de la caja con masa Clásica y sin recargo de relleno. Los recargos son POR UNIDAD y se multiplican por las unidades de la caja. El build redondea a la centena.",
-    "masaSinRecargo": "Clásica",
-    "base": {
-      "Sorrentinos": { "12 unidades": 15000, "24 unidades": 26000, "48 unidades": 35000 },
-      "Ravioles": { "12 unidades": 15000, "24 unidades": 26000, "48 unidades": 35000 }
+    {
+      "label": "12 unidades",
+      "unidades": 12
     },
-    "recargoMasaPorUnidad": 50,
+    {
+      "label": "24 unidades",
+      "unidades": 24
+    },
+    {
+      "label": "48 unidades",
+      "unidades": 48
+    }
+  ],
+  "_notaIconos": "Íconos lucide provisorios: las raíces son los tiles de la landing y van a mostrar foto (imageUrl), no ícono. Revisar cuando esté el diseño.",
+  "formatos": [
+    {
+      "name": "Sorrentinos",
+      "icon": "circle-dot",
+      "description": "Sorrentinos caseros congelados, con relleno y caja a elección."
+    },
+    {
+      "name": "Ravioles",
+      "icon": "grid-2x2",
+      "description": "Ravioles caseros congelados, con relleno y caja a elección."
+    }
+  ],
+  "rellenos": [
+    "jamón y queso",
+    "ricota y nuez",
+    "pollo y verdura",
+    "calabaza y queso"
+  ],
+  "descripcionTemplate": "{formato} caseros de masa clásica. Elegí el relleno y el tamaño de la caja. Se entregan congelados, listos para cocinar.",
+  "precios": {
+    "_nota": "base = precio de la caja sin recargo de relleno. Los recargos son POR UNIDAD y se multiplican por las unidades de la caja. El build redondea a la centena.",
+    "base": {
+      "Sorrentinos": {
+        "12 unidades": 15000,
+        "24 unidades": 26000,
+        "48 unidades": 35000
+      },
+      "Ravioles": {
+        "12 unidades": 15000,
+        "24 unidades": 26000,
+        "48 unidades": 35000
+      }
+    },
     "recargoRellenoPorUnidad": {
       "_nota": "Solo los rellenos con sobreprecio. El que no figure va sin recargo. Ej: \"pollo y verdura\": 120"
     }
   },
-
   "gaseosas": {
-    "categoria": { "name": "Gaseosas", "icon": "cup-soda", "description": "Gaseosas para acompañar." },
-    "_nota": "Productos de una sola variante: la categoría no usa atributos. Precios provisorios del seed local, no de la carta real.",
+    "categoria": {
+      "name": "Gaseosas",
+      "icon": "cup-soda",
+      "description": "Gaseosas para acompañar."
+    },
+    "_nota": "Precios provisorios del seed local, no de la carta real. Un producto con `tamanos` lleva una variante por tamaño (atributo `tamano`); sin `tamanos`, una sola variante sin atributos.",
     "productos": [
-      { "name": "Coca-Cola 1,5 L", "description": null, "price": 3500 },
-      { "name": "Sprite 1,5 L", "description": null, "price": 3500 },
-      { "name": "Agua sin gas 500 ml", "description": null, "price": 1500 }
+      {
+        "name": "Coca-Cola",
+        "description": null,
+        "tamanos": [
+          {
+            "label": "1,5 L",
+            "price": 3500
+          },
+          {
+            "label": "2 L",
+            "price": 4500
+          }
+        ]
+      },
+      {
+        "name": "Sprite 1,5 L",
+        "description": null,
+        "price": 3500
+      },
+      {
+        "name": "Agua sin gas 500 ml",
+        "description": null,
+        "price": 1500
+      }
+    ]
+  },
+  "promos": {
+    "categoria": {
+      "name": "Promo",
+      "icon": "gift",
+      "description": "Promos para compartir.",
+      "type": "COMBO"
+    },
+    "_nota": "Cada producto de la promo va con su cantidad y los ejes que fija el comercio (`fijos`); el eje que no figura lo elige el cliente. Precio provisorio del seed local.",
+    "combos": [
+      {
+        "name": "Combo Familiar",
+        "description": "Una caja de sorrentinos y una de ravioles de 24 unidades, con el relleno a elección, y una Coca-Cola de 1,5 L.",
+        "price": 49900,
+        "productos": [
+          {
+            "product": "Sorrentinos",
+            "qty": 1,
+            "fijos": {
+              "caja": "24 unidades"
+            }
+          },
+          {
+            "product": "Ravioles",
+            "qty": 1,
+            "fijos": {
+              "caja": "24 unidades"
+            }
+          },
+          {
+            "product": "Coca-Cola",
+            "qty": 1,
+            "fijos": {
+              "tamano": "1,5 L"
+            }
+          }
+        ]
+      }
     ]
   }
 }

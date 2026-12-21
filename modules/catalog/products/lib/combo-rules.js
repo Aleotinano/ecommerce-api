@@ -60,6 +60,61 @@ export const ensureAllowedVariantsValid = async (tenantId, pins) => {
   }
 };
 
+export const fixedAttributesData = (attributes) => {
+  const entries = Object.entries(attributes ?? {}).map(([key, value]) => [
+    key,
+    [...new Set(Array.isArray(value) ? value : [value])],
+  ]);
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+};
+
+export const matchesFixedAttributes = (variant, attributes) =>
+  !attributes ||
+  Object.entries(attributes).every(([key, value]) =>
+    (Array.isArray(value) ? value : [value]).includes(variant.attributes?.[key])
+  );
+
+const ensureFixedAttributesValid = async (tenantId, comboOptions) => {
+  const fixed = comboOptions.filter((o) => fixedAttributesData(o.allowedAttributes));
+  if (!fixed.length) return;
+
+  const variants = await prisma.productVariant.findMany({
+    where: {
+      tenantId,
+      productId: { in: [...new Set(fixed.map((o) => o.allowedProductId))] },
+      isActive: true,
+    },
+    select: { productId: true, attributes: true },
+  });
+
+  for (const option of fixed) {
+    const allowed = fixedAttributesData(option.allowedAttributes);
+    const matching = variants.filter(
+      (variant) =>
+        variant.productId === option.allowedProductId &&
+        matchesFixedAttributes(variant, allowed)
+    );
+    const missing = Object.entries(allowed).flatMap(([key, values]) =>
+      values
+        .filter((value) => !matching.some((variant) => variant.attributes?.[key] === value))
+        .map((value) => ({ eje: key, valor: value }))
+    );
+    if (missing.length > 0) {
+      const error = createError(
+        "Algún valor elegido no tiene una variante activa que lo cumpla",
+        "COMBO_ATTRIBUTES_NO_MATCH",
+        400
+      );
+      error.details = {
+        productId: option.allowedProductId,
+        allowedAttributes: allowed,
+        sinVariante: missing,
+      };
+      throw error;
+    }
+  }
+};
+
 // Combos: valida la whitelist antes de persistirla. `comboProductId` es null en
 // `create` (el combo todavía no tiene id) — el self-check no aplica ahí.
 export const ensureComboOptionsValid = async (tenantId, comboOptions, comboProductId = null) => {
@@ -112,6 +167,7 @@ export const ensureComboOptionsValid = async (tenantId, comboOptions, comboProdu
       allowedVariantId: o.allowedVariantId ?? null,
     }))
   );
+  await ensureFixedAttributesValid(tenantId, comboOptions);
 };
 
 // Combos: valida la whitelist de CATEGORÍAS antes de persistirla — que cada categoría
@@ -226,14 +282,18 @@ export const buildComboMemberRows = ({ tenantId, comboProductId, comboCategoryOp
   );
 };
 
-// Combos: el rango total del combo se DERIVA de la suma de las cantidades por
-// categoría ("4 brownies + 2 cookies" => 6 ítems). Si alguna regla no tiene tope
-// (`maxQty` null), el combo tampoco lo tiene.
-export const deriveComboRange = (comboCategoryOptions) => {
-  const comboMinItems = comboCategoryOptions.reduce((sum, o) => sum + (o.minQty ?? 0), 0);
-  const unbounded = comboCategoryOptions.some((o) => o.maxQty == null);
-  const comboMaxItems = unbounded
-    ? null
-    : comboCategoryOptions.reduce((sum, o) => sum + o.maxQty, 0);
+// Combos: el rango total del combo se DERIVA de la suma de las cantidades de sus
+// reglas ("4 brownies + 2 cookies + 1 gaseosa fija" => 7 ítems): las de categoría y
+// las standalone, porque `validateComboSelection` cuenta en el total todo lo elegido.
+// Si alguna regla no tiene tope (`maxQty` null), el combo tampoco lo tiene.
+export const deriveComboRange = (comboCategoryOptions, comboOptions = []) => {
+  const rules = [...comboCategoryOptions, ...comboOptions];
+  const comboMinItems = rules.reduce((sum, o) => sum + (o.minQty ?? 0), 0);
+  const unbounded = rules.some((o) => o.maxQty == null);
+  const comboMaxItems = unbounded ? null : rules.reduce((sum, o) => sum + o.maxQty, 0);
   return { comboMinItems, comboMaxItems };
 };
+
+export const isFixedComboOptions = (comboOptions) =>
+  comboOptions.length > 0 &&
+  comboOptions.every((o) => (o.minQty ?? 0) > 0 && o.maxQty === o.minQty);

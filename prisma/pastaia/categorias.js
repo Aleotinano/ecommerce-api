@@ -52,6 +52,7 @@ async function ensureCategory({ tenantId, spec, parentId }) {
       icon: spec.icon,
       position: spec.position,
       parentId,
+      type: spec.type,
     });
     console.log(`  -> categoría "${spec.name}" creada (id ${created.id}, position ${spec.position})`);
     return created;
