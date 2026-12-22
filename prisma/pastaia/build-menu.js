@@ -4,9 +4,9 @@
 // A diferencia de punto-healthy/build-menu.js, que reorganiza la transcripción de una
 // carta impresa, acá menu.json es una MATRIZ y este archivo la EXPANDE:
 //
-//   formatos (2)                  ->  2 productos
+//   formatos (3)                  ->  3 productos
 //   rellenos (4) x cajas (3)      -> 12 variantes por producto
-//   + las gaseosas, que son producto aparte, y las promos
+//   + las salsas y las gaseosas, que son producto aparte, y las promos
 //
 // La gaseosa no es un eje de la pasta: va como producto aparte y se junta con la pasta en
 // una promo, que fija la caja y el tamaño por eje (`allowedAttributes`).
@@ -25,8 +25,8 @@ const OUTPUT = join(HERE, "catalogo.json");
 const SKU_PREFIX = "PA";
 
 // Stock inicial de cada variante NUEVA. Pastaia va en modo SHOP y con stock 0 no se
-// podría comprar nada. 999 es explícitamente "no llevo control por variante": son 108
-// variantes de pasta y un freezer no se lleva bien con 108 contadores separados. El
+// podría comprar nada. 999 es explícitamente "no llevo control por variante": son 36
+// variantes de pasta y un freezer no se lleva bien con 36 contadores separados. El
 // seed NUNCA lo vuelve a pisar en corridas siguientes (ver productos.js).
 const STOCK_INICIAL = 999;
 
@@ -84,9 +84,14 @@ function resolvePrecio({ precios, formato, relleno, caja, faltantes }) {
 }
 
 function buildCategorias(menu) {
-  // Las 3 son raíces hoja: con 3-4 productos cada una un segundo nivel no aporta nada,
+  // Todas son raíces hoja: con 1-3 productos cada una un segundo nivel no aporta nada,
   // y `Categories` tiene @@unique([tenantId, name]) GLOBAL, no por padre.
-  const categorias = [...menu.formatos, menu.gaseosas.categoria, menu.promos.categoria].map(
+  const categorias = [
+    menu.pastas.categoria,
+    menu.acompanamientos.categoria,
+    menu.gaseosas.categoria,
+    menu.promos.categoria,
+  ].map(
     (spec, position) => ({
       name: spec.name,
       parent: null,
@@ -104,6 +109,32 @@ function buildCategorias(menu) {
   }
 
   return categorias;
+}
+
+function buildSueltos({ grupo, eje, opcionesKey, partesSku, taken, faltantes }) {
+  return grupo.productos.map((producto) => {
+    const opciones = producto[opcionesKey] ?? [{ label: null, price: producto.price }];
+    const variants = opciones.map((opcion, index) => {
+      if (opcion.price == null) {
+        faltantes.add(
+          `${grupo.categoria.name}: "${producto.name}"${opcion.label ? ` ${opcion.label}` : ""}, price`
+        );
+      }
+      return {
+        sku: buildSku(opcion.label ? partesSku(producto.name, opcion.label) : [producto.name], taken),
+        attributes: opcion.label ? { [eje]: opcion.label } : {},
+        price: opcion.price,
+        stock: STOCK_INICIAL,
+        isDefault: index === 0,
+      };
+    });
+    return {
+      name: producto.name,
+      category: grupo.categoria.name,
+      description: producto.description ?? null,
+      variants,
+    };
+  });
 }
 
 function buildProductos(menu, taken, faltantes) {
@@ -132,30 +163,27 @@ function buildProductos(menu, taken, faltantes) {
       }
     }
 
-    productos.push({ name, category: formato.name, description, variants });
+    productos.push({ name, category: menu.pastas.categoria.name, description, variants });
   }
 
-  for (const gaseosa of menu.gaseosas.productos) {
-    const tamanos = gaseosa.tamanos ?? [{ label: null, price: gaseosa.price }];
-    const variants = tamanos.map((tamano, index) => {
-      if (tamano.price == null) {
-        faltantes.add(`gaseosas.productos["${gaseosa.name}"]${tamano.label ? `.tamanos["${tamano.label}"]` : ""}.price`);
-      }
-      return {
-        sku: buildSku(tamano.label ? [gaseosa.name, tamano.label] : [gaseosa.name], taken),
-        attributes: tamano.label ? { tamano: tamano.label } : {},
-        price: tamano.price,
-        stock: STOCK_INICIAL,
-        isDefault: index === 0,
-      };
-    });
-    productos.push({
-      name: gaseosa.name,
-      category: menu.gaseosas.categoria.name,
-      description: gaseosa.description ?? null,
-      variants,
-    });
-  }
+  productos.push(
+    ...buildSueltos({
+      grupo: menu.acompanamientos,
+      eje: "sabor",
+      opcionesKey: "sabores",
+      partesSku: (name, label) => [name, "sabor", label],
+      taken,
+      faltantes,
+    }),
+    ...buildSueltos({
+      grupo: menu.gaseosas,
+      eje: "tamano",
+      opcionesKey: "tamanos",
+      partesSku: (name, label) => [name, label],
+      taken,
+      faltantes,
+    })
+  );
 
   return productos;
 }
@@ -212,11 +240,13 @@ function imprimirGrilla(menu, productos) {
     }
   }
 
-  console.log("    Gaseosas");
-  for (const producto of productos.filter((p) => p.category === menu.gaseosas.categoria.name)) {
-    for (const v of producto.variants) {
-      const label = v.attributes.tamano ? `${producto.name} ${v.attributes.tamano}` : producto.name;
-      console.log(`      ${label.padEnd(ancho + 22)}${pesos(v.price).padStart(11)}`);
+  for (const { categoria } of [menu.acompanamientos, menu.gaseosas]) {
+    console.log(`    ${categoria.name}`);
+    for (const producto of productos.filter((p) => p.category === categoria.name)) {
+      for (const v of producto.variants) {
+        const label = [producto.name, ...Object.values(v.attributes)].join(" ");
+        console.log(`      ${label.padEnd(ancho + 22)}${pesos(v.price).padStart(11)}`);
+      }
     }
   }
 }
@@ -252,7 +282,7 @@ function main() {
   console.log("catalogo.json escrito desde menu.json");
   console.log(`  ${categorias.length} categorías, todas raíces hoja`);
   console.log(
-    `  ${productos.length} productos: ${menu.formatos.length} de pasta (${menu.rellenos.length} rellenos x ${menu.cajas.length} cajas) + ${productos.length - menu.formatos.length} gaseosas`
+    `  ${productos.length} productos: ${menu.formatos.length} de pasta (${menu.rellenos.length} rellenos x ${menu.cajas.length} cajas) + ${productos.length - menu.formatos.length} de acompañamientos y gaseosas`
   );
   console.log(`  ${variantes} variantes, ${promos.length} promos`);
   console.log(`  stock inicial ${STOCK_INICIAL} por variante (solo al crear)`);

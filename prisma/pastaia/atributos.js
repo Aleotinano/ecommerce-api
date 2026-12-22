@@ -1,6 +1,6 @@
 // Catálogo de atributos de variante de Pastaia: "Relleno" y "Caja" (12, 24, 48 unidades)
-// para las pastas, y "Tamaño" para las gaseosas. Sin esto, las `attributes` de las
-// variantes que carga ./productos.js serían keys que la tienda no reconoce:
+// para las pastas, "Sabor" para la salsa y "Tamaño" para las gaseosas. Sin esto,
+// las `attributes` de las variantes que carga ./productos.js serían keys que la tienda no reconoce:
 // `validateAttributes` rechaza cualquier key fuera de este catálogo.
 //   node prisma/pastaia/atributos.js
 //
@@ -25,12 +25,13 @@ import { setCategoryAttributes } from "../../modules/catalog/categories/lib/attr
 const ATRIBUTOS = [
   { key: "relleno", label: "Relleno", type: "TEXT" },
   { key: "caja", label: "Caja", type: "TEXT" },
+  { key: "sabor", label: "Sabor", type: "TEXT" },
   { key: "tamano", label: "Tamaño", type: "TEXT" },
 ];
 
 const ATRIBUTOS_POR_CATEGORIA = {
-  Sorrentinos: ["relleno", "caja"],
-  Ravioles: ["relleno", "caja"],
+  Pastas: ["relleno", "caja"],
+  Acompañamientos: ["sabor"],
   Gaseosas: ["tamano"],
 };
 

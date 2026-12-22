@@ -6,10 +6,10 @@
 // Requiere que las categorías y los atributos ya existan (./categorias.js,
 // ./atributos.js). Las promos van aparte, en ./combos.js.
 //
-// Todos son `type: PRODUCTO`. Las 2 pastas llevan 12 variantes cada una (relleno x caja,
-// con `attributes` {"relleno": "ricota y nuez", "caja": "24 unidades"}); la Coca-Cola
-// una por tamaño y las otras gaseosas UNA sin atributos. El precio vive en la variante —
-// en un PRODUCTO nunca en `Product.price`, que queda en null.
+// Todos son `type: PRODUCTO`. Las 3 pastas llevan 12 variantes cada una (relleno x caja,
+// con `attributes` {"relleno": "ricota y nuez", "caja": "24 unidades"}); la
+// salsa una por sabor, la Coca-Cola una por tamaño y las otras gaseosas UNA sin
+// atributos. El precio vive en la variante — en un PRODUCTO nunca en `Product.price`, que queda en null.
 //
 // STOCK: se escribe SOLO al crear la variante (999, ver build-menu.js) y nunca se
 // vuelve a tocar. Pastaia vende (modo SHOP): si el seed lo re-escribiera en cada

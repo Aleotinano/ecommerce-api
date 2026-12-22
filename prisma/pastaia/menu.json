@@ -26,16 +26,22 @@
     }
   ],
   "_notaIconos": "Íconos lucide provisorios: las raíces son los tiles de la landing y van a mostrar foto (imageUrl), no ícono. Revisar cuando esté el diseño.",
+  "pastas": {
+    "categoria": {
+      "name": "Pastas",
+      "icon": "circle-dot",
+      "description": "Pastas caseras congeladas, con relleno y caja a elección."
+    }
+  },
   "formatos": [
     {
-      "name": "Sorrentinos",
-      "icon": "circle-dot",
-      "description": "Sorrentinos caseros congelados, con relleno y caja a elección."
+      "name": "Sorrentinos"
     },
     {
-      "name": "Ravioles",
-      "icon": "grid-2x2",
-      "description": "Ravioles caseros congelados, con relleno y caja a elección."
+      "name": "Ravioles"
+    },
+    {
+      "name": "Raviolones"
     }
   ],
   "rellenos": [
@@ -57,11 +63,44 @@
         "12 unidades": 15000,
         "24 unidades": 26000,
         "48 unidades": 35000
+      },
+      "Raviolones": {
+        "12 unidades": 16000,
+        "24 unidades": 28000,
+        "48 unidades": 38000
       }
     },
     "recargoRellenoPorUnidad": {
       "_nota": "Solo los rellenos con sobreprecio. El que no figure va sin recargo. Ej: \"pollo y verdura\": 120"
     }
+  },
+  "acompanamientos": {
+    "categoria": {
+      "name": "Acompañamientos",
+      "icon": "soup",
+      "description": "Salsas y acompañamientos para tus pastas."
+    },
+    "_nota": "La salsa es UN producto con el sabor como variante (atributo `sabor`), así una promo la deja a elección del cliente.",
+    "productos": [
+      {
+        "name": "Salsa",
+        "description": "Elegí el sabor: blanca, tuco o mixta.",
+        "sabores": [
+          {
+            "label": "Blanca",
+            "price": 2000
+          },
+          {
+            "label": "Tuco",
+            "price": 2000
+          },
+          {
+            "label": "Mixta",
+            "price": 2000
+          }
+        ]
+      }
+    ]
   },
   "gaseosas": {
     "categoria": {
@@ -69,7 +108,7 @@
       "icon": "cup-soda",
       "description": "Gaseosas para acompañar."
     },
-    "_nota": "Precios provisorios del seed local, no de la carta real. Un producto con `tamanos` lleva una variante por tamaño (atributo `tamano`); sin `tamanos`, una sola variante sin atributos.",
+    "_nota": "Precios de referencia de supermercados argentinos (22/12/2026), no de la carta real; el del agua es estimado. Un producto con `tamanos` lleva una variante por tamaño (atributo `tamano`); sin `tamanos`, una sola variante sin atributos.",
     "productos": [
       {
         "name": "Coca-Cola",
@@ -77,18 +116,18 @@
         "tamanos": [
           {
             "label": "1,5 L",
-            "price": 3500
+            "price": 4000
           },
           {
             "label": "2 L",
-            "price": 4500
+            "price": 4700
           }
         ]
       },
       {
         "name": "Sprite 1,5 L",
         "description": null,
-        "price": 3500
+        "price": 4000
       },
       {
         "name": "Agua sin gas 500 ml",

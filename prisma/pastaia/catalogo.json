@@ -1,19 +1,19 @@
 {
   "categorias": [
     {
-      "name": "Sorrentinos",
+      "name": "Pastas",
       "parent": null,
       "position": 0,
       "icon": "circle-dot",
-      "description": "Sorrentinos caseros congelados, con relleno y caja a elección.",
+      "description": "Pastas caseras congeladas, con relleno y caja a elección.",
       "type": "PRODUCTO"
     },
     {
-      "name": "Ravioles",
+      "name": "Acompañamientos",
       "parent": null,
       "position": 1,
-      "icon": "grid-2x2",
-      "description": "Ravioles caseros congelados, con relleno y caja a elección.",
+      "icon": "soup",
+      "description": "Salsas y acompañamientos para tus pastas.",
       "type": "PRODUCTO"
     },
     {
@@ -36,7 +36,7 @@
   "productos": [
     {
       "name": "Sorrentinos",
-      "category": "Sorrentinos",
+      "category": "Pastas",
       "description": "Sorrentinos caseros de masa clásica. Elegí el relleno y el tamaño de la caja. Se entregan congelados, listos para cocinar.",
       "variants": [
         {
@@ -163,7 +163,7 @@
     },
     {
       "name": "Ravioles",
-      "category": "Ravioles",
+      "category": "Pastas",
       "description": "Ravioles caseros de masa clásica. Elegí el relleno y el tamaño de la caja. Se entregan congelados, listos para cocinar.",
       "variants": [
         {
@@ -289,6 +289,167 @@
       ]
     },
     {
+      "name": "Raviolones",
+      "category": "Pastas",
+      "description": "Raviolones caseros de masa clásica. Elegí el relleno y el tamaño de la caja. Se entregan congelados, listos para cocinar.",
+      "variants": [
+        {
+          "sku": "PA-RAVIOLONES-JAMON-Y-QUESO-X12",
+          "attributes": {
+            "relleno": "jamón y queso",
+            "caja": "12 unidades"
+          },
+          "price": 16000,
+          "stock": 999,
+          "isDefault": true
+        },
+        {
+          "sku": "PA-RAVIOLONES-JAMON-Y-QUESO-X24",
+          "attributes": {
+            "relleno": "jamón y queso",
+            "caja": "24 unidades"
+          },
+          "price": 28000,
+          "stock": 999,
+          "isDefault": false
+        },
+        {
+          "sku": "PA-RAVIOLONES-JAMON-Y-QUESO-X48",
+          "attributes": {
+            "relleno": "jamón y queso",
+            "caja": "48 unidades"
+          },
+          "price": 38000,
+          "stock": 999,
+          "isDefault": false
+        },
+        {
+          "sku": "PA-RAVIOLONES-RICOTA-Y-NUEZ-X12",
+          "attributes": {
+            "relleno": "ricota y nuez",
+            "caja": "12 unidades"
+          },
+          "price": 16000,
+          "stock": 999,
+          "isDefault": false
+        },
+        {
+          "sku": "PA-RAVIOLONES-RICOTA-Y-NUEZ-X24",
+          "attributes": {
+            "relleno": "ricota y nuez",
+            "caja": "24 unidades"
+          },
+          "price": 28000,
+          "stock": 999,
+          "isDefault": false
+        },
+        {
+          "sku": "PA-RAVIOLONES-RICOTA-Y-NUEZ-X48",
+          "attributes": {
+            "relleno": "ricota y nuez",
+            "caja": "48 unidades"
+          },
+          "price": 38000,
+          "stock": 999,
+          "isDefault": false
+        },
+        {
+          "sku": "PA-RAVIOLONES-POLLO-Y-VERDURA-X12",
+          "attributes": {
+            "relleno": "pollo y verdura",
+            "caja": "12 unidades"
+          },
+          "price": 16000,
+          "stock": 999,
+          "isDefault": false
+        },
+        {
+          "sku": "PA-RAVIOLONES-POLLO-Y-VERDURA-X24",
+          "attributes": {
+            "relleno": "pollo y verdura",
+            "caja": "24 unidades"
+          },
+          "price": 28000,
+          "stock": 999,
+          "isDefault": false
+        },
+        {
+          "sku": "PA-RAVIOLONES-POLLO-Y-VERDURA-X48",
+          "attributes": {
+            "relleno": "pollo y verdura",
+            "caja": "48 unidades"
+          },
+          "price": 38000,
+          "stock": 999,
+          "isDefault": false
+        },
+        {
+          "sku": "PA-RAVIOLONES-CALABAZA-Y-QUESO-X12",
+          "attributes": {
+            "relleno": "calabaza y queso",
+            "caja": "12 unidades"
+          },
+          "price": 16000,
+          "stock": 999,
+          "isDefault": false
+        },
+        {
+          "sku": "PA-RAVIOLONES-CALABAZA-Y-QUESO-X24",
+          "attributes": {
+            "relleno": "calabaza y queso",
+            "caja": "24 unidades"
+          },
+          "price": 28000,
+          "stock": 999,
+          "isDefault": false
+        },
+        {
+          "sku": "PA-RAVIOLONES-CALABAZA-Y-QUESO-X48",
+          "attributes": {
+            "relleno": "calabaza y queso",
+            "caja": "48 unidades"
+          },
+          "price": 38000,
+          "stock": 999,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "name": "Salsa",
+      "category": "Acompañamientos",
+      "description": "Elegí el sabor: blanca, tuco o mixta.",
+      "variants": [
+        {
+          "sku": "PA-SALSA-SABOR-BLANCA",
+          "attributes": {
+            "sabor": "Blanca"
+          },
+          "price": 2000,
+          "stock": 999,
+          "isDefault": true
+        },
+        {
+          "sku": "PA-SALSA-SABOR-TUCO",
+          "attributes": {
+            "sabor": "Tuco"
+          },
+          "price": 2000,
+          "stock": 999,
+          "isDefault": false
+        },
+        {
+          "sku": "PA-SALSA-SABOR-MIXTA",
+          "attributes": {
+            "sabor": "Mixta"
+          },
+          "price": 2000,
+          "stock": 999,
+          "isDefault": false
+        }
+      ]
+    },
+    {
       "name": "Coca-Cola",
       "category": "Gaseosas",
       "description": null,
@@ -298,7 +459,7 @@
           "attributes": {
             "tamano": "1,5 L"
           },
-          "price": 3500,
+          "price": 4000,
           "stock": 999,
           "isDefault": true
         },
@@ -307,7 +468,7 @@
           "attributes": {
             "tamano": "2 L"
           },
-          "price": 4500,
+          "price": 4700,
           "stock": 999,
           "isDefault": false
         }
@@ -321,7 +482,7 @@
         {
           "sku": "PA-SPRITE-1-5-L",
           "attributes": {},
-          "price": 3500,
+          "price": 4000,
           "stock": 999,
           "isDefault": true
         }
