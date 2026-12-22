@@ -42,8 +42,8 @@ storefront) vive en **otro repo**: este es backend puro.
 
 - Commitear solo cuando se pide, y solo los archivos propios del cambio (nunca los
   `docs/Revision-semanal-*.md`).
-- Formato de commit, versiones y CHANGELOG: skill `checkit`
-  (`.claude/skills/checkit/SKILL.md`). En corto: `tipo(módulo): título`, el porqué
+- Formato de commit, versiones y CHANGELOG: skill `checkit` (compartida con el front)
+  y [checkit.md](checkit.md), con lo propio de este repo. En corto: `tipo(módulo): título`, el porqué
   en el cuerpo y los trailers `Modules:`, `API:` (y `Task:` si hay) juntos al final.
 - El hook `.githooks/commit-msg` rechaza el commit que no cumple el formato. Se
   activa una vez por clon con `git config core.hooksPath .githooks`. Si rechaza, se
