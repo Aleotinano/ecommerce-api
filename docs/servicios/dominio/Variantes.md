@@ -16,8 +16,8 @@ lado: backend
 CRUD standalone de las variantes de un producto `PRODUCTO`: cada una es la unidad real de venta
 (stock, precio propio, SKU único). Desde 2026-07-11 los ejes de variación son **atributos flexibles
 por tenant** (ropa: color/talle; mesa dulce: sabor/tamaño) en lugar de las columnas fijas
-`color`/`size`. Desde 2026-12-17 **cada categoría elige cuáles usa** (Pastaia: Sorrentinos y
-Ravioles usan Masa y Caja; Gaseosas, ninguno), y el producto pide los de su categoría.
+`color`/`size`. Desde 2026-12-17 **cada categoría elige cuáles usa** (Pastaia: Pastas usa
+Relleno y Caja; Acompañamientos, Sabor; Gaseosas, Tamaño), y el producto pide los de su categoría.
 
 ## Modelo de datos
 Fuente: `prisma/schema.prisma` (modelos `ProductVariant`, `TenantAttribute`, `CategoryAttribute`,
