@@ -168,7 +168,6 @@ const EXAMPLE = `Formato esperado:
   Modules: orders, tests
   Task: AUDIT #15
   API: sin cambios
-  Co-Authored-By: ...
 
 Los trailers van juntos en el último párrafo. Detalle: skill checkit.`;
 
