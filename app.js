@@ -127,7 +127,13 @@ app.use(errorHandler);
 export { app };
 
 if (DEFAULTS.NODE_ENV !== "test") {
-  const server = app.listen(PORT, () => {
+  // Express 5 también llama a este callback si `listen` falla (puerto ocupado): sin
+  // mirar el error, el proceso queda vivo por Redis y parece que levantó.
+  const server = app.listen(PORT, (err) => {
+    if (err) {
+      logger.fatal({ err, port: PORT }, "server failed to listen");
+      process.exit(1);
+    }
     logger.info({ port: PORT }, "server listening");
   });
 
