@@ -99,12 +99,16 @@ export function expectedByChannel(order) {
  * `paymentSummary` (la real y la estimada) publiquen el mismo número con la misma
  * fórmula. Es lo que el panel muestra como "Transferencia $18.000 / Efectivo $10.300"
  * abajo del "falta cobrar".
+ *
+ * Topeado en lo que falta en total: si una parte entró por una vía distinta a la
+ * pactada, la otra ya no se debe entera, y cobrarla entera sería cobrar de más.
  */
-function channelPending(expected, byChannel) {
-  return {
-    CASH: roundMoney(Math.max(expected.CASH - (byChannel.CASH ?? 0), 0)),
-    TRANSFER: roundMoney(Math.max(expected.TRANSFER - (byChannel.TRANSFER ?? 0), 0)),
-  };
+function channelPending(expected, byChannel, pending) {
+  const owed = (channel, cap) =>
+    roundMoney(Math.max(Math.min(expected[channel] - (byChannel[channel] ?? 0), cap), 0));
+
+  const TRANSFER = owed("TRANSFER", pending);
+  return { CASH: owed("CASH", pending - TRANSFER), TRANSFER };
 }
 
 /**
@@ -150,7 +154,8 @@ function estimateFromSeals(order, total, expected) {
     TRANSFER: order.transferConfirmedAt ? expected.TRANSFER : 0,
     GATEWAY: settled && order.paymentStatus === "APPROVED" ? total : 0,
   };
-  const pending = channelPending(expected, byChannel);
+  const pending = roundMoney(Math.max(total - paid, 0));
+  const pendingByChannel = channelPending(expected, byChannel, pending);
 
   return {
     total,
@@ -159,12 +164,12 @@ function estimateFromSeals(order, total, expected) {
     // ellos es siempre plata que entró.
     charged: paid,
     refunded: 0,
-    pending: roundMoney(Math.max(total - paid, 0)),
+    pending,
     settled,
     expected,
     byChannel,
-    pendingByChannel: pending,
-    cash: cashChange(order, pending),
+    pendingByChannel,
+    cash: cashChange(order, pendingByChannel),
     estimated: true,
   };
 }
@@ -203,19 +208,20 @@ export function paymentSummary(order, payments = order?.payments) {
     else charged = roundMoney(charged + amount);
   }
 
-  const pending = channelPending(expected, byChannel);
+  const pending = roundMoney(Math.max(total - paid, 0));
+  const pendingByChannel = channelPending(expected, byChannel, pending);
 
   return {
     total,
     paid,
     charged,
     refunded,
-    pending: roundMoney(Math.max(total - paid, 0)),
+    pending,
     settled: paid + MONEY_EPS >= total,
     expected,
     byChannel,
-    pendingByChannel: pending,
-    cash: cashChange(order, pending),
+    pendingByChannel,
+    cash: cashChange(order, pendingByChannel),
     entries: payments.length,
     estimated: false,
   };
@@ -302,7 +308,7 @@ function moneyBlocker(order, payment) {
 
   const esperado = payment.expected.TRANSFER;
   const cobrado = payment.byChannel?.TRANSFER ?? 0;
-  if (esperado <= 0 || cobrado + MONEY_EPS >= esperado) return null;
+  if (payment.pendingByChannel.TRANSFER <= MONEY_EPS) return null;
 
   return {
     code: "TRANSFER_NOT_CONFIRMED",
@@ -405,12 +411,10 @@ export function needsAcceptance(order) {
  * Completar registra como cobrado lo que falte. Para el efectivo eso es correcto
  * (se cobra en mano al entregar), pero con seña la transferencia del saldo nunca
  * pasaba por `moneyBlocker` y quedaba anotada como cobrada sin que nadie viera el
- * comprobante. El tope en `pending` es porque una seña cobrada por otra vía ya
- * achica lo que falta.
+ * comprobante.
  */
 export function assertTransferSettled(order) {
-  const summary = paymentSummary(order);
-  const falta = roundMoney(Math.min(summary.pendingByChannel.TRANSFER, summary.pending));
+  const falta = pendingByChannel(order).TRANSFER;
   if (falta <= MONEY_EPS) return;
 
   const error = createError(

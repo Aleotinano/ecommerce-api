@@ -3,7 +3,7 @@ import request from "supertest";
 import prisma from "../shared/infra/prisma.js";
 import { app } from "../app.js";
 import { OrderModel } from "../modules/orders/orders.service.js";
-import { seedTenants, cookieFor, bearerFor } from "./helpers.js";
+import { seedTenants, cookieFor, bearerFor, markReady } from "./helpers.js";
 
 let acme;
 let acmeAdmin;
@@ -18,7 +18,7 @@ async function createCourier(overrides = {}) {
 }
 
 async function createOrder(overrides = {}) {
-  return OrderModel.create({
+  const order = await OrderModel.create({
     tenantId: acme.id,
     userId: acmeAdmin.id,
     items: [{ productId: acmeProductId, variantId: acmeVariant.id, quantity: 1 }],
@@ -27,6 +27,7 @@ async function createOrder(overrides = {}) {
     contactName: "Cliente de mostrador",
     ...overrides,
   });
+  return markReady(order);
 }
 
 async function getDetail(orderId) {

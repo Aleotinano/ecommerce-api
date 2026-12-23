@@ -104,9 +104,12 @@ describe("confirmPayment", () => {
 
   it("no pisa un pago escrito por MercadoPago → PAYMENT_NOT_CONFIRMABLE", async () => {
     const order = await draft();
-    await prisma.order.update({
-      where: { id: order.id },
-      data: { paymentStatus: "APPROVED" },
+    await OrderModel.registerPayment({
+      tenantId: acme.id,
+      orderId: order.id,
+      kind: "PAYMENT",
+      channel: "GATEWAY",
+      amount: order.total,
     });
 
     await expect(

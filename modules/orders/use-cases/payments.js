@@ -17,70 +17,70 @@ import {
   resolvePaymentChannel,
 } from "../lib/payment-ledger.js";
 
+function assertNotCancelled(order) {
+  if (order.status !== "CANCELLED") return;
+
+  throw createError(
+    "No se puede cobrar una orden cancelada",
+    "ORDER_ALREADY_CANCELLED",
+    409
+  );
+}
+
 /**
  * Acción admin: confirma la seña (el dueño verificó la transferencia a ojo).
- * Registra la seña en el libro de cobros y sella quién/cuándo; `paymentStatus`
+ * Registra en el libro lo que falte de la seña y sella quién/cuándo; `paymentStatus`
  * queda en DEPOSIT_PAID como consecuencia de esa fila, no por escritura directa.
  * No mueve `status`: puede dejar la orden lista para producir, nada más.
  * Es independiente de `reviewOrder` (la seña suele confirmarse días después).
- * Solo opera si la orden requiere seña y el pago sigue en PENDING, así no pisa
- * un APPROVED/PAID_IN_FULL escrito por el webhook de MercadoPago.
+ * Solo opera si la orden requiere seña y lo cobrado todavía no la cubre.
  *
  * @param {string} [p.channel] `CASH`|`TRANSFER` — obligatorio si la orden es
  *   MIXED o todavía no tiene método de pago definido (ver `resolvePaymentChannel`).
  */
 export async function confirmDeposit({ tenantId, orderId, confirmedById, channel }) {
-  const order = await prisma.order.findFirst({
-    where: { id: orderId, tenantId },
-  });
-
-  if (!order) {
-    throw createError("Orden no encontrada", "ORDER_NOT_FOUND", 404);
-  }
-
-  if (!order.requiresDeposit) {
-    throw createError(
-      "La orden no requiere seña",
-      "DEPOSIT_NOT_REQUIRED",
-      409
-    );
-  }
-
-  if (order.paymentStatus !== "PENDING") {
-    throw createError(
-      "El estado de pago no permite confirmar la seña",
-      "DEPOSIT_NOT_CONFIRMABLE",
-      409
-    );
-  }
-
-  const monto = roundMoney(Number(order.depositAmount ?? 0));
-
-  // Una orden que exige seña sin monto pactado es un estado incoherente: antes
-  // pasaba desapercibido (se sellaba un DEPOSIT_PAID sin plata detrás), ahora
-  // no hay forma de anotarlo en el libro y se avisa.
-  if (monto <= 0) {
-    throw createError(
-      "La orden requiere seña pero no tiene monto de seña pactado",
-      "DEPOSIT_AMOUNT_MISSING",
-      409
-    );
-  }
-
   return applyPayments({
     tenantId,
-    order,
+    orderId,
     actorId: confirmedById,
-    entries: [
-      {
-        kind: "DEPOSIT",
-        channel: resolvePaymentChannel(order, channel),
-        amount: monto,
-      },
-    ],
-    extraData: {
-      depositConfirmedById: confirmedById,
-      depositConfirmedAt: new Date(),
+    plan: (order) => {
+      assertNotCancelled(order);
+
+      if (!order.requiresDeposit) {
+        throw createError("La orden no requiere seña", "DEPOSIT_NOT_REQUIRED", 409);
+      }
+
+      const depositAmount = roundMoney(Number(order.depositAmount ?? 0));
+
+      // Una orden que exige seña sin monto pactado es un estado incoherente: antes
+      // pasaba desapercibido (se sellaba un DEPOSIT_PAID sin plata detrás), ahora
+      // no hay forma de anotarlo en el libro y se avisa.
+      if (depositAmount <= 0) {
+        throw createError(
+          "La orden requiere seña pero no tiene monto de seña pactado",
+          "DEPOSIT_AMOUNT_MISSING",
+          409
+        );
+      }
+
+      const missing = roundMoney(depositAmount - paymentSummary(order).paid);
+      if (missing <= MONEY_EPS) {
+        throw createError(
+          "La seña ya está cobrada",
+          "DEPOSIT_NOT_CONFIRMABLE",
+          409
+        );
+      }
+
+      return {
+        entries: [
+          { kind: "DEPOSIT", channel: resolvePaymentChannel(order, channel), amount: missing },
+        ],
+        extraData: {
+          depositConfirmedById: confirmedById,
+          depositConfirmedAt: new Date(),
+        },
+      };
     },
   });
 }
@@ -106,50 +106,48 @@ export async function confirmDeposit({ tenantId, orderId, confirmedById, channel
  * @param {number[]} [p.receiptIds] comprobantes que respaldan esta confirmación
  */
 export async function confirmTransfer({ tenantId, orderId, confirmedById, amount, receiptIds = [] }) {
-  const order = await prisma.order.findFirst({
-    where: { id: orderId, tenantId },
-    include: { payments: true },
-  });
-
-  if (!order) {
-    throw createError("Orden no encontrada", "ORDER_NOT_FOUND", 404);
-  }
-
-  if (!["TRANSFER", "MIXED"].includes(order.paymentMethod)) {
-    throw createError(
-      "La orden no tiene transferencia pendiente de confirmar",
-      "TRANSFER_NOT_APPLICABLE",
-      409
-    );
-  }
-
-  if (order.transferConfirmedAt) {
-    throw createError(
-      "La transferencia ya fue confirmada",
-      "TRANSFER_ALREADY_CONFIRMED",
-      409
-    );
-  }
-
-  const monto = roundMoney(
-    Number(amount ?? pendingByChannel(order).TRANSFER)
-  );
-
   return applyPayments({
     tenantId,
-    order,
+    orderId,
     actorId: confirmedById,
-    // Monto 0 = la transferencia ya estaba cubierta (típico: la seña era por
-    // transferencia y cubría todo). Se sella igual, pero no se cobra dos veces.
-    entries:
-      monto > 0
-        ? [{ kind: "PAYMENT", channel: "TRANSFER", amount: monto }]
-        : [],
-    extraData: {
-      transferConfirmedById: confirmedById,
-      transferConfirmedAt: new Date(),
-    },
     linkReceiptIds: receiptIds,
+    plan: (order) => {
+      assertNotCancelled(order);
+
+      if (!["TRANSFER", "MIXED"].includes(order.paymentMethod)) {
+        throw createError(
+          "La orden no tiene transferencia pendiente de confirmar",
+          "TRANSFER_NOT_APPLICABLE",
+          409
+        );
+      }
+
+      // El sello solo no alcanza para cortar: pudo haber entrado una parte, o haber
+      // subido el total después.
+      const missing = pendingByChannel(order).TRANSFER;
+      if (order.transferConfirmedAt && missing <= MONEY_EPS) {
+        throw createError(
+          "La transferencia ya fue confirmada",
+          "TRANSFER_ALREADY_CONFIRMED",
+          409
+        );
+      }
+
+      const received = roundMoney(Number(amount ?? missing));
+
+      return {
+        // Monto 0 = la transferencia ya estaba cubierta (típico: la seña era por
+        // transferencia y cubría todo). Se sella igual, pero no se cobra dos veces.
+        entries:
+          received > 0
+            ? [{ kind: "PAYMENT", channel: "TRANSFER", amount: received }]
+            : [],
+        extraData: {
+          transferConfirmedById: confirmedById,
+          transferConfirmedAt: new Date(),
+        },
+      };
+    },
   });
 }
 
@@ -167,9 +165,8 @@ export async function confirmTransfer({ tenantId, orderId, confirmedById, amount
  * una orden con seña confirmada anota el saldo; sobre una MIXED con la
  * transferencia ya registrada, solo la parte en efectivo.
  *
- * Solo desde `PENDING` o `DEPOSIT_PAID` (una orden con seña se termina de cobrar
- * por acá), así no pisa un APPROVED/REJECTED/REFUNDED escrito por MercadoPago.
- * Igual que `confirmDeposit`/`confirmTransfer`: el software no verifica que la
+ * Decide por lo que falta según el libro y no por `paymentStatus`: una orden devuelta
+ * entera, o una pagada cuyo total subió, se vuelve a cobrar por acá. Igual que `confirmDeposit`/`confirmTransfer`: el software no verifica que la
  * plata haya entrado, solo registra que un humano la dio por cobrada.
  *
  * @param {string} [p.channel] en una orden `MIXED`, cobra SOLO esa vía: es el botón
@@ -179,50 +176,37 @@ export async function confirmTransfer({ tenantId, orderId, confirmedById, amount
  *   vía entró la plata — obligatorio si la orden no tiene método definido.
  */
 export async function confirmPayment({ tenantId, orderId, confirmedById, channel }) {
-  const order = await prisma.order.findFirst({
-    where: { id: orderId, tenantId },
-    include: { payments: true },
-  });
-
-  if (!order) {
-    throw createError("Orden no encontrada", "ORDER_NOT_FOUND", 404);
-  }
-
-  if (order.status === "CANCELLED") {
-    throw createError(
-      "No se puede cobrar una orden cancelada",
-      "ORDER_ALREADY_CANCELLED",
-      409
-    );
-  }
-
-  if (!["PENDING", "DEPOSIT_PAID"].includes(order.paymentStatus)) {
-    throw createError(
-      "El estado de pago no permite confirmar el cobro total",
-      "PAYMENT_NOT_CONFIRMABLE",
-      409
-    );
-  }
-
-  const entries = buildSettlementEntries(order, channel);
-
-  // El sello es "esta orden quedó cobrada", no "registré un cobro": cobrar solo el
-  // efectivo de una MIXED no puede sellarla con la transferencia todavía en el aire.
-  // Se compara contra lo que faltaba: si estas filas lo cubren, cierra.
-  const cobrado = entries.reduce((sum, entry) => sum + Number(entry.amount), 0);
-  const salda = cobrado + MONEY_EPS >= paymentSummary(order).pending;
-
   return applyPayments({
     tenantId,
-    order,
+    orderId,
     actorId: confirmedById,
-    entries,
-    extraData: salda
-      ? {
-          paymentConfirmedById: confirmedById,
-          paymentConfirmedAt: new Date(),
-        }
-      : {},
+    plan: (order) => {
+      assertNotCancelled(order);
+
+      const { pending } = paymentSummary(order);
+      if (pending <= MONEY_EPS) {
+        throw createError(
+          "La orden ya está cobrada",
+          "PAYMENT_NOT_CONFIRMABLE",
+          409
+        );
+      }
+
+      const entries = buildSettlementEntries(order, channel);
+
+      // El sello es "esta orden quedó cobrada", no "registré un cobro": cobrar solo el
+      // efectivo de una MIXED no puede sellarla con la transferencia todavía en el aire.
+      // Se compara contra lo que faltaba: si estas filas lo cubren, cierra.
+      const cobrado = entries.reduce((sum, entry) => sum + Number(entry.amount), 0);
+      const salda = cobrado + MONEY_EPS >= pending;
+
+      return {
+        entries,
+        extraData: salda
+          ? { paymentConfirmedById: confirmedById, paymentConfirmedAt: new Date() }
+          : {},
+      };
+    },
   });
 }
 
@@ -248,47 +232,42 @@ export async function registerPayment({
   actorId,
   allowCancelled = false,
 }) {
-  const order = await prisma.order.findFirst({
-    where: { id: orderId, tenantId },
-    include: { payments: true },
-  });
-
-  if (!order) {
-    throw createError("Orden no encontrada", "ORDER_NOT_FOUND", 404);
-  }
-
-  // Sobre una orden cancelada solo tiene sentido devolver plata; cobrar, no.
-  if (order.status === "CANCELLED" && kind !== "REFUND" && !allowCancelled) {
-    throw createError(
-      "No se puede cobrar una orden cancelada",
-      "ORDER_ALREADY_CANCELLED",
-      409
-    );
-  }
-
-  // Devolver más de lo que entró es un error de carga, no un caso de negocio:
-  // dejaba el libro con `paid` negativo y todos los derivados (paymentStatus,
-  // pendiente por vía, y mañana el arqueo de Caja) mintiendo en silencio.
-  if (kind === "REFUND") {
-    const { paid } = paymentSummary(order);
-    const solicitado = roundMoney(Number(amount));
-
-    if (solicitado > paid + MONEY_EPS) {
-      const error = createError(
-        "No se puede devolver más de lo que se cobró",
-        "REFUND_EXCEEDS_PAID",
-        409
-      );
-      error.details = { cobrado: paid, solicitado };
-      throw error;
-    }
-  }
-
   return applyPayments({
     tenantId,
-    order,
+    orderId,
     actorId,
-    entries: [{ kind, channel, amount, note }],
+    plan: (order) => {
+      // Sobre una orden cancelada solo tiene sentido devolver plata; cobrar, no.
+      if (kind !== "REFUND" && !allowCancelled) assertNotCancelled(order);
+
+      // Mercado Pago puede mandar el mismo aviso dos veces a la vez, y el chequeo del
+      // webhook corre antes del bloqueo. La nota lleva el id del pago.
+      const alreadyRecorded =
+        channel === "GATEWAY" &&
+        kind === "PAYMENT" &&
+        order.payments.some((p) => p.channel === channel && p.kind === kind && p.note === note);
+      if (alreadyRecorded) return { entries: [] };
+
+      // Devolver más de lo que entró es un error de carga, no un caso de negocio:
+      // dejaba el libro con `paid` negativo y todos los derivados (paymentStatus,
+      // pendiente por vía, y mañana el arqueo de Caja) mintiendo en silencio.
+      if (kind === "REFUND") {
+        const { paid } = paymentSummary(order);
+        const solicitado = roundMoney(Number(amount));
+
+        if (solicitado > paid + MONEY_EPS) {
+          const error = createError(
+            "No se puede devolver más de lo que se cobró",
+            "REFUND_EXCEEDS_PAID",
+            409
+          );
+          error.details = { cobrado: paid, solicitado };
+          throw error;
+        }
+      }
+
+      return { entries: [{ kind, channel, amount, note }] };
+    },
   });
 }
 

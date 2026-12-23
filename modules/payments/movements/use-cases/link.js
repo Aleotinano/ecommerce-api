@@ -75,51 +75,43 @@ export async function linkMovement({ tenantId, movementId, orderId, actorId }) {
   }
   if (movement.status !== "UNMATCHED") throw notLinkable(movement.status);
 
-  const order = await prisma.order.findFirst({
-    where: { id: orderId, tenantId },
-    include: { payments: true },
-  });
-
-  if (!order) {
-    throw createError("Orden no encontrada", "ORDER_NOT_FOUND", 404);
-  }
-  if (order.status === "CANCELLED") {
-    throw createError(
-      "No se puede cobrar una orden cancelada",
-      "ORDER_ALREADY_CANCELLED",
-      409
-    );
-  }
-
   const amount = roundMoney(movement.amount);
-  const { kind, extraData, pending } = planFor(order, amount, actorId);
-
-  // Es también lo que evita contar dos veces una transferencia que alguien ya había
-  // confirmado a mano: esa orden ya no debe nada, así que no entra.
-  if (amount > pending + MONEY_EPS) {
-    throw createError(
-      pending <= MONEY_EPS
-        ? "Esa orden ya está cobrada"
-        : "La transferencia es mayor a lo que falta cobrar de esa orden",
-      "MOVEMENT_EXCEEDS_PENDING",
-      409,
-      { pending, amount }
-    );
-  }
 
   return applyPayments({
     tenantId,
-    order,
+    orderId,
     actorId,
-    entries: [
-      {
-        kind,
-        channel: "TRANSFER",
-        amount,
-        note: `Mercado Pago ${movement.externalId}`,
-      },
-    ],
-    extraData,
+    plan: (order) => {
+      if (order.status === "CANCELLED") {
+        throw createError(
+          "No se puede cobrar una orden cancelada",
+          "ORDER_ALREADY_CANCELLED",
+          409
+        );
+      }
+
+      const { kind, extraData, pending } = planFor(order, amount, actorId);
+
+      // Es también lo que evita contar dos veces una transferencia que alguien ya había
+      // confirmado a mano: esa orden ya no debe nada, así que no entra.
+      if (amount > pending + MONEY_EPS) {
+        throw createError(
+          pending <= MONEY_EPS
+            ? "Esa orden ya está cobrada"
+            : "La transferencia es mayor a lo que falta cobrar de esa orden",
+          "MOVEMENT_EXCEEDS_PENDING",
+          409,
+          { pending, amount }
+        );
+      }
+
+      return {
+        entries: [
+          { kind, channel: "TRANSFER", amount, note: `Mercado Pago ${movement.externalId}` },
+        ],
+        extraData,
+      };
+    },
     // El `status: "UNMATCHED"` del where es el guard de verdad: el chequeo de arriba
     // corre fuera de la transacción, y dos personas pueden vincular el mismo
     // movimiento a la vez. La segunda no encuentra fila y se lleva el 409, con su
@@ -129,7 +121,7 @@ export async function linkMovement({ tenantId, movementId, orderId, actorId }) {
         where: { id: movement.id, tenantId, status: "UNMATCHED" },
         data: {
           status: "LINKED",
-          orderId: order.id,
+          orderId,
           orderPaymentId: payment.id,
           linkedById: actorId,
           linkedAt: new Date(),

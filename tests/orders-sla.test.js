@@ -92,6 +92,7 @@ describe("GET /orders/all - statusChangedAt", () => {
 
     const row = await rowFor(order.id);
     expect(row.status).toBe("PROCESSING");
+    expect(patch.body.order.statusChangedAt).toBe(row.statusChangedAt);
     expect(new Date(row.statusChangedAt).getTime()).toBeGreaterThan(
       new Date(row.createdAt).getTime()
     );

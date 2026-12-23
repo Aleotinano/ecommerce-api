@@ -1333,6 +1333,10 @@ model OrderItem {
   // salvedad de que ahora es Float * Float y hay que pasarlo por `roundMoney`.
   quantity  Float
   price     Float
+  // Precio por unidad el día de la compra, SIN el descuento por cantidad (`price` ya lo
+  // trae). Permite recalcular la promo al corregir cantidades sin tomar el precio actual
+  // del catálogo. null = línea anterior a esta columna, o componente de un combo.
+  originalPrice Float?
   note      String?
   order     Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product   Product         @relation(fields: [productId], references: [id])

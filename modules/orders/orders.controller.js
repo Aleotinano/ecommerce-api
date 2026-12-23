@@ -372,7 +372,7 @@ export class OrderController {
   static async update(req, res, next) {
     try {
       const { id: orderId } = req.params;
-      const { status, note, estimatedReady } = req.body;
+      const { status, note, estimatedReady, channel } = req.body;
 
       const order = await OrderModel.updateOrderStatus({
         tenantId: req.tenantId,
@@ -381,6 +381,7 @@ export class OrderController {
         changedById: req.user.id,
         note,
         estimatedReady,
+        channel,
       });
 
       return res.json({
@@ -390,6 +391,7 @@ export class OrderController {
         order: {
           id: order.id,
           status: order.status,
+          statusChangedAt: order.statusChangedAt,
           paymentStatus: order.paymentStatus,
           total: order.total,
           ...stateOf(order),
@@ -435,6 +437,7 @@ export class OrderController {
         paymentNote,
         cashAmount,
         transferAmount,
+        cashChangeFor,
         contactPhone,
         contactName,
       } = req.body ?? {};
@@ -456,6 +459,7 @@ export class OrderController {
           paymentNote,
           cashAmount,
           transferAmount,
+          cashChangeFor,
           contactPhone,
           contactName,
         },
@@ -488,6 +492,7 @@ export class OrderController {
             ...saleUnitOf(item),
             precio: item.price,
             subtotal: lineSubtotal(item.price, item.quantity),
+            image: item.variant?.img ?? item.product?.img ?? null,
             attributes: item.variant?.attributes ?? {},
             note: item.note,
             combo: comboOf(item),

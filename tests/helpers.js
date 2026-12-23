@@ -218,6 +218,15 @@ export async function seedTenantConfig(tenantId, overrides = {}) {
   });
 }
 
+/**
+ * Deja la orden en READY sin pasar por `updateOrderStatus`: para los tests de reparto,
+ * que arrancan con el pedido ya preparado. No descuenta stock.
+ */
+export async function markReady(order) {
+  await prisma.order.update({ where: { id: order.id }, data: { status: "READY" } });
+  return { ...order, status: "READY" };
+}
+
 export function bearerFor(user) {
   const token = jwt.sign(
     {

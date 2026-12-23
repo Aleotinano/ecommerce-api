@@ -451,7 +451,7 @@ describe("órdenes STORE: revisión obligatoria antes de producir", () => {
 });
 
 describe("reviewOrder: coherencia del desglose mixto", () => {
-  it("si el review cambia el total, los montos viejos ya no cierran → 400", async () => {
+  it("si el review baja el total a lo transferido, no queda efectivo y pasa a TRANSFER", async () => {
     await addToCart(2);
     const order = await OrderModel.create({
       tenantId: acme.id,
@@ -462,15 +462,18 @@ describe("reviewOrder: coherencia del desglose mixto", () => {
       transferAmount: unitPrice,
     });
 
-    // Bajar a 1 unidad deja el total en la mitad: el desglose queda desalineado.
-    await expect(
-      OrderModel.reviewOrder({
-        tenantId: acme.id,
-        orderId: order.id,
-        reviewedById: acmeAdminId,
-        items: [{ id: order.orderItems[0].id, quantity: 1 }],
-      })
-    ).rejects.toMatchObject({ code: "PAYMENT_AMOUNTS_MISMATCH" });
+    const reviewed = await OrderModel.reviewOrder({
+      tenantId: acme.id,
+      orderId: order.id,
+      reviewedById: acmeAdminId,
+      items: [{ id: order.orderItems[0].id, quantity: 1 }],
+    });
+    expect(reviewed).toMatchObject({
+      total: unitPrice,
+      paymentMethod: "TRANSFER",
+      cashAmount: null,
+      transferAmount: null,
+    });
   });
 
   it("el admin corrige cantidades y montos juntos → pasa", async () => {

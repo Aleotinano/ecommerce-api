@@ -14,6 +14,7 @@ import {
   pendingByChannel,
 } from "./state.js";
 import { orderItemsInclude } from "./query.js";
+import { lockOrders } from "./delivery-runs.js";
 
 /**
  * Corazón del cobro: anota filas en el libro (`OrderPayment`), deja la orden
@@ -27,10 +28,16 @@ import { orderItemsInclude } from "./query.js";
  *
  * Cobrar no mueve `status`: con el cobro hecho, el panel habilita "Preparar".
  *
- * @param {Array}  p.entries  filas a crear `[{ kind, channel, amount, note? }]`.
- *                            Puede venir vacío: confirmar algo ya cobrado no crea
- *                            una fila duplicada, pero igual sella y reevalúa.
- * @param {object} [p.extraData] campos de la orden a sellar en el mismo update
+ * Qué cobrar lo decide `plan` con la orden ya bloqueada y releída: decidirlo con
+ * una lectura anterior dejaba que dos confirmaciones simultáneas vieran la misma
+ * deuda y la anotaran dos veces.
+ *
+ * @param {Function} p.plan   `(order) => ({ entries, extraData? })`. Acá van también
+ *                            los guards: si lanza, no se escribe nada.
+ *                            `entries` son las filas a crear `[{ kind, channel,
+ *                            amount, note? }]`, y puede venir vacío: confirmar algo
+ *                            ya cobrado no duplica la fila, pero igual sella y
+ *                            reevalúa. `extraData`, los campos a sellar en la orden.
  * @param {number[]} [p.linkReceiptIds] comprobantes que respaldan ESTE cobro (ver
  *                            modules/orders/order-receipts.service.js). Se enlazan adentro de la
  *                            misma transacción: "lo cobré" y "esto es lo que miré
@@ -43,16 +50,26 @@ import { orderItemsInclude } from "./query.js";
  */
 export async function applyPayments({
   tenantId,
-  order,
-  entries = [],
+  orderId,
   actorId,
-  extraData = {},
+  plan,
   linkReceiptIds = [],
   afterCreate,
 }) {
-  const orderId = order.id;
-
   return prisma.$transaction(async (tx) => {
+    await lockOrders(tx, tenantId, [orderId]);
+
+    const order = await tx.order.findFirst({
+      where: { id: orderId, tenantId },
+      include: { payments: true },
+    });
+
+    if (!order) {
+      throw createError("Orden no encontrada", "ORDER_NOT_FOUND", 404);
+    }
+
+    const { entries, extraData = {} } = plan(order);
+
     // `createManyAndReturn` y no `createMany` porque la caja necesita el `id` de
     // cada fila: es lo que hace que un cobro no pueda anotarse dos veces en el
     // arqueo (ver `recordOrderPayments`).

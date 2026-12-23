@@ -5,7 +5,7 @@
  */
 import { roundMoney } from "../../../shared/domain/price.js";
 import { recordOrderPayments } from "../../_frozen/cash-register/order-payments.js";
-import { derivePaymentStatus } from "./state.js";
+import { derivePaymentStatus, paymentSummary } from "./state.js";
 import { getStatusMeta } from "./statuses.js";
 import { orderItemsInclude } from "./query.js";
 import { decrementLineStock, stockLinesOf } from "./stock.js";
@@ -15,8 +15,8 @@ import { buildSettlementEntries } from "./payment-ledger.js";
  * @param {object} tx
  * @param {object} p
  * @param {object} p.order    cargada con `orderItemsInclude` (líneas y libro)
- * @param {string} [p.channel] vía por la que entró la plata, si no se deriva del
- *   método pactado: la que contestó el cadete en «¿Cómo pagó?»
+ * @param {string} [p.channel] vía por la que entró TODO lo que faltaba, si no fue la
+ *   pactada: lo que contestó el cadete en «¿Cómo pagó?» o quien completa en el panel
  * @param {string} [p.paymentNote] nota de las filas del libro que se creen
  * @param {object} [p.extraData] campos de la orden a sellar en el mismo update
  * @returns {Promise<{ order: object, stockDecremented: boolean }>}
@@ -52,10 +52,12 @@ export async function completeOrderInTx(
   // de Caja. `buildSettlementEntries` devuelve lo que FALTA, repartido por vía,
   // y `[]` si ya estaba saldada — así una orden cobrada antes no se cobra dos
   // veces, y las de MercadoPago no se tocan.
-  const settlement = buildSettlementEntries(order, channel).map((entry) => ({
-    ...entry,
-    note: paymentNote,
-  }));
+  const { pending } = paymentSummary(order);
+  const owed =
+    channel && pending > 0
+      ? [{ kind: "PAYMENT", channel, amount: pending }]
+      : buildSettlementEntries(order);
+  const settlement = owed.map((entry) => ({ ...entry, note: paymentNote }));
 
   if (settlement.length) {
     const creadas = await tx.orderPayment.createManyAndReturn({
@@ -98,7 +100,7 @@ export async function completeOrderInTx(
     ...orderItemsInclude,
   });
 
-  await tx.orderStatusHistory.create({
+  const transition = await tx.orderStatusHistory.create({
     data: {
       orderId,
       fromStatus: order.status,
@@ -109,5 +111,5 @@ export async function completeOrderInTx(
     },
   });
 
-  return { order: updated, stockDecremented, settlement };
+  return { order: updated, stockDecremented, settlement, statusChangedAt: transition.createdAt };
 }

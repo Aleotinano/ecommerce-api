@@ -135,6 +135,12 @@ function checkCashChangeFor(data, ctx) {
   }
 }
 
+const cashChangeFor = z.coerce
+  .number({ invalid_type_error: "cashChangeFor debe ser un número" })
+  .positive("cashChangeFor debe ser mayor a 0")
+  .nullable()
+  .optional();
+
 const fulfillmentFields = {
   addressText: z
     .string()
@@ -142,8 +148,9 @@ const fulfillmentFields = {
     .min(1, "addressText no puede estar vacío")
     .max(300, "addressText no puede superar 300 caracteres")
     .optional(),
-  addressLat: z.coerce.number().min(-90).max(90).optional(),
-  addressLng: z.coerce.number().min(-180).max(180).optional(),
+  // Sin `nullable`, `z.coerce` convierte null en 0 y la orden queda en el Golfo de Guinea.
+  addressLat: z.coerce.number().min(-90).max(90).nullable().optional(),
+  addressLng: z.coerce.number().min(-180).max(180).nullable().optional(),
   addressDetails: z
     .string()
     .trim()
@@ -263,14 +270,7 @@ export const orderCreate = z
       .array(orderCreateItem)
       .min(1, "items no puede estar vacío")
       .optional(),
-    // Va acá y NO en `fulfillmentFields` a propósito: ese bloque lo comparte
-    // `orderReview`, y el vuelto es un dato que da el cliente al comprar, no algo
-    // que el panel corrija después.
-    cashChangeFor: z.coerce
-      .number({ invalid_type_error: "cashChangeFor debe ser un número" })
-      .positive("cashChangeFor debe ser mayor a 0")
-      .nullable()
-      .optional(),
+    cashChangeFor,
     ...fulfillmentFields,
   })
   .superRefine(checkFulfillmentConsistency)
@@ -290,6 +290,15 @@ const estimatedReady = z
 
 export const orderEstimatedReady = z.object({ estimatedReady });
 
+// Vía por la que entra la plata en una fila del libro de cobros. `GATEWAY`
+// (MercadoPago) no se acepta para cobrar por HTTP: esas filas las escribe el webhook,
+// nadie las carga a mano. Una devolución sí (ver `orderPaymentCreate`).
+const MANUAL_CHANNELS = ["CASH", "TRANSFER"];
+
+const paymentChannel = z.enum(MANUAL_CHANNELS, {
+  errorMap: () => ({ message: "channel debe ser CASH o TRANSFER" }),
+});
+
 export const orderStatus = z.object({
   status: z.enum(ORDER_STATUSES, {
     errorMap: () => ({
@@ -298,9 +307,14 @@ export const orderStatus = z.object({
   }),
   note: z.string().max(500, "La nota no puede superar 500 caracteres").optional(),
   estimatedReady: estimatedReady.optional(),
+  // Cómo pagó lo que faltaba, si no fue por la vía pactada.
+  channel: paymentChannel.optional(),
 }).refine((data) => data.estimatedReady === undefined || data.status === "PROCESSING", {
   message: "La fecha solo se manda al empezar a preparar el pedido",
   path: ["estimatedReady"],
+}).refine((data) => data.channel === undefined || data.status === "COMPLETED", {
+  message: "channel solo se manda al completar el pedido",
+  path: ["channel"],
 });
 
 // Revisión admin: corrección inline opcional de cantidades, y — sobre todo
@@ -361,6 +375,9 @@ export const orderReview = z
       .nonnegative("deliveryFee no puede ser negativo")
       .nullable()
       .optional(),
+    // Sin `checkCashChangeFor`: si se paga en efectivo puede depender del método que la
+    // orden ya tiene, así que lo valida el service.
+    cashChangeFor,
     ...fulfillmentFields,
   })
   .superRefine(checkFulfillmentConsistency);
@@ -374,15 +391,6 @@ export const orderDispatch = z.object({
     .number({ required_error: "courierId es requerido", invalid_type_error: "courierId debe ser un número" })
     .int("courierId debe ser un número entero")
     .positive("courierId inválido"),
-});
-
-// Vía por la que entra la plata en una fila del libro de cobros. `GATEWAY`
-// (MercadoPago) no se acepta para cobrar por HTTP: esas filas las escribe el webhook,
-// nadie las carga a mano. Una devolución sí (ver `orderPaymentCreate`).
-const MANUAL_CHANNELS = ["CASH", "TRANSFER"];
-
-const paymentChannel = z.enum(MANUAL_CHANNELS, {
-  errorMap: () => ({ message: "channel debe ser CASH o TRANSFER" }),
 });
 
 // «No estaba» (POST /orders/:id/delivery/failed). El motivo es opcional: en la

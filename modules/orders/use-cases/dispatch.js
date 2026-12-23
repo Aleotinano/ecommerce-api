@@ -78,6 +78,16 @@ export async function dispatchOrder({ tenantId, orderId, courierId, actorId = nu
   assertAccepted(order);
   assertCanProduce(order);
 
+  // Preparar es lo que descuenta el stock y deja el historial: asignar una Nueva la
+  // mandaba a la calle sin ninguna de las dos cosas.
+  if (order.status === "NEW") {
+    throw createError(
+      "Primero hay que preparar la orden",
+      "ORDER_NOT_IN_PRODUCTION",
+      409
+    );
+  }
+
   // Lo entregado ya no se reasigna: la plata la tiene quien lo entregó.
   assertDeliveryAction(order, "assign");
 

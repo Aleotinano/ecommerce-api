@@ -46,6 +46,8 @@ import {
  * @param {object}  tx                 cliente de transacción de Prisma
  * @param {number}  tenantId
  * @param {Array}   items              `[{ productId, variantId?, quantity, note?, comboSelection?, service? }]`
+ *   Con `purchased` (`{ price, originalPrice, quantity }`, la línea ya comprada que se
+ *   está corrigiendo) vale el precio de la compra y no el del catálogo.
  * @param {object}  [opts]
  * @param {boolean} [opts.checkStock]  si valida stock (carrito sí; bot a-pedido no)
  * @param {boolean} [opts.rejectPastServices] rechaza turnos vencidos: el checkout de
@@ -70,10 +72,15 @@ export async function priceItems(
   // fijo, no aplica). Se resuelve UNA vez para todo `items`, no por línea, así 2
   // líneas del mismo producto con distinta variante caen en el mismo balde.
   const qtyByProduct = new Map();
+  const purchasedQtyByProduct = new Map();
   for (const item of items) {
     const product = productMap.get(item.productId);
     if (product?.type !== "PRODUCTO") continue;
     qtyByProduct.set(item.productId, (qtyByProduct.get(item.productId) ?? 0) + item.quantity);
+    purchasedQtyByProduct.set(
+      item.productId,
+      (purchasedQtyByProduct.get(item.productId) ?? 0) + (item.purchased?.quantity ?? 0)
+    );
   }
   const discountTiersByProduct = qtyByProduct.size
     ? await getDiscountTiersByProduct(tx, tenantId, [...qtyByProduct.keys()])
@@ -142,7 +149,7 @@ export async function priceItems(
       }
     }
 
-    const price = getProductPrice(variant, product);
+    const price = item.purchased?.originalPrice ?? getProductPrice(variant, product);
     if (price == null) {
       const error = createError(
         "Producto o variante sin precio",
@@ -159,6 +166,13 @@ export async function priceItems(
       const tiers = discountTiersByProduct.get(item.productId);
       tier = tiers ? pickDiscountTier(tiers, qtyByProduct.get(item.productId)) : null;
       if (tier) finalPrice = applyDiscountTier(finalPrice, tier);
+    }
+    if (item.purchased) {
+      finalPrice = purchasedUnitPrice(item.purchased, {
+        recalculated: finalPrice,
+        before: purchasedQtyByProduct.get(item.productId),
+        now: qtyByProduct.get(item.productId),
+      });
     }
 
     let comboChildren;
@@ -187,8 +201,6 @@ export async function priceItems(
       variantId: variant?.id ?? null,
       quantity: item.quantity,
       price: finalPrice,
-      // Para mostrar el carrito con los mismos números que se cobran; la orden no los
-      // guarda (ver insertOrderItems).
       originalPrice: Number(price),
       discountTier: tier
         ? { minQty: tier.minQty, discountPercentage: tier.discountPercentage }
@@ -211,6 +223,16 @@ export async function priceItems(
     0
   );
   return { pricedItems, total };
+}
+
+/**
+ * Precio por unidad de una línea ya comprada, según cómo cambió la cantidad de ese
+ * producto en toda la orden. Los escalones son los actuales, así que solo se miran si la
+ * cantidad cambió, y llevar más nunca encarece la unidad.
+ */
+function purchasedUnitPrice({ price, originalPrice }, { recalculated, before, now }) {
+  if (originalPrice == null || now === before) return price;
+  return now > before ? Math.min(price, recalculated) : recalculated;
 }
 
 /**
@@ -269,6 +291,7 @@ export async function insertOrderItems(tx, orderId, pricedItems) {
         variantId,
         quantity,
         price,
+        originalPrice,
         note,
         serviceDate,
         serviceTime,
@@ -279,6 +302,7 @@ export async function insertOrderItems(tx, orderId, pricedItems) {
         variantId,
         quantity,
         price,
+        originalPrice,
         note,
         serviceDate,
         serviceTime,

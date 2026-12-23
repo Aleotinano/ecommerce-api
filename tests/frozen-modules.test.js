@@ -66,6 +66,39 @@ describe("caja y despacho congelados", () => {
     }
   });
 
+  it("una orden que quedó asignada a un cadete se completa desde el panel", async () => {
+    const courier = await prisma.courier.create({
+      data: { tenantId: acme.id, name: "Pau", phone: "5492645550001" },
+    });
+    const run = await prisma.deliveryRun.create({
+      data: { tenantId: acme.id, courierId: courier.id, departedAt: new Date() },
+    });
+    const asignada = await prisma.order.create({
+      data: {
+        tenantId: acme.id,
+        total: 1000,
+        origin: "ADMIN",
+        status: "READY",
+        paymentMethod: "CASH",
+        fulfillmentMethod: "DELIVERY",
+        addressText: "San Martín 123",
+        courierId: courier.id,
+        dispatchedAt: new Date(),
+        dispatchedById: acme.users[0].id,
+        deliveryRunId: run.id,
+        runPosition: 1,
+      },
+    });
+
+    const res = await request(app)
+      .patch(`/orders/${asignada.id}`)
+      .set("Cookie", adminCookie)
+      .send({ status: "COMPLETED" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.order).toMatchObject({ status: "COMPLETED", paymentStatus: "PAID_IN_FULL" });
+  });
+
   it("con la caja del tenant prendida, un cobro no exige turno abierto", async () => {
     const res = await request(app)
       .post(`/orders/${order.id}/payments`)

@@ -3,7 +3,7 @@ import request from "supertest";
 import prisma from "../shared/infra/prisma.js";
 import { app } from "../app.js";
 import { OrderModel } from "../modules/orders/orders.service.js";
-import { seedTenants, seedTenantConfig, cookieFor } from "./helpers.js";
+import { seedTenants, seedTenantConfig, cookieFor, markReady } from "./helpers.js";
 
 let acme;
 let shopco;
@@ -36,7 +36,7 @@ async function createCourier(overrides = {}) {
 }
 
 async function createOrder(overrides = {}) {
-  return OrderModel.create({
+  const order = await OrderModel.create({
     tenantId: acme.id,
     userId: acmeAdmin.id,
     items: [{ productId: acmeProductId, variantId: acmeVariant.id, quantity: 1 }],
@@ -47,6 +47,7 @@ async function createOrder(overrides = {}) {
     contactName: "Cliente de mostrador",
     ...overrides,
   });
+  return markReady(order);
 }
 
 // Se despacha por Prisma y no por `POST /orders/:id/dispatch` a propósito: este

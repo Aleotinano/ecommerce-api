@@ -137,7 +137,7 @@ la seña). La usan la rendición, el `collect` de cada orden, la hoja de ruta y 
 
 | Método | Ruta | Qué hace | Permiso |
 | --- | --- | --- | --- |
-| POST | `/orders/:id/dispatch` `{courierId}` | Asigna: entra a la vuelta por salir del cadete (la crea si no hay). A otro cadete = lo pasa a la vuelta por salir del nuevo y limpia el «no estaba» | `despacho` |
+| POST | `/orders/:id/dispatch` `{courierId}` | Asigna: entra a la vuelta por salir del cadete (la crea si no hay). A otro cadete = lo pasa a la vuelta por salir del nuevo y limpia el «no estaba». Una `NEW` da 409 `ORDER_NOT_IN_PRODUCTION`: primero se prepara | `despacho` |
 | POST | `/delivery-runs/:id/depart` | «Marcar que salió»: la vuelta entera | `despacho` |
 | POST | `/orders/:id/delivery/failed` `{reason?}` | «No estaba» | `despacho` |
 | POST | `/orders/:id/delivery/retry` | «Reintentar al final» | `despacho` |

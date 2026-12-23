@@ -10,6 +10,9 @@ import { createError } from "../../../shared/utils/error.js";
 import { roundMoney } from "../../../shared/domain/price.js";
 import { normalizeCustomerPhone } from "../../../shared/utils/phone.js";
 import { orderItemsInclude } from "../lib/query.js";
+import { lockOrders } from "../lib/delivery-runs.js";
+import { coordsFromMapsUrl } from "../lib/maps-url.js";
+import { derivePaymentStatus, MONEY_EPS, pendingByChannel } from "../lib/state.js";
 import { priceItems } from "../lib/pricing.js";
 import { serviceBookingOf } from "../../../shared/domain/service-booking.js";
 import { assertMethodEnabled } from "../lib/guards.js";
@@ -23,8 +26,8 @@ import {
  * Acción admin: marca la orden como REVISADA (procedencia validada por un
  * humano). Permite corrección inline de cantidades antes de validar: si llegan
  * `items`, se re-resuelve precio y total SERVER-SIDE (nunca se confía en el
- * precio/total del cliente) y, como la seña todavía no está confirmada, se
- * recalcula `depositAmount`. NO mueve `status` ni `paymentStatus`.
+ * precio/total del cliente) sobre el precio de la compra, no el actual del catálogo, y se recalcula `depositAmount`. NO mueve `status`;
+ * `paymentStatus` se vuelve a derivar del libro, porque el total pudo cambiar.
  *
  * @param {object} p
  * @param {number} p.tenantId
@@ -39,8 +42,10 @@ import {
  *                                  nacen sin esto): fulfillmentMethod,
  *                                  addressText/Lat/Lng/Details/MapsUrl,
  *                                  paymentMethod, paymentNote,
- *                                  cashAmount/transferAmount — todos
- *                                  opcionales, solo se tocan los que vienen.
+ *                                  cashAmount/transferAmount, cashChangeFor —
+ *                                  todos opcionales, solo se tocan los que
+ *                                  vienen y lo que dependía de ellos (ver
+ *                                  `dropStaleLocation` y `splitMixed`).
  */
 export async function reviewOrder({
   tenantId,
@@ -49,23 +54,6 @@ export async function reviewOrder({
   items = null,
   fulfillment = null,
 }) {
-  const order = await prisma.order.findFirst({
-    where: { id: orderId, tenantId },
-    include: { ...orderItemsInclude.include },
-  });
-
-  if (!order) {
-    throw createError("Orden no encontrada", "ORDER_NOT_FOUND", 404);
-  }
-
-  if (order.status !== "NEW") {
-    throw createError(
-      "Solo se puede revisar una orden nueva",
-      "ORDER_NOT_NEW",
-      409
-    );
-  }
-
   const hasEdits = Array.isArray(items) && items.length > 0;
 
   // Config del tenant, en una sola lectura: la característica telefónica (para
@@ -87,6 +75,27 @@ export async function reviewOrder({
   });
 
   const { order: reviewed, deliveryWarning } = await prisma.$transaction(async (tx) => {
+    // Bloqueada: un cobro que entre a la vez tiene que ver el total nuevo, y el
+    // `paymentStatus` de acá abajo, ese cobro.
+    await lockOrders(tx, tenantId, [orderId]);
+
+    const order = await tx.order.findFirst({
+      where: { id: orderId, tenantId },
+      include: { ...orderItemsInclude.include },
+    });
+
+    if (!order) {
+      throw createError("Orden no encontrada", "ORDER_NOT_FOUND", 404);
+    }
+
+    if (order.status !== "NEW") {
+      throw createError(
+        "Solo se puede revisar una orden nueva",
+        "ORDER_NOT_NEW",
+        409
+      );
+    }
+
     const data = { reviewedById, reviewedAt: new Date() };
     // Se declara fuera del bloque de `hasEdits` porque el `total` final se
     // arma más abajo, ya con el envío resuelto.
@@ -108,12 +117,15 @@ export async function reviewOrder({
         "paymentNote",
         "cashAmount",
         "transferAmount",
+        "cashChangeFor",
         "contactName",
       ]) {
         if (fulfillment[key] !== undefined) {
           data[key] = fulfillment[key];
         }
       }
+
+      dropStaleLocation(order, data);
 
       // El teléfono no entra por el whitelist de arriba: es el único campo del
       // bloque que se guarda transformado, no tal cual vino. Es la vía por la
@@ -164,6 +176,7 @@ export async function reviewOrder({
           productId: it.productId,
           variantId: it.variantId ?? undefined,
           quantity: edit ? edit.quantity : it.quantity,
+          purchased: it,
           // "note" in edit distingue "no la mandó" (mantener la actual) de
           // "la mandó en null" (borrarla).
           note: edit && "note" in edit ? edit.note : it.note,
@@ -221,7 +234,7 @@ export async function reviewOrder({
     // Mismo invariante que en `create`, sobre el estado RESULTANTE: el review
     // puede haber cambiado el método de pago, los montos y/o el total (si
     // corrigió cantidades), y las tres cosas tienen que cerrar entre sí.
-    const finalPaymentMethod = data.paymentMethod ?? order.paymentMethod;
+    let finalPaymentMethod = data.paymentMethod ?? order.paymentMethod;
     const finalFulfillmentMethod =
       data.fulfillmentMethod ?? order.fulfillmentMethod;
 
@@ -305,6 +318,11 @@ export async function reviewOrder({
       }
     }
 
+    if (finalPaymentMethod === "MIXED" && data.cashAmount == null && data.transferAmount == null) {
+      Object.assign(data, splitMixed(order, data.total ?? order.total));
+      finalPaymentMethod = data.paymentMethod ?? finalPaymentMethod;
+    }
+
     if (finalPaymentMethod === "MIXED") {
       const finalTotal = data.total ?? order.total;
       const finalCash = data.cashAmount ?? order.cashAmount;
@@ -335,6 +353,10 @@ export async function reviewOrder({
       if (order.transferAmount != null) data.transferAmount = null;
     }
 
+    const result = { ...order, ...data };
+    data.cashChangeFor = cashChangeFor(result, { typed: data.cashChangeFor });
+    data.paymentStatus = derivePaymentStatus(result);
+
     const updated = await tx.order.update({
       where: { id: orderId },
       data,
@@ -350,4 +372,82 @@ export async function reviewOrder({
   if (deliveryWarning) reviewed.deliveryWarning = deliveryWarning;
 
   return reviewed;
+}
+
+/**
+ * La ubicación (coordenadas y link de Maps) es de la dirección que tenía la orden. Si
+ * cambia una parte y las otras no vienen, las viejas se borran: el mapa y el WhatsApp
+ * del cadete las prefieren al texto y lo mandarían al lugar anterior.
+ */
+function dropStaleLocation(order, data) {
+  const sent = (key) => data[key] !== undefined;
+  const differs = (key) => sent(key) && data[key] !== order[key];
+
+  // Media coordenada no es una ubicación.
+  if (data.addressLat === null || data.addressLng === null) {
+    data.addressLat = null;
+    data.addressLng = null;
+  }
+
+  const coordsSent = sent("addressLat");
+  const newCoords =
+    data.addressLat != null && (differs("addressLat") || differs("addressLng"));
+  const newLink = data.addressMapsUrl != null && differs("addressMapsUrl");
+
+  if (!coordsSent && (newLink || differs("addressText"))) {
+    const coords = newLink ? coordsFromMapsUrl(data.addressMapsUrl) : null;
+    data.addressLat = coords?.lat ?? null;
+    data.addressLng = coords?.lng ?? null;
+  }
+
+  if (!sent("addressMapsUrl") && (newCoords || differs("addressText"))) {
+    data.addressMapsUrl = null;
+  }
+}
+
+/**
+ * El desglose de una mixta cuando nadie mandó uno nuevo. La transferencia se conserva
+ * porque el cliente pudo haberla hecho ya; la diferencia va al efectivo. Si no queda
+ * efectivo que cobrar, dejó de ser mixta.
+ */
+function splitMixed(order, total) {
+  if (order.transferAmount == null) return {};
+
+  const transferAmount = roundMoney(Math.min(Number(order.transferAmount), total));
+  const cashAmount = roundMoney(total - transferAmount);
+
+  return cashAmount > MONEY_EPS
+    ? { cashAmount, transferAmount }
+    : { paymentMethod: "TRANSFER", cashAmount: null, transferAmount: null };
+}
+
+/**
+ * Con cuánto paga, contra el efectivo que falta en la orden ya corregida. Lo que se
+ * escribió en esta revisión se valida; lo que venía de antes y ya no sirve se borra,
+ * para no frenar una corrección de cantidades por un dato que nadie tocó.
+ */
+function cashChangeFor(order, { typed }) {
+  const amount = order.cashChangeFor;
+  if (amount == null) return null;
+
+  if (!["CASH", "MIXED"].includes(order.paymentMethod)) {
+    if (typed == null) return null;
+    throw createError(
+      "«Con cuánto paga» solo aplica cuando se paga en efectivo",
+      "CASH_CHANGE_NOT_APPLICABLE",
+      400
+    );
+  }
+
+  const expected = pendingByChannel(order).CASH;
+  if (roundMoney(amount) >= expected) return amount;
+  if (typed == null) return null;
+
+  const error = createError(
+    "El monto con el que abona no alcanza a cubrir la parte en efectivo",
+    "CASH_CHANGE_TOO_LOW",
+    400
+  );
+  error.details = { esperado: expected, abonaCon: roundMoney(amount) };
+  throw error;
 }

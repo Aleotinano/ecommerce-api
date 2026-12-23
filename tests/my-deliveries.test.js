@@ -4,7 +4,7 @@ import prisma from "../shared/infra/prisma.js";
 import { app } from "../app.js";
 import { hashPassword } from "../shared/utils/password.js";
 import { OrderModel } from "../modules/orders/orders.service.js";
-import { seedTenants, seedTenantConfig, cookieFor } from "./helpers.js";
+import { seedTenants, seedTenantConfig, cookieFor, markReady } from "./helpers.js";
 
 // «Mis envíos»: lo que el repartidor logueado ve y hace. Lo que más importa acá es
 // el aislamiento: un cadete no ve ni toca lo de otro, ni lo de otro tenant, y
@@ -51,8 +51,8 @@ const como = (user) => (method, url, body) => {
 let comoPau;
 let comoCris;
 
-function crearOrden(overrides = {}) {
-  return OrderModel.create({
+async function crearOrden(overrides = {}) {
+  const order = await OrderModel.create({
     tenantId: acme.id,
     userId: admin.id,
     items: [{ productId: variant.productId, variantId: variant.id, quantity: 1 }],
@@ -63,6 +63,7 @@ function crearOrden(overrides = {}) {
     contactName: "Cliente de mostrador",
     ...overrides,
   });
+  return markReady(order);
 }
 
 /** Asignada por el panel: queda en la vuelta «por salir» del cadete. */
@@ -116,7 +117,7 @@ beforeAll(async () => {
   });
   const shopcoAdmin = shopco.users.find((u) => u.role === "ADMIN");
   const shopcoVariant = await prisma.productVariant.findFirst({ where: { tenantId: shopco.id } });
-  shopcoOrder = await OrderModel.create({
+  shopcoOrder = await markReady(await OrderModel.create({
     tenantId: shopco.id,
     userId: shopcoAdmin.id,
     items: [{ productId: shopcoVariant.productId, variantId: shopcoVariant.id, quantity: 1 }],
@@ -125,7 +126,7 @@ beforeAll(async () => {
     addressText: "San Martín 100",
     paymentMethod: "CASH",
     contactName: "Cliente ShopCo",
-  });
+  }));
   const shopcoCookie = cookieFor(shopcoAdmin);
   const dispatched = await request(app)
     .post(`/orders/${shopcoOrder.id}/dispatch`)

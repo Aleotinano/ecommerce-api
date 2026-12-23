@@ -260,14 +260,17 @@ describe("confirmDeposit", () => {
     ).rejects.toMatchObject({ code: "DEPOSIT_NOT_REQUIRED" });
   });
 
-  it("no pisa un pago ya APPROVED (no es PENDING) → DEPOSIT_NOT_CONFIRMABLE", async () => {
+  it("no pisa un pago ya APPROVED → DEPOSIT_NOT_CONFIRMABLE", async () => {
     const order = await OrderModel.createDraft({
       tenantId: acme.id,
       items: [{ productId: acmeProductId, variantId: acmeVariant.id, quantity: 1 }],
     });
-    await prisma.order.update({
-      where: { id: order.id },
-      data: { paymentStatus: "APPROVED" },
+    await OrderModel.registerPayment({
+      tenantId: acme.id,
+      orderId: order.id,
+      kind: "PAYMENT",
+      channel: "GATEWAY",
+      amount: order.total,
     });
 
     await expect(

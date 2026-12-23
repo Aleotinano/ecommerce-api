@@ -11,7 +11,8 @@ lado: backend
 > Lo del bloque de abajo sobre el despacho quedó viejo. Asignar mete el pedido en una **vuelta** del
 > cadete; entregar solo sella `deliveredAt` (y baja el stock); la orden se completa —cobro al libro y
 > a la caja— cuando el cadete **rinde**. `PATCH /orders/:id` a `COMPLETED` sobre una orden en una
-> vuelta es 409 `ORDER_IN_DELIVERY_RUN`, y cancelar una entregada es 409 `ORDER_ALREADY_DELIVERED`.
+> vuelta es 409 `ORDER_IN_DELIVERY_RUN` (salvo con `CASH_DELIVERY_MODULES` apagado, donde no hay
+> rendición posible y se completa desde el panel), y cancelar una entregada es 409 `ORDER_ALREADY_DELIVERED`.
 > El cuerpo de `updateOrderStatus` que completa vive ahora en `internal/complete.js`
 > (`completeOrderInTx`), para que la rendición complete varias en una sola transacción. Todo en
 > [[Despacho]].
@@ -358,6 +359,10 @@ consumen por igual el servicio y el controller. Enum: `prisma/schema.prisma`
 - **El saldo por transferencia no se cobra solo (2026-12-09):** `COMPLETED` rebota con 409
   `TRANSFER_NOT_CONFIRMED` si falta transferencia por confirmar (típico con seña). Lo que falta en
   efectivo sí se registra al completar.
+- **`channel` al completar (2026-12-22):** `PATCH { status: "COMPLETED", channel: "CASH"|"TRANSFER" }`
+  dice por dónde entró **todo** lo que faltaba (también en `MIXED`) y lo cobra en la misma transacción.
+  Es la salida de una orden de Mercado Pago impaga, y de quien pactó transferencia y pagó en efectivo.
+  Lo que se cobra ahí cuenta como cobrado para los guards de plata.
 
 > [!important] Entregar es cobrar (2026-07-29)
 > Al pasar a `COMPLETED`, `updateOrderStatus` registra en el libro **lo que falte** para llegar al
@@ -456,20 +461,25 @@ entrega/pago). **No vende combos**: la tool `createDraftOrder` rechaza explícit
 (`ORDER_NOT_NEW` si no). Permite **corrección inline de cantidades/notas**: si llegan `items`
 (`[{ id, quantity, note? }]`, `id` es el `OrderItem.id` — no `variantId`, porque una orden puede
 tener dos filas del mismo producto con notas distintas), re-resuelve precio y `total`
-**server-side** y, si la orden lleva seña, recalcula `depositAmount`. Para una línea de combo, la
+**server-side** y, si la orden lleva seña, recalcula `depositAmount`. Vale el **precio de la compra**
+(`OrderItem.originalPrice`, sin el descuento por cantidad), no el actual del catálogo; si cambió la
+cantidad del producto, la promo se recalcula con los escalones actuales, sin que llevar más encarezca
+la unidad (2026-12-23). Para una línea de combo, la
 `comboSelection` se reconstruye a partir de sus `childItems` actuales; v1 solo permite reescalar
 cantidades vía review, no agregar/quitar componentes del combo. **También acepta, opcionalmente,
 `fulfillment`** (`fulfillmentMethod`, `addressText/Lat/Lng/Details`, `paymentMethod`, `paymentNote`)
-— es el mecanismo pensado para que un admin **complete** estos datos en una orden BOT (que nace sin
-ellos) al revisarla; solo se tocan las claves que vienen (`undefined` no pisa lo existente). No
-mueve `paymentStatus` ni `status`. **No es un paso obligatorio** (2026-12-02): es la herramienta
+y `cashChangeFor` — es el mecanismo pensado para que un admin **complete** estos datos en una orden BOT (que nace sin
+ellos) al revisarla; solo se tocan las claves que vienen (`undefined` no pisa lo existente) y lo que
+dependía de ellas: si cambia la dirección se borran las coordenadas y el link de Maps que no vengan
+nuevos, y si «con cuánto paga» ya no alcanza o no hay efectivo, se borra. No mueve `status`;
+`paymentStatus` se vuelve a derivar del libro, porque el total pudo cambiar (2026-12-22). **No es un paso obligatorio** (2026-12-02): es la herramienta
 para corregir mientras la orden está en `NEW`; si se usa, la deja aceptada (ver "Aceptación").
 
 **Confirmación de la seña (`confirmDeposit` → `POST /:id/confirm-deposit`).** El
 dueño verifica la transferencia "a ojo" y confirma: mueve `paymentStatus → DEPOSIT_PAID` y sella
 `depositConfirmedById`/`At`. No mueve `status`. Solo opera si `requiresDeposit`
-(`DEPOSIT_NOT_REQUIRED`) y `paymentStatus === "PENDING"` (`DEPOSIT_NOT_CONFIRMABLE`), para no pisar
-un `APPROVED`/`PAID_IN_FULL` escrito por el webhook de [[MercadoPago]]. Es **independiente** de
+(`DEPOSIT_NOT_REQUIRED`) y lo cobrado todavía no la cubre (`DEPOSIT_NOT_CONFIRMABLE`): una seña
+cobrada en parte se completa por acá. Es **independiente** de
 `reviewOrder` (la seña suele confirmarse días después).
 
 **Confirmación de la transferencia (`confirmTransfer` → `POST /:id/confirm-transfer`,
@@ -477,7 +487,8 @@ un `APPROVED`/`PAID_IN_FULL` escrito por el webhook de [[MercadoPago]]. Es **ind
 asistente revisa a mano que la transferencia llegó y confirma, sellando
 `transferConfirmedById`/`At`. No mueve `paymentStatus` — es un eje independiente de la seña y de
 [[MercadoPago]] — ni `status`. Rechaza con `TRANSFER_NOT_APPLICABLE` si el
-`paymentMethod` de la orden es `CASH`, y con `TRANSFER_ALREADY_CONFIRMED` si ya estaba confirmada.
+`paymentMethod` de la orden es `CASH`, y con `TRANSFER_ALREADY_CONFIRMED` si ya estaba confirmada **y no
+falta nada por esa vía**: si entró una parte, o el total subió, se confirma el resto.
 El software **no gestiona el dinero**: no hay verificación automática, solo el sello de quién/cuándo
 revisó. Desde 2026-07-30 puede además quedar el **comprobante** de lo que se miró, adjunto en el
 mismo request o enlazado por `receiptIds` (ver "Comprobantes de transferencia") — sigue sin haber
@@ -496,9 +507,9 @@ verificación: el archivo es evidencia, no prueba.
 webhook de [[MercadoPago]] para los tenants que cobran en efectivo o por transferencia: hasta acá
 **`PAID_IN_FULL` no lo escribía ningún flujo de runtime** (solo los seeds), así que en una tienda sin
 MercadoPago el `paymentStatus` se quedaba en `PENDING` para siempre — incluso en órdenes entregadas —
-y la columna "Pago" del panel mentía. Solo opera desde `PENDING` o `DEPOSIT_PAID` (una orden con seña
-cierra el saldo por acá), nunca pisando un `APPROVED`/`REJECTED`/`REFUNDED` de MercadoPago
-(`PAYMENT_NOT_CONFIRMABLE`), y rechaza órdenes canceladas (`ORDER_ALREADY_CANCELLED`). No mueve
+y la columna "Pago" del panel mentía. Decide por lo que falta según el libro, no por `paymentStatus`
+(`PAYMENT_NOT_CONFIRMABLE` si no falta nada): una orden devuelta entera, o una pagada cuyo total
+subió, se vuelve a cobrar. Rechaza órdenes canceladas (`ORDER_ALREADY_CANCELLED`). No mueve
 `status` por sí misma. Igual que las otras dos confirmaciones, el software no verifica que la plata
 haya entrado: solo registra que un humano la dio por cobrada.
 
@@ -596,7 +607,9 @@ Ahora cada cobro es **una fila** de `OrderPayment`, con vía y monto.
    | sin cobros | `PENDING` |
 3. **Se cobra el remanente, nunca el total de nuevo.** `pendingByChannel` resta lo ya registrado de
    lo esperado por cada vía. Es lo que hace que `confirmPayment` sobre una orden con seña anote el
-   saldo, y sobre una `MIXED` con la transferencia ya cobrada, solo la parte en efectivo.
+   saldo, y sobre una `MIXED` con la transferencia ya cobrada, solo la parte en efectivo. Las dos vías
+   juntas nunca suman más que `pending`: si algo entró por una vía distinta a la pactada, la otra ya no
+   se debe entera.
 4. **La vía no se adivina.** Se deriva del `paymentMethod` cuando no hay ambigüedad; con `MIXED` —o
    con una orden que todavía no tiene método definido, el estado normal de un pedido del bot sin
    revisar— hay que declararla, o sale `PAYMENT_CHANNEL_REQUIRED` (400). Adivinar es lo que después
@@ -620,12 +633,13 @@ Los tres endpoints siguen existiendo, con sus mismos guards y sellos; lo que cam
 
 | Acción | Qué anota |
 |---|---|
-| `confirmDeposit` | una fila `DEPOSIT` por `depositAmount`. Acepta `channel`; obligatorio si es `MIXED` o la orden no tiene método de pago |
+| `confirmDeposit` | una fila `DEPOSIT` por lo que falte de `depositAmount`. Acepta `channel`; obligatorio si es `MIXED` o la orden no tiene método de pago |
 | `confirmTransfer` | una fila `PAYMENT`/`TRANSFER` por **lo que falte** por esa vía. Acepta `amount` para declarar lo que realmente entró — quien confirma está mirando el extracto bancario, el software no |
 | `confirmPayment` | las filas que falten para llegar al total, **una por vía**. Acepta `channel`: en una orden `MIXED` cobra SOLO esa vía (el botón "Confirmar" que el panel tiene abajo de cada método); en el resto es la vía para las órdenes sin método definido |
 
-Todo pasa por `applyPayments`, que en **una sola transacción** anota las filas, recalcula
-`paymentStatus`. No existe el estado intermedio "cobré pero no lo
+Todo pasa por `applyPayments`, que en **una sola transacción** bloquea la orden, la relee, decide
+cuánto falta, anota las filas y recalcula `paymentStatus`. Decidirlo antes del bloqueo dejaba que dos
+confirmaciones simultáneas anotaran dos cobros. No existe el estado intermedio "cobré pero no lo
 registré".
 
 ### Lo que el libro habilita
@@ -773,9 +787,9 @@ historial → vaciado del carrito.
 El **desglose mixto se valida contra el total del server**, nunca contra uno que mande el cliente:
 Zod solo garantiza que los dos montos estén y sean > 0 (no conoce el total). La suma se compara con
 `roundMoney` y falla con `PAYMENT_AMOUNTS_MISMATCH` (400), que hace rollback de todo — el carrito
-sobrevive intacto. `reviewOrder` revalida el mismo invariante sobre el estado **resultante**: si el
-admin corrige cantidades y el total cambia, el desglose viejo ya no cierra y hay que mandar los
-montos nuevos en el mismo review. Al salir de `MIXED` el desglose se limpia solo.
+sobrevive intacto. `reviewOrder` valida lo mismo si el desglose viene; si no viene y el total cambió,
+conserva la transferencia (con tope en el total) y manda la diferencia al efectivo. Si no queda
+efectivo que cobrar, la orden pasa a `TRANSFER`. Al salir de `MIXED` el desglose se limpia solo.
 
 **Deep-link de WhatsApp** (`lib/whatsapp-link.js`, módulo puro sin red ni DB — mismo espíritu que
 `buildOrderStatusEmail` en [[Mailer]]). El 201 trae:
@@ -940,7 +954,7 @@ turnos no hay cierre, y el tablero se comporta exactamente como antes de esta fe
 | GET | `/all` | Lista **todas** las órdenes del tenant (filtro `search` por usuario/producto). **Sin las archivadas** (ver "Archivado"). Cada fila trae `statusChangedAt` (2026-08-24, ver abajo) | `ADMIN` / `STAFF` |
 | GET | `/counts` | Cuántas órdenes hay **por estado** (`{ counts: { NEW: 3, … } }`), con todos los códigos presentes aunque estén en cero. Respeta el mismo `search` que `/all` — comparten el `where` (`buildAdminOrdersWhere`). Son los encabezados del tablero del admin, que pagina por columna y por lo tanto no puede sacar el total contando lo que trajo (2026-07-31). Cuenta **sin las archivadas**, igual que `/all`, y de paso hace rodar el turno de caja (2026-08-01, ver "Archivado"). Declarada **antes** de `/:id`, si no se la come la ruta de detalle | `ADMIN` / `STAFF` |
 | GET | `/:id` | Detalle de una orden con `timeline` de estados. `ADMIN`/`STAFF` ven **cualquier orden del tenant** (`getOrderById`, incluidas las BOT con `userId: null`); el resto solo la propia (`getUserOrderById`) — rama por rol en `controllers/orders.js:getById` | Usuario autenticado |
-| PATCH | `/:id` | Cambia el `status` (con `note` opcional). Solo hacia adelante; `READY` incluido | `ADMIN` / `STAFF` |
+| PATCH | `/:id` | Cambia el `status` (con `note` opcional). Solo hacia adelante; `READY` incluido. Con `COMPLETED` acepta `channel` | `ADMIN` / `STAFF` |
 | POST | `/:id/review` | Marca un pedido (BOT) como revisado; corrección inline opcional de cantidades, y opcionalmente completa/corrige entrega y pago (`orderReview`) | `ADMIN` / `STAFF` |
 | POST | `/:id/confirm-deposit` | Confirma la seña → `paymentStatus = DEPOSIT_PAID` (`orderConfirmDeposit`) | `ADMIN` / `STAFF` |
 | POST | `/:id/confirm-transfer` | Confirma que la transferencia llegó → sella `transferConfirmedById`/`At` (`orderConfirmTransfer`, 2026-07-23). Desde 2026-07-30 acepta **multipart** con el comprobante en el campo `receipt` (y/o `receiptIds` de los ya cargados): se enlazan a la fila del libro que genera. Con JSON puro funciona igual que antes | `ADMIN` / `STAFF` |

@@ -4,7 +4,7 @@ import prisma from "../shared/infra/prisma.js";
 import { app } from "../app.js";
 import { OrderModel } from "../modules/orders/orders.service.js";
 import { CartModel } from "../modules/cart/cart.service.js";
-import { seedTenants, seedTenantConfig, cookieFor } from "./helpers.js";
+import { seedTenants, seedTenantConfig, cookieFor, markReady } from "./helpers.js";
 
 let acme;
 let acmeAdmin;
@@ -27,7 +27,11 @@ async function createCourier(overrides = {}) {
 // Orden de mostrador DELIVERY lista para producir: ADMIN nace ya "revisada",
 // CASH no exige confirmar transferencia. Es el caso simple para probar el
 // despacho en sí sin arrastrar el resto de los guards de `assertCanProduce`.
-async function createDispatchableOrder(overrides = {}) {
+async function createDispatchableOrder(overrides) {
+  return markReady(await createCounterOrder(overrides));
+}
+
+async function createCounterOrder(overrides = {}) {
   return OrderModel.create({
     tenantId: acme.id,
     userId: acmeAdmin.id,
@@ -85,6 +89,28 @@ describe("POST /orders/:id/dispatch — asignar repartidor", () => {
     // El despacho NO es un cambio de estado.
     const fresh = await prisma.order.findUnique({ where: { id: order.id } });
     expect(fresh.status).toBe(order.status);
+  });
+
+  it("una orden Nueva no se asigna: primero hay que prepararla", async () => {
+    const order = await createCounterOrder();
+    const courier = await createCourier({ phone: "5492644121212" });
+    const dispatch = () =>
+      request(app)
+        .post(`/orders/${order.id}/dispatch`)
+        .set("Cookie", cookieFor(acmeAdmin))
+        .send({ courierId: courier.id });
+
+    const res = await dispatch();
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("ORDER_NOT_IN_PRODUCTION");
+
+    await OrderModel.updateOrderStatus({
+      tenantId: acme.id,
+      orderId: order.id,
+      status: "PROCESSING",
+      changedById: acmeAdmin.id,
+    });
+    expect((await dispatch()).status).toBe(200);
   });
 
   it("el mensaje dice cuánto cobrar en una orden CASH", async () => {

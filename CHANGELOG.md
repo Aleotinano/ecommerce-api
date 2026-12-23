@@ -59,9 +59,24 @@ corrigen a mano: el borrador sale de los commits.
 - **Cobro online con interruptor**: `mercadoPagoCheckoutEnabled` en la config, editable por el
   comercio. Conectar la cuenta ya no alcanza para que la tienda ofrezca Mercado Pago; quien ya
   tenía una conectada queda activado por la migración.
+- **Cómo pagó, al completar**: `PATCH /orders/:id` con `status: "COMPLETED"` acepta `channel`
+  (`CASH` o `TRANSFER`) y registra por ahí todo lo que faltaba. Destraba las de Mercado Pago sin pagar.
+- **Revisión de órdenes**: `POST /orders/:id/review` acepta `cashChangeFor` (`null` lo borra; `400
+  CASH_CHANGE_TOO_LOW` o `CASH_CHANGE_NOT_APPLICABLE`) y devuelve `image` en cada producto.
 
 ### Arreglos
 
+- **Cobros**: dos confirmaciones a la vez ya no anotan dos cobros. Se puede cobrar la diferencia si
+  sube el total, completar una transferencia o una seña cobradas en parte, y volver a cobrar después de
+  una devolución total. `pendingByChannel` nunca suma más que `pending`.
+- **Corregir la dirección** borra las coordenadas y el link de Maps viejos, y `null` en las coordenadas
+  es «sin ubicación» en vez de 0,0.
+- **Pago mixto**: si el total cambia y no viene un desglose nuevo, la diferencia va al efectivo. Sin
+  efectivo que cobrar, la orden pasa a transferencia.
+- **Precio al corregir cantidades**: vale el de la compra, no el actual del catálogo. La promo por
+  cantidad se recalcula: si baja del mínimo se pierde, y si llega se aplica.
+- **Reparto**: con Despacho apagado, una orden que quedó con cadete se completa desde el panel. Asignar
+  una orden Nueva da `409 ORDER_NOT_IN_PRODUCTION`.
 - **Vencimiento de pedidos**: no vence un pedido que ya tiene un comprobante cargado, y las horas
   no corren los días que el comercio no trabaja (`workDays`). El link de Mercado Pago usa la misma cuenta.
 - **Envíos de WhatsApp**: el número de prueba de Meta ya le contesta a los móviles argentinos, que
@@ -79,6 +94,8 @@ corrigen a mano: el borrador sale de los commits.
 
 ### Deploy
 
+- Precio de la compra: correr la migración `20261223120000_order_item_original_price` y regenerar el
+  cliente de Prisma. Las órdenes anteriores conservan el precio que tenían, promo incluida.
 - Tiempos de producción: correr la migración `20261215200000_prep_time` y regenerar el cliente de
   Prisma, y borrar las claves `t<tenantId>:config` de Redis al terminar. Va antes que el panel y la
   tienda.

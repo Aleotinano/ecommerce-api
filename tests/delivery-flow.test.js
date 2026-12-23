@@ -4,7 +4,7 @@ import prisma from "../shared/infra/prisma.js";
 import { app } from "../app.js";
 import { OrderModel } from "../modules/orders/orders.service.js";
 import { CashRegisterModel } from "../modules/_frozen/cash-register/index.js";
-import { seedTenants, seedTenantConfig, cookieFor } from "./helpers.js";
+import { seedTenants, seedTenantConfig, cookieFor, markReady } from "./helpers.js";
 
 // El despacho por vueltas de punta a punta, por HTTP: asignar, salir, lo que pasa
 // en la puerta y la rendición. Lo que se prueba acá es lo que el mockup pide que
@@ -27,8 +27,8 @@ function api(method, url, body) {
 
 // Orden de mostrador DELIVERY lista para producir: ADMIN nace revisada y CASH no
 // exige confirmar transferencia.
-function crearOrden(overrides = {}) {
-  return OrderModel.create({
+async function crearOrden(overrides = {}) {
+  const order = await OrderModel.create({
     tenantId: acme.id,
     userId: admin.id,
     items: [{ productId: variant.productId, variantId: variant.id, quantity: 1 }],
@@ -39,6 +39,7 @@ function crearOrden(overrides = {}) {
     contactName: "Cliente de mostrador",
     ...overrides,
   });
+  return markReady(order);
 }
 
 const asignar = (orderId, courierId) =>
