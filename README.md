@@ -64,7 +64,7 @@ sequenceDiagram
   S->>S: resolveCartOwner (cookie guestId si no hay sesión)
   S->>DB: Cart + CartItem (valida producto/variante/stock del tenant)
   C->>S: POST /store/orders {nombre, teléfono, entrega, pago}
-  S->>DB: tx: priceItems -> Order NEW (origin STORE) + OrderItem + historial; vacía el carrito
+  S->>DB: tx: priceItems -> Order NEW (origin STORE) + OrderItem + historial, y vacía el carrito
   S-->>C: orden + tracking.token + link de WhatsApp
   C-->>A: (manda el pedido por WhatsApp)
   A->>P: GET /orders/all (cookie access_token)
