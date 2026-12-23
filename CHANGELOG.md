@@ -88,6 +88,8 @@ corrigen a mano: el borrador sale de los commits.
 - **Búsqueda del bot**: si ningún producto se llama como lo pidió el cliente, busca por
   categoría («cookies» encuentra lo que hay en «Cookies Clásicas»).
 - **Arranque**: si el puerto está ocupado, la API corta con error en vez de decir que levantó.
+- **Subida de imágenes**: si Cloudinary falla, la API responde un mensaje entendible y sin datos internos
+  (`503 UPLOAD_FAILED`, o `400 UPLOAD_FILE_REJECTED` si el problema es el archivo).
 - **Emails de verificación**: los links van a las páginas que existen,
   `APP_URL/verify-email` en el panel y `STORE_APP_URL/me/verify-email` en la tienda.
 - **Mercado Pago**: después de pagar, el comprador vuelve al seguimiento de su pedido

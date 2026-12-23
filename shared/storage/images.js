@@ -16,6 +16,7 @@ import cloudinary, {
   isEnvAccount,
   platformAccountConfigured,
 } from "./credentials.js";
+import { uploadError } from "./upload-error.js";
 
 export async function removeLocalFile(filePath) {
   if (!filePath) return;
@@ -29,7 +30,10 @@ export async function removeLocalFile(filePath) {
   }
 }
 
-export async function uploadImageToCloudinary(filePath, { tenantId, entity }) {
+export async function uploadImageToCloudinary(
+  filePath,
+  { tenantId, entity, isOptional = true }
+) {
   const credentials = await credentialsFor(tenantId);
 
   try {
@@ -48,6 +52,15 @@ export async function uploadImageToCloudinary(filePath, { tenantId, entity }) {
       img: result.secure_url,
       imgPublicId: result.public_id,
     };
+  } catch (err) {
+    throw uploadError(err, {
+      tenantId,
+      cloudName: credentials.cloud_name,
+      message: isOptional
+        ? "No pudimos subir la imagen. Probá de nuevo más tarde o guardá sin imagen."
+        : "No pudimos subir la imagen. Probá de nuevo más tarde.",
+      rejectedMessage: "No pudimos usar esa imagen. Probá con otra.",
+    });
   } finally {
     await removeLocalFile(filePath);
   }

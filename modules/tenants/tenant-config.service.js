@@ -328,6 +328,7 @@ export const TenantConfigModel = {
     const uploadedImage = await uploadImageToCloudinary(filePath, {
       tenantId,
       entity: "tenant-logos",
+      isOptional: false,
     });
 
     const currentConfig = await prisma.tenantConfig.findUnique({

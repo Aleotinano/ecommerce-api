@@ -258,6 +258,50 @@ describe("credentialsFor", () => {
     expect(uploadMock).not.toHaveBeenCalled();
   });
 
+  it("si Cloudinary rechaza la clave, el mensaje no muestra el motivo interno", async () => {
+    await cargarCredenciales(acme.id, {
+      cloudName: CUENTA_PROPIA.cloudName,
+      apiKey: encryptSecret(CUENTA_PROPIA.apiKey),
+      apiSecret: encryptSecret(CUENTA_PROPIA.apiSecret),
+    });
+    uploadMock.mockRejectedValueOnce({
+      message: "Invalid api_key 918913552681386",
+      name: "Error",
+      http_code: 401,
+    });
+
+    await expect(
+      uploadImageToCloudinary("/tmp/no-existe.jpg", {
+        tenantId: acme.id,
+        entity: "productos",
+      })
+    ).rejects.toMatchObject({
+      code: "UPLOAD_FAILED",
+      statusCode: 503,
+      message:
+        "No pudimos subir la imagen. Probá de nuevo más tarde o guardá sin imagen.",
+    });
+  });
+
+  it("si lo que está mal es el archivo, lo dice", async () => {
+    await cargarCredenciales(acme.id, {
+      cloudName: CUENTA_PROPIA.cloudName,
+      apiKey: encryptSecret(CUENTA_PROPIA.apiKey),
+      apiSecret: encryptSecret(CUENTA_PROPIA.apiSecret),
+    });
+    uploadMock.mockRejectedValueOnce({
+      message: "Invalid image file",
+      http_code: 400,
+    });
+
+    await expect(
+      uploadImageToCloudinary("/tmp/no-existe.jpg", {
+        tenantId: acme.id,
+        entity: "productos",
+      })
+    ).rejects.toMatchObject({ code: "UPLOAD_FILE_REJECTED", statusCode: 400 });
+  });
+
   it("cambiar las credenciales invalida la cache", async () => {
     await cargarCredenciales(acme.id, {
       cloudName: "cuenta-vieja",
