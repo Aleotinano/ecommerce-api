@@ -86,14 +86,13 @@ const PROBES = {
   estadisticas: () => ["get", "/stats/dashboard"],
   configuracion: () => ["put", "/delivery/tiers", {}],
   equipo: () => ["patch", "/staff/999999", { role: "STAFF" }],
-  "comprobantes:borrar": () => ["delete", "/orders/999999/receipts/1"],
   // El repartidor de la matriz no tiene ficha ligada: pasar el guard termina en
   // 409 COURIER_NOT_LINKED, que es justamente «pasó».
   "mis-envios": () => ["get", "/me/deliveries"],
 };
 
 const MATRIX = {
-  ADMIN: ["catalogo", "ordenes", "despacho", "repartidores", "caja", "caja:configurar", "estadisticas", "configuracion", "equipo", "comprobantes:borrar"],
+  ADMIN: ["catalogo", "ordenes", "despacho", "repartidores", "caja", "caja:configurar", "estadisticas", "configuracion", "equipo"],
   STAFF: ["catalogo", "ordenes", "despacho", "repartidores", "caja", "estadisticas"],
   CASHIER: ["ordenes", "caja"],
   COURIER: ["mis-envios"],

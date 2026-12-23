@@ -78,7 +78,6 @@ Sin uso en ningún lado, ni en tests:
 |---|---|
 | `childLogger` | `shared/infra/logger.js:34` |
 | `getTenantAccount` | `modules/payments/movements/use-cases/import.js:32` |
-| `toPublicReceipt` | `modules/orders/order-receipts.service.js:229` |
 | `toPublicStatus` | `modules/orders/lib/statuses.js:148` |
 | `assertPanelEmailAvailable` | `modules/staff/staff.service.js:27` |
 | `generateSkuSequential` | `modules/catalog/products/lib/sku.js:39` |

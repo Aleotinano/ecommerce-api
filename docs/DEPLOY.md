@@ -647,7 +647,7 @@ docker compose -f docker-compose.prod.yml exec backend node prisma/demo/index.js
 son públicas, el panel le rechaza con `403 DEMO_READ_ONLY`:
 - escribir en Equipo y en Configuración (incluye credenciales, logo, costos de envío
   y atributos);
-- subir archivos: fotos de productos y categorías, logo y comprobantes.
+- subir archivos: fotos de productos y categorías, y logo.
 
 Pedidos, catálogo (sin fotos nuevas) y la tienda andan normal. El guard está en
 `modules/auth/permission.middleware.js` y `shared/middleware/upload.js`.
@@ -771,7 +771,7 @@ Los pedidos de la tienda que nadie acepta se cancelan solos pasado el
 vencimiento del tenant (`TenantConfig.orderExpiryHours`, 24 h por defecto, editable
 desde el panel). Las horas no corren los
 días que el comercio no trabaja (`TenantConfig.workDays`). No se tocan los que ya tienen algún
-cobro anotado o un comprobante cargado. Va en el mismo
+cobro anotado. Va en el mismo
 crontab, cada 15 minutos:
 
 ```cron

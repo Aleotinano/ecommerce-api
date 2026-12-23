@@ -132,11 +132,6 @@ export const orderItemsInclude = {
     // estimar desde los sellos. Son pocas filas por orden — el costo es marginal
     // al lado de tener que recordar incluirlo en cada query.
     payments: { orderBy: { confirmedAt: "asc" } },
-    // Solo el CONTEO de comprobantes vivos, no las filas: alcanza para que el
-    // motor diga "hay 2 comprobantes sin revisar" en el blocker de transferencia, y
-    // las filas (con su URL firmada, que hay que emitir de nuevo cada vez) solo se
-    // traen cuando alguien pide el detalle. Ver modules/orders/order-receipts.service.js.
-    _count: { select: { receipts: { where: { deletedAt: null } } } },
     // Sin la vuelta no se sabe si el pedido salió, y `deliveryStateOf` falla en vez
     // de adivinar. Va en el include compartido por el mismo motivo que el libro:
     // el estado de reparto viaja en toda respuesta de orden, incluida la del cliente.

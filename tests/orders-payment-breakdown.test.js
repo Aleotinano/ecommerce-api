@@ -9,7 +9,7 @@ const { seedTenants, seedTenantConfig, loginAs } = await import("./helpers.js");
 // El bloque de cobro de la card del panel:
 //
 //   Falta cobrar                            $28.300 de $28.300
-//   ├ Transferencia  $18.000   [comprobante] [Confirmar]
+//   ├ Transferencia  $18.000   [Confirmar]
 //   └ Efectivo       $10.300    Abona con $20.000 → vuelto $9.700  [Confirmar]
 //
 // Todo eso sale de `payment` (modules/orders/lib/state.js) y tiene que poder pintarse

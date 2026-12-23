@@ -24,9 +24,6 @@ export const PERMISSIONS = Object.freeze({
   SUGERENCIAS: "sugerencias",
   CONFIGURACION: "configuracion",
   EQUIPO: "equipo",
-  // Borrar un comprobante saca del proveedor un archivo que quizá alguien ya usó
-  // para confirmar un cobro: no es una corrección cosmética.
-  COMPROBANTES_BORRAR: "comprobantes:borrar",
   MIS_ENVIOS: "mis-envios",
 });
 

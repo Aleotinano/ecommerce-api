@@ -50,13 +50,6 @@ lado: backend
 > `READY` había obligado a tocar cinco archivos. Ahora los nombres viven en
 > **`services/orders/statuses.js`** y se sirven por `GET /order-statuses`. Ver "Catálogo de estados".
 
-> [!note] Comprobantes de transferencia (2026-07-30)
-> El efectivo no se puede controlar; la transferencia sí, porque deja respaldo bancario. Hasta acá el
-> sistema registraba **cuándo** alguien dio una transferencia por confirmada, pero no **qué miró para
-> decidirlo**. Ahora se le puede adjuntar el archivo a la orden (`OrderReceipt`, imagen o **PDF**), y
-> al confirmar queda enlazado a la fila del libro que respalda. **Subir no confirma**: es evidencia,
-> la confirmación la sigue haciendo una persona. Ver "Comprobantes de transferencia".
-
 > [!note] Libro de cobros (2026-07-29)
 > El dinero deja de ser un sello y pasa a ser **una fila por cobro** (`OrderPayment`, con vía y
 > monto). `Order.paymentStatus` se **deriva** de ese libro; los tres `confirm-*` quedan como atajos
@@ -180,12 +173,6 @@ Fuente: `prisma/schema.prisma` (modelos `Order`, `OrderItem`, `OrderStatusHistor
   positivo, `CHECK` en la migración), `note`, `confirmedById`, `confirmedAt`. **Una fila por cobro.**
   Es lo que permite responder "¿cuánto se cobró de esta orden y por qué vía?", que con los sellos
   —banderas con fecha, sin monto— era indeducible. Ver "El libro de cobros" más abajo.
-- **`OrderReceipt`** (2026-07-30) — el **comprobante**: `orderId` (NOT NULL), `orderPaymentId`
-  (**nullable**, se llena al confirmar), `storageProvider`/`cloudName`/`publicId`/`resourceType`/
-  `deliveryType`/`format` (con qué ubicar y firmar el archivo — **no hay columna de URL**, ver
-  abajo; `cloudName` es en qué cuenta de Cloudinary quedó, `null` = la global), `mimeType`,
-  `bytes`, `originalName`, `note`, `uploadedById`, `deletedAt`/`deletedById` (soft-delete). Ver
-  "Comprobantes de transferencia".
 - **Enums relacionados** (`prisma/schema.prisma`): `OrderOrigin` = `ADMIN` | `BOT` | `STORE`
   (2026-07-26 — `STORE` marca las órdenes que llegan por `/store/orders`, sujetas al guard de
   revisión igual que las del bot). `PaymentStatus`
@@ -394,7 +381,7 @@ que sale como error 409:
 | `DEPOSIT_NOT_CONFIRMED` | el tenant cobra seña y lo cobrado todavía no llega a `depositAmount` |
 | `FULFILLMENT_INCOMPLETE` | falta `fulfillmentMethod` o `paymentMethod`. Cubre sobre todo las órdenes BOT, que nacen sin esto |
 | `ADDRESS_MISSING` | `DELIVERY` sin `addressText` **ni** `addressMapsUrl`. Alcanza con uno: hay clientes que solo mandan el link de Maps |
-| `TRANSFER_NOT_CONFIRMED` | sin seña y con `paymentMethod` ∈ {`TRANSFER`, `MIXED`}: lo cobrado por transferencia no cubre lo esperado por esa vía. `details.comprobantes` (2026-07-30) trae cuántos comprobantes hay cargados sin revisar |
+| `TRANSFER_NOT_CONFIRMED` | sin seña y con `paymentMethod` ∈ {`TRANSFER`, `MIXED`}: lo cobrado por transferencia no cubre lo esperado por esa vía. |
 
 `CANCELLED` queda libre: siempre se puede cancelar. Si el tenant no usa seña y la orden tiene
 entrega/pago completos, no hay ningún blocker → comportamiento idéntico al flujo clásico.
@@ -490,9 +477,8 @@ asistente revisa a mano que la transferencia llegó y confirma, sellando
 `paymentMethod` de la orden es `CASH`, y con `TRANSFER_ALREADY_CONFIRMED` si ya estaba confirmada **y no
 falta nada por esa vía**: si entró una parte, o el total subió, se confirma el resto.
 El software **no gestiona el dinero**: no hay verificación automática, solo el sello de quién/cuándo
-revisó. Desde 2026-07-30 puede además quedar el **comprobante** de lo que se miró, adjunto en el
-mismo request o enlazado por `receiptIds` (ver "Comprobantes de transferencia") — sigue sin haber
-verificación: el archivo es evidencia, no prueba.
+revisó. No se guarda el comprobante: se podía adjuntar hasta el 2026-12-23, y se quitó para el cierre
+del MVP porque el cliente ya lo manda por WhatsApp.
 
 > [!note] Desde 2026-10-01 hay una vía con verificación: [[Movimientos]]
 > Si el tenant conectó su cuenta de Mercado Pago, la transferencia entra sola a una bandeja y la
@@ -515,7 +501,7 @@ haya entrado: solo registra que un humano la dio por cobrada.
 
 **Cobrar una sola vía (2026-08-26).** Con `channel`, sobre una orden `MIXED`, `confirmPayment` anota
 únicamente lo que falta por esa vía y deja la otra esperando: es el caso de todos los días —se cobra
-el efectivo en la puerta y la transferencia sigue sin comprobante—. Dos detalles del diseño:
+el efectivo en la puerta y la transferencia sigue pendiente—. Dos detalles del diseño:
 
 - **El sello es de la orden, no del cobro.** `paymentConfirmedById`/`At` se escriben solo si estas
   filas **saldan** la orden. Sellar al cobrar la mitad diría "cobro total confirmado" con la otra
@@ -649,129 +635,6 @@ suma, no de una fórmula que hay que mantener sincronizada con las reglas de pag
 2026-07-29 — `recordOrderPayments` copia una fila del libro a un movimiento de caja, saltea
 `GATEWAY`, y `createManyAndReturn` en los dos caminos de escritura le da el `id` de cada fila para
 que un cobro no pueda anotarse dos veces en el arqueo.
-
-## Comprobantes de transferencia (2026-07-30)
-
-`confirmTransfer` sellaba `transferConfirmedAt`/`ById`: **cuándo** y **quién**. Lo que faltaba era
-**qué**. Un comprobante bancario es lo único que hace auditable una transferencia después del hecho
-— el efectivo no deja rastro, esto sí.
-
-Fuente: `services/orders/receipts.js`, `lib/storage/`, modelo `OrderReceipt` en `prisma/schema.prisma`.
-
-### Por qué una tabla aparte
-
-Ni una columna en `Order` ni una en `OrderPayment`:
-
-- **`Order` no alcanza.** Una orden `MIXED`, o una con seña por transferencia más el saldo también
-  por transferencia, tiene **dos** comprobantes distintos.
-- **`OrderPayment` tampoco.** La fila del libro **no existe hasta que alguien confirma**
-  (`applyPayments`), así que no hay dónde alojar el estado "hay comprobante cargado, falta
-  confirmar" — que es justo el estado que el panel necesita mostrar. Y agregarle una columna mutable
-  a una fila del libro va contra su naturaleza.
-
-Así, el comprobante **nace colgado de la orden** (`orderPaymentId: null`) y **se enlaza a la fila del
-libro** cuando un humano confirma usando ese archivo. Desde un movimiento de [[Caja]] se llega al
-comprobante sin tocar nada de Caja: `CashMovement.orderPaymentId` → `OrderPayment` →
-`OrderReceipt.orderPaymentId`.
-
-### Invariantes
-
-1. **Subir NO confirma.** Los comprobantes se falsifican en dos minutos; la confirmación la sigue
-   haciendo una persona que mira la cuenta. Hay además una razón dura: confirmar es lo que destraba
-   producir, así que auto-confirmar significaría que un archivo habilita una orden para producción —
-   inaceptable el día que el que suba sea el cliente (ver "Preguntas abiertas").
-2. **No se guarda ninguna URL usable.** Un comprobante lleva CBU, nombre y a veces el saldo de la
-   cuenta. Se persisten `publicId` + `cloudName` + `resourceType`/`deliveryType`/`format`, y la URL
-   se **emite firmada y con vencimiento (10 min) en cada respuesta**. Los assets se suben como
-   `authenticated`, o sea que la URL pública impredecible que usan las imágenes de catálogo acá no
-   existe. Ni `publicId` ni `cloudName` salen **nunca** en una respuesta: con los dos se podría armar
-   un link por fuera del backend.
-3. **Append-only.** Cada subida es una fila nueva; nada pisa nada. El cliente puede mandar dos
-   capturas de la misma transferencia, y pisar la primera destruiría evidencia que quizá ya se usó.
-4. **Borrar es de `ADMIN`, y borra de verdad.** Se elimina el archivo del proveedor y la fila queda en
-   **soft-delete** (`deletedAt`/`deletedById`). El *hecho* de que hubo un comprobante es inmutable; el
-   *dato personal* no tiene por qué serlo. Si el proveedor falla, la fila **no** se marca: así el
-   reintento lo vuelve a agarrar, en vez de dejar una orden que dice "acá no hay nada" con el archivo
-   vivo del otro lado.
-5. **Se acepta PDF**, que es como lo exporta la mayoría de los home banking. Va como `resource_type:
-   raw` — entregarlo como `image` depende de una casilla de la cuenta de Cloudinary que viene apagada
-   por defecto. Costo: **no hay miniatura**, el panel muestra un link (`isPdf: true` en la respuesta).
-   De paso, el PDF pesa ~3× menos que la captura de pantalla del mismo comprobante.
-6. **El tipo del archivo se verifica de verdad.** El `mimetype` del multipart lo declara el cliente,
-   así que además del filtro por tipo se leen los **magic bytes** (`%PDF-`, `FFD8FF`, …) y se rechaza
-   la discrepancia con `INVALID_RECEIPT_TYPE`.
-
-### El puerto de almacenamiento (`lib/storage/`)
-
-Los comprobantes **no** usan `lib/imageManager.js`. Ese sube imágenes públicas de catálogo y está
-bien así; esto guarda documentos privados, y la diferencia real no es el proveedor sino el **acceso**.
-
-`lib/storage/index.js` expone tres operaciones —`putFile`, `signedUrl`, `deleteFile`— con un
-adaptador de Cloudinary detrás (`lib/storage/cloudinary.js`, único archivo del subsistema que importa
-`lib/cloudinary.js`). Mudar a S3/R2 es escribir otro adaptador.
-
-Tres decisiones que parecen detalles y no lo son:
-
-- **`putFile` recibe `tenantId` desde el día uno** y la carpeta es
-  `{CLOUDINARY_FOLDER}/tenants/{tenantId}/receipts`, distinta del `{folder}/{entity}` de las
-  imágenes. Cuando se implementó [[Cloudinary por tenant]] (2026-07-30) el cambio quedó adentro del
-  adaptador, como estaba previsto. La carpeta sigue llevando el tenant porque los que no tienen
-  cuenta propia comparten la global, y ahí adentro esa separación es lo único que hay.
-- **`cloudName` se persiste con cada comprobante.** Un cliente puede cargar su propia cuenta de
-  Cloudinary **después** de haber recibido comprobantes; los viejos se quedan en la global. Firmar
-  con la cuenta equivocada no da error: da una URL que 404ea al abrirla, y del otro lado hay un CBU
-  que alguien necesita mirar. Por eso `signedUrl`/`deleteFile` resuelven credenciales con
-  `credentialsForCloudName(tenantId, cloudName)` y no con la cuenta configurada hoy. Es también el
-  motivo por el que `signedUrl` es **async** (el `api_secret` del tenant sale de la DB) y `toPublic`
-  en `services/orders/receipts.js` lo es con ella.
-- **`deleteFile` manda `resource_type` **y** `type`.** `cloudinary.uploader.destroy` asume
-  `image`/`upload` si no se los pasás: borrar un PDF (`raw`) o cualquier asset `authenticated` con
-  los defaults responde "not found" **sin fallar**, y el archivo se queda. Es el modo de falla que no
-  se puede tener en algo que guarda CBUs, y tiene test propio.
-
-### Cuál es el archivo que se espera guardar
-
-Importa para entender el resto: **no es la captura de pantalla del cliente**. Esas suelen mostrar
-poco más que un monto y no prueban nada.
-
-El flujo pensado es que el admin entre a la cuenta donde **cobra** (Mercado Pago, el banco), abra el
-comprobante del ingreso que le acaba de entrar, **descargue el PDF** y adjunte ese. O sea: el
-registro propio del comercio, del lado del que recibe la plata, no la declaración del que la mandó.
-Por eso importa aceptar PDF, y por eso el `note` libre sirve para anotar el caso mixto ("el cliente
-mandó captura, verificado en MP el 12/03").
-
-Esto refuerza el invariante 1: cuando el admin adjunta, **ya verificó**. El archivo documenta esa
-verificación; no la reemplaza.
-
-### Borrado y retención
-
-**El borrado es manual, desde el panel** (`DELETE /orders/:id/receipts/:receiptId`, solo `ADMIN`).
-No hay ninguna purga automática corriendo, y es una decisión, no un olvido:
-
-- El almacenamiento **no es un problema del SaaS**: cada cliente de producción usa su propia cuenta
-  de Cloudinary (ver [[ARCHITECTURE]] §11), y de todos modos los comprobantes son un ruido
-  estadístico al lado de las imágenes de catálogo.
-- Y con el flujo de arriba, estos archivos son **el respaldo contable de los cobros del comercio**,
-  no datos de terceros acumulados sin motivo. Borrarlos solos a los N meses podría destruir
-  documentación que el negocio necesita conservar bastante más tiempo que eso.
-
-Existe igual la herramienta, **sin engancharse a nada**: `OrderReceiptModel.purgeExpired` +
-`pnpm receipts:purge` (idempotente, con `--months=N` y `--dry-run`). Está disponible por si algún
-cliente pide una política de borrado o si el volumen alguna vez lo justifica. Que la dispare el cron
-del host y no un job del proceso sigue el criterio del resto del repo (ver [[App]]): un job perdido
-adentro del server es algo que se puede "no ejecutar" sin que nadie se entere.
-
-> [!important] Hoy nada borra solo
-> `RECEIPT_RETENTION_MONTHS = 12` es el **default del script**, no una política que el sistema
-> aplique. Si alguna vez se decide una retención real, hay que engancharlo al cron del host **y**
-> avisarle al tenant — no asumir que ya pasa.
-
-### El estado intermedio en el panel
-
-No hace falta ninguna columna nueva: el blocker `TRANSFER_NOT_CONFIRMED` que el panel ya renderiza
-trae `details.comprobantes`, así puede decir *"hay 1 comprobante sin revisar"* en vez de solo *"falta
-confirmar"*. En el listado `/orders/all` va `receiptsCount` para badgear filas — el conteo, no las
-filas, para no emitir una URL firmada por archivo en cada listado.
 
 ## Checkout del storefront y pedido por WhatsApp (2026-07-26)
 
@@ -957,13 +820,10 @@ turnos no hay cierre, y el tablero se comporta exactamente como antes de esta fe
 | PATCH | `/:id` | Cambia el `status` (con `note` opcional). Solo hacia adelante; `READY` incluido. Con `COMPLETED` acepta `channel` | `ADMIN` / `STAFF` |
 | POST | `/:id/review` | Marca un pedido (BOT) como revisado; corrección inline opcional de cantidades, y opcionalmente completa/corrige entrega y pago (`orderReview`) | `ADMIN` / `STAFF` |
 | POST | `/:id/confirm-deposit` | Confirma la seña → `paymentStatus = DEPOSIT_PAID` (`orderConfirmDeposit`) | `ADMIN` / `STAFF` |
-| POST | `/:id/confirm-transfer` | Confirma que la transferencia llegó → sella `transferConfirmedById`/`At` (`orderConfirmTransfer`, 2026-07-23). Desde 2026-07-30 acepta **multipart** con el comprobante en el campo `receipt` (y/o `receiptIds` de los ya cargados): se enlazan a la fila del libro que genera. Con JSON puro funciona igual que antes | `ADMIN` / `STAFF` |
+| POST | `/:id/confirm-transfer` | Confirma que la transferencia llegó → sella `transferConfirmedById`/`At` (`orderConfirmTransfer`, 2026-07-23). | `ADMIN` / `STAFF` |
 | POST | `/:id/confirm-payment` | Da por cobrado el total: anota en el libro lo que falte, por vía, y sella `paymentConfirmedById`/`At` **si con eso la orden queda saldada**. Body opcional `channel` (`orderConfirmPayment`, 2026-07-28): sobre una orden `MIXED` cobra solo esa vía (2026-08-26) | `ADMIN` / `STAFF` |
 | POST | `/:id/payments` | Registra un cobro o una devolución en el libro: `{ kind, channel, amount, note? }` (`orderPaymentCreate`, 2026-07-29). Es la vía general — sirve para un pago parcial a cuenta o una devolución, que no encajan en ningún `confirm-*`. `channel: GATEWAY` no se acepta: esas filas las escribe el webhook | `ADMIN` / `STAFF` |
 | GET | `/:id/payments` | Libro de la orden + resumen (`payment`) + cuánto falta por vía (`pending`) | `ADMIN` / `STAFF` |
-| POST | `/:id/receipts` | Adjunta un comprobante (multipart, campo `receipt`: JPG/PNG/WEBP/AVIF/PDF, ≤10 MB, `note` opcional). **No confirma nada** (`orderReceiptCreate`, 2026-07-30) | `ADMIN` / `STAFF` |
-| GET | `/:id/receipts` | Comprobantes vivos de la orden, cada uno con una **URL firmada recién emitida** (vence a los 10 min) | `ADMIN` / `STAFF` |
-| DELETE | `/:id/receipts/:receiptId` | Borra el archivo del proveedor y marca la fila (soft-delete) → 204 | **`ADMIN`** |
 
 > Las cuatro acciones de la mitad de abajo (review + las tres confirmaciones) pueden dejar la orden
 > **ya en `PROCESSING`**: si con esa acción se resolvió el último blocker, el motor la avanza en la
@@ -982,7 +842,7 @@ Existe porque ninguno de los dos timestamps que ya había sirve para eso:
   pinta roja apenas la mueven a "Preparando", que es exactamente al revés de lo que hay que mostrar:
   recién empezó a prepararse.
 - **`updatedAt`** lo corre **cualquier** edición administrativa —confirmar una transferencia,
-  adjuntar un comprobante—, así que un trámite de dinero le resetea el reloj de producción a una
+  por ejemplo—, así que un trámite de dinero le resetea el reloj de producción a una
   orden que hace rato que espera.
 
 Sale de la **última fila de `OrderStatusHistory`**, que es la entrada al estado vigente. Que eso sea
@@ -1029,8 +889,7 @@ controller sigue estando abajo como segunda llave: es código compartido y la pr
 monte puede olvidarse del filtro. Cubierto por `tests/orders-counter-items.test.js`.
 
 Validación de payload: `schemas/order.schema.js` (`orderCreate`, `orderStatus`, `orderReview`,
-`orderConfirmDeposit`, `orderConfirmTransfer`, `orderConfirmPayment`, `orderReceiptCreate`,
-`orderReceiptParams`, `orderQuery`); `note` ≤ 500
+`orderConfirmDeposit`, `orderConfirmTransfer`, `orderConfirmPayment`, `orderQuery`); `note` ≤ 500
 chars, `limit` ≤ 100. Ver
 [[Usuarios y Auth]] para los dos esquemas de token.
 
@@ -1052,8 +911,6 @@ chars, `limit` ≤ 100. Ver
 - [[MercadoPago]] — mueve `paymentStatus`/`paymentId` vía `extraData` de `updateOrderStatus`;
   independiente de `paymentMethod`/`confirmTransfer` (ver Deuda técnica).
 - [[Mailer]] — email de cambio de estado (best-effort).
-- [[Cloudinary por tenant]] — dónde aterrizan los comprobantes y por qué `OrderReceipt` guarda
-  `cloudName`.
 - [[Multi-tenancy]] — scoping por `tenantId`.
 - **Sin dependencia de geolocalización externa**: `addressLat`/`addressLng`/`addressMapsUrl` se
   guardan tal cual los manda el cliente. No hay geocoding, ni resolución de links cortos, ni llamada
@@ -1098,17 +955,6 @@ Etiquetas por tipo de acción — ver convención en [[App]].
   junto con los perfiles de flujo de venta, que obligaban a leer esa config ahí mismo. Esta entrada
   quedó abierta un par de semanas después de estar arreglada: `ARCHITECTURE.md` §11 sí lo tenía
   tachado.
-- `[nota]` **Los comprobantes de un tenant pueden quedar repartidos en dos cuentas de Cloudinary**
-  (2026-07-30, ver [[Cloudinary por tenant]]). Si el cliente carga su cuenta propia después de haber
-  recibido comprobantes, los viejos se quedan en la cuenta de la plataforma. Está resuelto —
-  `cloudName` dice dónde está cada uno y `signedUrl`/`deleteFile` resuelven credenciales con eso—
-  pero conviene saberlo antes de mirar el dashboard de Cloudinary y no encontrar la mitad de los
-  archivos. Se termina de cerrar cuando se haga la migración de assets.
-- `[nota]` **Subir un comprobante puede fallar con `409 CLOUDINARY_NOT_CONFIGURED`**: pasa cuando el
-  tenant no tiene cuenta de Cloudinary propia **y** el deploy tampoco tiene cuenta de plataforma en
-  el `.env` (las tres variables son opcionales desde 2026-07-30). Es intencional y no un bug: sin
-  ninguna de las dos no hay dónde subir, y degradar significaría dejar archivos con CBU en una cuenta
-  que no es de nadie en particular.
 - `[nota]` **Retiro en local no tiene ubicación propia**: `fulfillmentMethod = PICKUP` no referencia
   ninguna dirección — se asume que el cliente retira en la única dirección de
   `TenantConfig.contactAddress`. Si un tenant tuviera más de un local, este modelo no alcanza.
@@ -1138,17 +984,6 @@ Etiquetas por tipo de acción — ver convención en [[App]].
 - ¿Un invitado debería poder consultar su pedido con algún token de un solo uso (link en el mensaje
   de WhatsApp, por ejemplo)? Hoy el historial exige cuenta y lo único que ve al confirmar es la
   respuesta del `POST`.
-- ~~¿Debería el cliente poder subir su propio comprobante?~~ **Decidido que NO** (2026-07-30). El
-  comprobante lo carga el administrador y esa es la versión definitiva, no una fase 1 de dos.
-  El razonamiento: **el cliente ya manda el comprobante por WhatsApp**, que es un paso que va a dar
-  igual. Una pantalla de subida no le ahorra ese paso, le agrega un canal más — el único que se
-  ahorraba trabajo era el admin, y entre ahorrarle un paso al cliente y ahorrárselo al admin, gana el
-  cliente. A cambio no se construye: un endpoint público que acepta archivos, un esquema de tokens
-  firmados por orden con su TTL, y la historia de abuso que hace falta para que no lo usen de
-  almacenamiento gratis.
-  > No confundir con la pregunta de arriba: el **token de orden para el invitado** sigue abierta por
-  > sus propios méritos (que el cliente pueda *ver* su pedido). Lo que se descarta es que además
-  > *suba* algo.
 - ¿El bot de WhatsApp debería empezar a recolectar `fulfillmentMethod`/dirección/`paymentMethod`
   durante la conversación? Hoy no lo hace (barrera de seguridad "no toca plata" en
   `services/chat/tools.js`) — un admin completa esto vía `review`.

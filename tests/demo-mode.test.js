@@ -12,7 +12,6 @@ vi.mock("../shared/storage/credentials.js", () => ({
   default: { uploader: { upload: uploadMock, destroy: vi.fn() }, utils: {} },
   ENV_CREDENTIALS: CREDS,
   credentialsFor: vi.fn(async () => CREDS),
-  credentialsForCloudName: vi.fn(async () => CREDS),
   isEnvAccount: () => true,
   platformAccountConfigured: () => true,
 }));
@@ -184,17 +183,6 @@ describe("modo demo", () => {
     const sessionCookie = res.headers["set-cookie"].find((c) => c.startsWith("access_token="));
     const me = await request(app).get("/auth/me").set("Cookie", sessionCookie.split(";")[0]);
     expect(me.body.tenant.isDemo).toBe(true);
-  });
-
-  it("tampoco se suben comprobantes a las órdenes", async () => {
-    uploadMock.mockClear();
-    const res = await request(app)
-      .post("/orders/1/receipts")
-      .set("Cookie", cookie)
-      .attach("receipt", PNG, { filename: "comprobante.png", contentType: "image/png" });
-
-    expectDemoReadOnly(res);
-    expect(uploadMock).not.toHaveBeenCalled();
   });
 
   it("un tenant normal no se entera", async () => {

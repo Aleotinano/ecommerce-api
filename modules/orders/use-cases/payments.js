@@ -96,21 +96,14 @@ export async function confirmDeposit({ tenantId, orderId, confirmedById, channel
  * cosa —el cliente transfirió una parte— se manda `amount` y manda ese número:
  * quien confirma está mirando el extracto bancario, el software no.
  *
- * Acepta los `receiptIds` del comprobante que se está mirando (ver
- * [[Comprobantes]] en modules/orders/order-receipts.service.js): quedan enlazados a la fila
- * del libro que genera esta confirmación. Subir el comprobante NO confirma —eso
- * lo sigue haciendo una persona—, pero confirmar sí puede registrar qué miró.
- *
  * @param {number} [p.amount] monto realmente recibido; por defecto, lo que falte
  *   por transferencia
- * @param {number[]} [p.receiptIds] comprobantes que respaldan esta confirmación
  */
-export async function confirmTransfer({ tenantId, orderId, confirmedById, amount, receiptIds = [] }) {
+export async function confirmTransfer({ tenantId, orderId, confirmedById, amount }) {
   return applyPayments({
     tenantId,
     orderId,
     actorId: confirmedById,
-    linkReceiptIds: receiptIds,
     plan: (order) => {
       assertNotCancelled(order);
 
@@ -171,7 +164,7 @@ export async function confirmTransfer({ tenantId, orderId, confirmedById, amount
  *
  * @param {string} [p.channel] en una orden `MIXED`, cobra SOLO esa vía: es el botón
  *   "Confirmar" que el panel tiene abajo de cada método, y deja la otra parte
- *   esperando (típico: se cobra el efectivo y la transferencia sigue sin comprobante).
+ *   esperando (típico: se cobra el efectivo y la transferencia sigue pendiente).
  *   En el resto de los métodos es lo que fue siempre, el fallback para saber por qué
  *   vía entró la plata — obligatorio si la orden no tiene método definido.
  */

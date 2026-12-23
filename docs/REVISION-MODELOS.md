@@ -29,7 +29,7 @@ inicio: 2026-12-01
 | 4 | `Product`, `ProductVariant`, `TenantAttribute` | pendiente |
 | 5 | `ComboAllowedProduct`, `ComboAllowedCategory`, `Promo`, `DiscountTier`, `DiscountProduct` | pendiente |
 | 6 | `Cart`, `CartItem` | pendiente |
-| 7 | `Order`, `OrderItem`, `OrderPayment`, `OrderStatusHistory`, `OrderReceipt` | pendiente |
+| 7 | `Order`, `OrderItem`, `OrderPayment`, `OrderStatusHistory` | pendiente |
 
 ---
 

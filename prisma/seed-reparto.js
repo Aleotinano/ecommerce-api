@@ -330,7 +330,7 @@ async function resetear(tenantId) {
   console.log("== Borrando lo que sembró la corrida anterior ==");
 
   // Primero las órdenes: es lo que libera las referencias a los repartidores. La
-  // cascada del schema se lleva items, cobros, comprobantes e historial.
+  // cascada del schema se lleva items, cobros e historial.
   const { count } = await prisma.order.deleteMany({
     where: { tenantId, paymentId: { startsWith: TAG } },
   });

@@ -12,7 +12,6 @@ import {
   estimatedReadyOf,
   resolvePrepTime,
 } from "../shared/domain/prep-time.js";
-import { expireStaleOrders } from "../modules/orders/use-cases/expire.js";
 
 const days = (value) => ({ value, unit: "DAYS" });
 const hours = (value) => ({ value, unit: "HOURS" });
@@ -240,29 +239,5 @@ describe("el pedido", () => {
       workDays: [1, 5],
     });
     await patchConfig({ workDays: [0, 1, 2, 3, 4, 5, 6] });
-  });
-
-  it("un pedido con comprobante sin confirmar no vence", async () => {
-    const { id } = await checkout();
-    await prisma.order.update({
-      where: { id },
-      data: { createdAt: new Date(Date.now() - 30 * 60 * 60 * 1000) },
-    });
-    const receipt = await prisma.orderReceipt.create({
-      data: {
-        tenantId: acme.id,
-        orderId: id,
-        publicId: `test/${id}`,
-        resourceType: "raw",
-        deliveryType: "authenticated",
-        mimeType: "application/pdf",
-        bytes: 10,
-        uploadedById: acme.users.find((u) => u.role === "ADMIN").id,
-      },
-    });
-    expect((await expireStaleOrders()).expired).not.toContain(id);
-
-    await prisma.orderReceipt.update({ where: { id: receipt.id }, data: { deletedAt: new Date() } });
-    expect((await expireStaleOrders()).expired).toContain(id);
   });
 });

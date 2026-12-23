@@ -169,8 +169,6 @@ El storefront NO usa cookies. Cada request protegida necesita `Authorization: Be
 | GET | `/orders/:id` | cookie | incluye `timeline` |
 | PATCH | `/orders/:id` | ADMIN/STAFF | `{ status, note? }` — `NEW`/`PROCESSING`/`READY`/`COMPLETED`/`CANCELLED`, solo hacia adelante |
 | GET/POST | `/orders/:id/payments` | ADMIN/STAFF | libro de cobros — ver [FRONTEND_ORDER_TRACKING.md](FRONTEND_ORDER_TRACKING.md) §1.3 |
-| GET/POST | `/orders/:id/receipts` | ADMIN/STAFF | comprobantes de transferencia (imagen o PDF). **Subir no confirma**, y la URL del archivo **vence a los 10 min** — ver [FRONTEND_TRANSFER_RECEIPTS.md](FRONTEND_TRANSFER_RECEIPTS.md) |
-| DELETE | `/orders/:id/receipts/:receiptId` | **ADMIN** | borra el archivo de verdad + soft-delete de la fila |
 | GET | `/stats/dashboard` | ADMIN/STAFF | desde 2026-07-30 suma `cobranzas` (facturado vs cobrado + vía) y `caja` (`null` si no está habilitada) — ver [FRONTEND_CASH_REGISTER.md](FRONTEND_CASH_REGISTER.md) §9 |
 | GET/POST | `/cash-register/*` | ADMIN/STAFF | turno de caja, movimientos y arqueo. **404 `CASH_REGISTER_DISABLED`** si el tenant no lo tiene habilitado — ver [FRONTEND_CASH_REGISTER.md](FRONTEND_CASH_REGISTER.md) |
 | POST/PATCH/DELETE | `/cash-register/categories*` | **ADMIN** | catálogo de etiquetas de movimiento (sueldos, insumos…) |
@@ -312,11 +310,6 @@ creado con perfil de tienda **nace con la caja prendida**; los de `carta`, no.
 > (desde cuándo la orden está en el estado en el que está — **no** uses `createdAt` ni `updatedAt`) y
 > los umbrales por estado en `orderSlaTargets` de la config, en
 > [FRONTEND_ORDER_SLA.md](FRONTEND_ORDER_SLA.md).
-
-> **Comprobantes de transferencia (2026-07-30):** adjuntar la captura o el PDF del banco a una orden,
-> el estado intermedio "hay comprobante, falta confirmar" (`receiptsCount` en el listado,
-> `blockers[].details.comprobantes` en el detalle) y las URLs firmadas que **vencen**, en
-> [FRONTEND_TRANSFER_RECEIPTS.md](FRONTEND_TRANSFER_RECEIPTS.md).
 
 ---
 

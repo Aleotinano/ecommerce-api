@@ -20,13 +20,10 @@ import {
   orderConfirmTransfer,
   orderConfirmPayment,
   orderPaymentCreate,
-  orderReceiptCreate,
-  orderReceiptParams,
   orderCreate,
   orderExportQuery,
 } from "./orders.schema.js";
 import { validateId } from "../../shared/schemas/id.schema.js";
-import { uploadReceipt, normalizeMultipartBody } from "../../shared/middleware/upload.js";
 import { createError } from "../../shared/utils/error.js";
 
 export const ordersRouter = Router();
@@ -50,8 +47,6 @@ const validation = {
   confirmTransfer: validate({ body: orderConfirmTransfer }),
   confirmPayment: validate({ body: orderConfirmPayment }),
   payment: validate({ body: orderPaymentCreate }),
-  receipt: validate({ body: orderReceiptCreate }),
-  receiptParams: validate({ params: orderReceiptParams }),
   query: validate({ query: orderQuery }),
   exportQuery: validate({ query: orderExportQuery }),
 };
@@ -71,11 +66,6 @@ function requireExplicitItems(req, _res, next) {
   }
   next();
 }
-
-// Subida de comprobante: multer + verificación del contenido real del archivo, y
-// después el casteo de los campos de texto del multipart (llegan todos como
-// string) para que Zod vea números y arrays, no `"5"` y `"[1,2]"`.
-const receiptUpload = [uploadReceipt, normalizeMultipartBody];
 
 // La venta de mostrador, y nada más. Sin el permiso cualquier cuenta con
 // token podía crear una orden `origin: ADMIN`, que es la que saltea el guard de
@@ -243,48 +233,13 @@ ordersRouter.post(
 );
 
 // Confirmar que la transferencia del pago llegó (revisión manual, no automática).
-// Acepta el comprobante en el mismo request (multipart, campo `receipt`) para que
-// quien ya decidió confirme y adjunte de una; con JSON puro funciona igual que
-// siempre.
 ordersRouter.post(
   "/:id/confirm-transfer",
   verifyToken,
   orders,
-  receiptUpload,
   validation.id,
   validation.confirmTransfer,
   OrderPaymentsController.confirmTransfer
-);
-
-// Comprobantes de la transferencia: el archivo que se miró para dar el cobro por
-// bueno. Adjuntar NO confirma nada — son dos actos distintos a propósito, ver
-// modules/orders/order-receipts.service.js.
-ordersRouter.post(
-  "/:id/receipts",
-  verifyToken,
-  orders,
-  receiptUpload,
-  validation.id,
-  validation.receipt,
-  OrderPaymentsController.addReceipt
-);
-
-ordersRouter.get(
-  "/:id/receipts",
-  verifyToken,
-  orders,
-  validation.id,
-  OrderPaymentsController.getReceipts
-);
-
-// Borrar es solo de ADMIN: no es una corrección cosmética, saca del proveedor un
-// archivo que quizá alguien ya usó para confirmar un cobro.
-ordersRouter.delete(
-  "/:id/receipts/:receiptId",
-  verifyToken,
-  requirePermission(PERMISSIONS.COMPROBANTES_BORRAR),
-  validation.receiptParams,
-  OrderPaymentsController.removeReceipt
 );
 
 // Dar por cobrado el total de la orden → paymentStatus = PAID_IN_FULL

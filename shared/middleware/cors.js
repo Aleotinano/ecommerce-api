@@ -94,9 +94,9 @@ export const middleWare = ({
       // `SameSite=None`: las requests SIMPLES no disparan preflight, así que un
       // formulario en cualquier sitio puede hacer un POST cross-site y el browser
       // recién bloquea la LECTURA de la respuesta — el efecto ya ocurrió. El caso
-      // concreto es `POST /orders/:id/confirm-transfer`, que acepta multipart
-      // (content-type simple, sin preflight) y cuyo schema tolera body vacío: sin
-      // este 403 sería marcar órdenes como pagadas desde afuera. Omitir headers
+      // concreto son las rutas con foto (`POST /products`), que aceptan multipart
+      // (content-type simple, sin preflight): sin este 403 sería cargar productos
+      // con la sesión del admin desde afuera. Omitir headers
       // deja pasar la escritura; este 403 no.
       return callback(
         createError(

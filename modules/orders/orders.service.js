@@ -6,7 +6,6 @@
  * este:
  *
  * - `use-cases/`   — un archivo por grupo de métodos de este objeto.
- * - `order-receipts.service.js` — `OrderReceiptModel`: los comprobantes de transferencia.
  * - `lib/state.js`    — motor puro: transiciones, blockers, resumen de dinero, avance
  *                       automático. Sin DB propia, lo importan también otros módulos.
  * - `lib/statuses.js` — catálogo de estados (el único lugar donde un estado tiene nombre).

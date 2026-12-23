@@ -26,7 +26,7 @@ Todo con `403` y `error.code: "DEMO_READ_ONLY"`:
 | Equipo | Altas, edición, cambio de contraseña | Ver la lista |
 | Configuración | Guardar cualquier cambio, logo, costos de envío, atributos | Ver la configuración |
 | Catálogo | Subir, cambiar o quitar fotos (también por link); eliminar; cambiar nombres y descripciones; pasar el cupo diario de altas (ver abajo) | Crear con cupo, editar precio/stock/categoría, activar, desactivar |
-| Pedidos | Adjuntar comprobantes | Todo el ciclo: confirmar pagos, preparar, entregar, cancelar |
+| Pedidos | Nada | Todo el ciclo: confirmar pagos, preparar, entregar, cancelar |
 
 ## Qué conviene mostrar
 

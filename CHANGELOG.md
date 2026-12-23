@@ -77,7 +77,7 @@ corrigen a mano: el borrador sale de los commits.
   cantidad se recalcula: si baja del mínimo se pierde, y si llega se aplica.
 - **Reparto**: con Despacho apagado, una orden que quedó con cadete se completa desde el panel. Asignar
   una orden Nueva da `409 ORDER_NOT_IN_PRODUCTION`.
-- **Vencimiento de pedidos**: no vence un pedido que ya tiene un comprobante cargado, y las horas
+- **Vencimiento de pedidos**: las horas
   no corren los días que el comercio no trabaja (`workDays`). El link de Mercado Pago usa la misma cuenta.
 - **Envíos de WhatsApp**: el número de prueba de Meta ya le contesta a los móviles argentinos, que
   tiene guardados con el 15, y el log dice por qué Meta no entregó un mensaje que había aceptado.
@@ -95,8 +95,18 @@ corrigen a mano: el borrador sale de los commits.
 - **Mercado Pago**: después de pagar, el comprador vuelve al seguimiento de su pedido
   (`STORE_APP_URL/pedido/:token`) y no a una página de texto de la API.
 
+### Quitado
+
+- **Comprobantes de transferencia**: `/orders/:id/receipts`, el archivo y `receiptIds` en
+  `confirm-transfer`, `receiptsCount`, `details.comprobantes` y el permiso `comprobantes:borrar`. Un
+  pedido sin aceptar ahora vence aunque el cliente haya transferido, si nadie anotó el cobro.
+
 ### Deploy
 
+- Comprobantes: la migración `20261223150000_drop_order_receipts` borra la tabla y no se recupera.
+  **Antes**, ver si quedan archivos (`SELECT count(*) FROM "OrderReceipt" WHERE "deletedAt" IS NULL`) y
+  borrarlos desde el panel viejo: sin la tabla quedan en Cloudinary sin nada que los apunte, y llevan CBU.
+  Publicar primero el panel que ya no los usa.
 - Precio de la compra: correr la migración `20261223120000_order_item_original_price` y regenerar el
   cliente de Prisma. Las órdenes anteriores conservan el precio que tenían, promo incluida.
 - Tiempos de producción: correr la migración `20261215200000_prep_time` y regenerar el cliente de

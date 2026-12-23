@@ -11,7 +11,7 @@ confirmar por método, y **el vuelto** que hay que prepararle al cliente.
 Falta cobrar                                    $28.300 de $28.300
 ┌────────────────────────────────────────────────────────────────┐
 │ Transferencia                    $18.000                       │
-│ [Adjuntar comprobante]  [Confirmar]                            │
+│ [Confirmar]                                                    │
 ├────────────────────────────────────────────────────────────────┤
 │ Efectivo                         $10.300                       │
 │   Abona con $20.000                             vuelto $9.700  │
@@ -102,11 +102,10 @@ En órdenes que no son MIXED, `channel` sigue siendo lo que era: la vía por la 
 obligatoria solo cuando la orden todavía no tiene método de pago definido (las del bot) — si falta,
 sale `PAYMENT_CHANNEL_REQUIRED`.
 
-Para la transferencia conviene el endpoint dedicado, porque además enlaza el comprobante que se
-miró (ver [FRONTEND_TRANSFER_RECEIPTS.md](FRONTEND_TRANSFER_RECEIPTS.md)):
+Para la transferencia conviene el endpoint dedicado, que acepta el monto que realmente entró:
 
 ```
-POST /orders/:id/confirm-transfer     { "receiptIds": [12] }
+POST /orders/:id/confirm-transfer     { "amount": 18000 }
 ```
 
 ### `paymentStatus` con un cobro parcial
@@ -123,12 +122,10 @@ Cuando `settled` es `true` el bloque se achica a una línea:
 
 ```
 ✓ Cobrado                                        $28.300
-Transf. $18.000 · Efectivo $10.300        [Ver comprobante]
+Transf. $18.000 · Efectivo $10.300
 ```
 
-Los montos salen de `byChannel` (mostrá solo las vías con valor `> 0`) y el link del comprobante,
-de `receiptsCount > 0` en el tablero (las filas con su URL firmada salen por
-`GET /orders/:id/receipts`).
+Los montos salen de `byChannel` (mostrá solo las vías con valor `> 0`).
 
 ---
 

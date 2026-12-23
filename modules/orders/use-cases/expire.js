@@ -12,8 +12,7 @@ const log = logger.child({ module: "expire-orders" });
 /**
  * Cancela los pedidos en `NEW`, sin aceptar y sin ningún cobro, que superaron el
  * vencimiento de su tenant. Uno con plata anotada no se toca: cancelarlo dejaría
- * un cobro sin devolver que nadie va a ver. Uno con un comprobante sin confirmar
- * tampoco: es plata que quizás entró y que falta mirar.
+ * un cobro sin devolver que nadie va a ver.
  *
  * Idempotente: una segunda corrida no encuentra nada que ya haya cancelado.
  *
@@ -32,7 +31,6 @@ export async function expireStaleOrders({ now = new Date(), dryRun = false } = {
       reviewedById: null,
       createdAt: { lt: new Date(now.getTime() - 60 * 60 * 1000) },
       payments: { none: {} },
-      receipts: { none: { deletedAt: null } },
     },
     select: {
       id: true,

@@ -132,8 +132,8 @@ describe("GET /orders/all - statusChangedAt", () => {
   });
 
   it("una edición administrativa mueve updatedAt pero NO statusChangedAt", async () => {
-    // El otro timestamp que no servía: confirmar una transferencia o cargar un
-    // comprobante corre `updatedAt`, y con eso un trámite de dinero le reseteaba el
+    // El otro timestamp que no servía: confirmar una transferencia
+    // corre `updatedAt`, y con eso un trámite de dinero le reseteaba el
     // reloj de producción a una orden que hace rato que espera. Se simula con un
     // update directo porque lo que se afirma es la propiedad, no el endpoint: nada
     // que no escriba `status` puede tocar `statusChangedAt`.

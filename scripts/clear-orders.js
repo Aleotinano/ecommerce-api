@@ -2,7 +2,7 @@ import prisma from "../shared/infra/prisma.js";
 
 /**
  * Vacía la tabla Order de TODOS los tenants. Cascada del schema (Order →
- * OrderItem, OrderStatusHistory, OrderPayment, OrderReceipt) se encarga del
+ * OrderItem, OrderStatusHistory, OrderPayment) se encarga del
  * resto: no queda nada huérfano.
  *
  *   pnpm orders:clear -- --dry-run

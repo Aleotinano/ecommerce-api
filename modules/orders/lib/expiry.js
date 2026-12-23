@@ -40,18 +40,17 @@ export function expiryDate(createdAt, config) {
 }
 
 /**
- * @param {object} order con `payments` cargado, y el conteo de comprobantes si los hay
+ * @param {object} order con `payments` cargado
  * @param {object|null} [config] `TenantConfig`, con `orderExpiryHours` y `workDays`
  * @returns {Date|null} `null` si el pedido no vence solo: ya se aceptó, tiene un
- *   cobro o un comprobante, o no es de la tienda
+ *   cobro, o no es de la tienda
  */
 export function orderExpiresAt(order, config) {
   const expires =
     order.status === "NEW" &&
     EXPIRABLE_ORIGINS.includes(order.origin) &&
     order.reviewedById == null &&
-    order.payments.length === 0 &&
-    (order._count?.receipts ?? 0) === 0;
+    order.payments.length === 0;
 
   if (!expires) return null;
 

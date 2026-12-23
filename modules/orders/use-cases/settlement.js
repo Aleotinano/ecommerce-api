@@ -80,10 +80,6 @@ function summarize(orders) {
       deliveredById: order.deliveredById,
       cash: collect.CASH,
       transfer: collect.TRANSFER,
-      // La rendición CONFIRMA las transferencias que declaró el cadete: el
-      // comprobante lo manda el cliente por WhatsApp y lo mira el admin. Cuántos
-      // hay cargados es lo único que el paso necesita para mostrarlo; no se exige.
-      receiptsCount: order._count?.receipts ?? 0,
     };
   });
 

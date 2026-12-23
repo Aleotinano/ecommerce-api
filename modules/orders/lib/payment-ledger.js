@@ -38,10 +38,6 @@ import { lockOrders } from "./delivery-runs.js";
  *                            amount, note? }]`, y puede venir vacío: confirmar algo
  *                            ya cobrado no duplica la fila, pero igual sella y
  *                            reevalúa. `extraData`, los campos a sellar en la orden.
- * @param {number[]} [p.linkReceiptIds] comprobantes que respaldan ESTE cobro (ver
- *                            modules/orders/order-receipts.service.js). Se enlazan adentro de la
- *                            misma transacción: "lo cobré" y "esto es lo que miré
- *                            para darlo por cobrado" entran juntos o no entran.
  * @param {Function} [p.afterCreate] `(tx, creadas) => Promise` — para el caller que
  *                            tiene que atar el cobro a algo suyo sin dejar ventana
  *                            entre las dos escrituras (el movimiento de cuenta que lo
@@ -53,7 +49,6 @@ export async function applyPayments({
   orderId,
   actorId,
   plan,
-  linkReceiptIds = [],
   afterCreate,
 }) {
   return prisma.$transaction(async (tx) => {
@@ -91,18 +86,6 @@ export async function applyPayments({
     // abierto esto lanza, y el cobro NO queda sellado.
     if (creadas.length) {
       await recordOrderPayments(tx, { tenantId, orderId, payments: creadas, actorId });
-    }
-
-    // El comprobante queda apuntando a la fila del libro que respalda. Si el monto
-    // dio 0 no se creó ninguna fila (la transferencia ya estaba cubierta por la
-    // seña, por ejemplo): ahí el comprobante se queda colgado de la ORDEN con
-    // `orderPaymentId: null`, que es lo correcto — hay evidencia, pero no hay un
-    // cobro nuevo al cual atarla.
-    if (creadas.length && linkReceiptIds.length) {
-      await tx.orderReceipt.updateMany({
-        where: { id: { in: linkReceiptIds }, tenantId, orderId },
-        data: { orderPaymentId: creadas[0].id },
-      });
     }
 
     if (afterCreate) await afterCreate(tx, creadas);
@@ -147,7 +130,7 @@ export function resolvePaymentChannel(order, explicit) {
  * `resolvePaymentChannel`. Nunca se inventa la vía.
  *
  * **`channel` acota el cobro a UNA vía, pero solo en `MIXED`.** Es el caso del panel
- * que cobra la parte en efectivo y deja la transferencia esperando el comprobante. En
+ * que cobra la parte en efectivo y deja la transferencia pendiente. En
  * el resto de los métodos `channel` sigue siendo lo que siempre fue —el fallback para
  * resolver por dónde entró la plata—: en una orden `CASH` "cobrá el efectivo" y
  * "cobrá todo" son lo mismo, y una orden sin método pactado (las del bot) no espera

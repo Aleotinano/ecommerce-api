@@ -6,7 +6,7 @@ import { expireStaleOrders } from "../modules/orders/use-cases/expire.js";
  * Cancela los pedidos de la tienda que nadie aceptó dentro del
  * vencimiento de su tenant (`TenantConfig.orderExpiryHours`, 24 h por defecto).
  *
- * Va al cron del host, igual que la purga de comprobantes: o está en el crontab
+ * Va al cron del host, igual que `import-mp-movements.js`: o está en el crontab
  * o no está, y no hay un job escondido dentro del server.
  *
  *   pnpm orders:expire

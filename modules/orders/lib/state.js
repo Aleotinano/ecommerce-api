@@ -313,21 +313,8 @@ function moneyBlocker(order, payment) {
   return {
     code: "TRANSFER_NOT_CONFIRMED",
     message: "La transferencia debe estar confirmada antes de producir",
-    // `comprobantes` distingue las dos situaciones que antes se veían igual: "el
-    // cliente todavía no mandó nada" y "hay un comprobante cargado esperando que
-    // alguien lo mire". Como el comprobante no confirma por sí solo, este es el
-    // único lugar donde el panel se entera de que hay algo para revisar.
-    details: { esperado, cobrado, comprobantes: receiptCount(order) },
+    details: { esperado, cobrado },
   };
-}
-
-/**
- * Comprobantes vivos de la orden. Sale del `_count` del include compartido de
- * modules/orders/lib/query.js; si la query no lo trajo da 0, igual que el resto del módulo,
- * que nunca inventa datos que no le pasaron.
- */
-function receiptCount(order) {
-  return order?._count?.receipts ?? 0;
 }
 
 /**
@@ -410,8 +397,8 @@ export function needsAcceptance(order) {
 /**
  * Completar registra como cobrado lo que falte. Para el efectivo eso es correcto
  * (se cobra en mano al entregar), pero con seña la transferencia del saldo nunca
- * pasaba por `moneyBlocker` y quedaba anotada como cobrada sin que nadie viera el
- * comprobante.
+ * pasaba por `moneyBlocker` y quedaba anotada como cobrada sin que nadie la
+ * confirmara.
  */
 export function assertTransferSettled(order) {
   const falta = pendingByChannel(order).TRANSFER;
@@ -422,7 +409,7 @@ export function assertTransferSettled(order) {
     "TRANSFER_NOT_CONFIRMED",
     409
   );
-  error.details = { falta, comprobantes: receiptCount(order) };
+  error.details = { falta };
   throw error;
 }
 

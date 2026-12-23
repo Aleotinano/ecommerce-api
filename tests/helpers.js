@@ -124,10 +124,6 @@ export async function seedTenants() {
   await prisma.cartItem.deleteMany();
   await prisma.cart.deleteMany();
   await prisma.orderItem.deleteMany();
-  // Explícito aunque la FK cascadee desde Order: deja claro que los comprobantes
-  // no sobreviven a un reseed, y no depende de en qué orden resuelva Postgres las
-  // dos FKs de la tabla (Order en cascade, OrderPayment en set null).
-  await prisma.orderReceipt.deleteMany();
   // Mismo motivo que la caja: cuelgan de Tenant, y `deleteMany` no cascadea.
   await prisma.accountMovement.deleteMany();
   await prisma.order.deleteMany();

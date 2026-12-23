@@ -220,10 +220,6 @@ export class OrderController {
         ...deliveryOf(order),
         transferConfirmedAt: order.transferConfirmedAt,
         paymentConfirmedAt: order.paymentConfirmedAt,
-        // Cuántos comprobantes tiene, no cuáles: alcanza para badgear la fila
-        // ("hay algo para revisar") sin emitir una URL firmada por archivo en cada
-        // listado. Las filas salen por GET /:id/receipts.
-        receiptsCount: order._count?.receipts ?? 0,
         total: order.total,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
@@ -232,7 +228,7 @@ export class OrderController {
         // de los otros dos timestamps sirve para eso — `createdAt` es la edad TOTAL
         // de la orden, así que una que entró a la mañana se pinta roja apenas la
         // mueven de columna; y `updatedAt` lo corre cualquier edición
-        // administrativa (confirmar una transferencia, cargar un comprobante), o
+        // administrativa (confirmar una transferencia), o
         // sea que un trámite de dinero "resetea" el reloj de producción.
         //
         // El fallback a `createdAt` casi nunca aplica: toda orden nace con su fila

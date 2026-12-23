@@ -6,7 +6,7 @@ import { importMovements } from "../modules/payments/movements/use-cases/import.
  * Trae las transferencias nuevas de Mercado Pago de cada tenant con cuenta
  * conectada. Va en el crontab del host cada 2 minutos (ver docs/DEPLOY.md §9).
  *
- * **Es un script, no un job del proceso**, por lo mismo que scripts/purge-receipts.js:
+ * **Es un script, no un job del proceso**:
  * el proyecto no tiene scheduler a propósito.
  *
  * Es idempotente: la clave única del movimiento hace que dos corridas solapadas

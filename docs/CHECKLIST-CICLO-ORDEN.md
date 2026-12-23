@@ -77,7 +77,7 @@ con el mismo código, 409):
 
 1. [ ] Confirmar con **Transferencia**.
 2. [ ] El panel muestra *transferencia sin confirmar*; *Preparar* deshabilitado.
-3. [ ] (Opcional) adjuntar el comprobante y *Confirmar transferencia*, con o sin
+3. [ ] *Confirmar transferencia*, con o sin
        monto distinto al esperado.
 4. [ ] *Preparar* se habilita; seguir hasta *Entregada*.
 

@@ -1,6 +1,6 @@
 /**
  * Imágenes PÚBLICAS de catálogo (productos, categorías, variantes, logo del tenant,
- * sugerencias). Para los archivos privados —comprobantes— está `lib/storage/`.
+ * sugerencias).
  *
  * Las tres funciones reciben `tenantId` porque cada cliente puede tener su propia
  * cuenta de Cloudinary: las credenciales se resuelven por tenant en runtime y se
@@ -40,8 +40,7 @@ export async function uploadImageToCloudinary(
     const result = await cloudinary.uploader.upload(filePath, {
       ...credentials,
       // La carpeta NO lleva el tenant: el aislamiento entre clientes es la CUENTA,
-      // no la carpeta. (En `lib/storage/` sí va, porque ahí lo que se separa son
-      // archivos privados dentro de una misma cuenta.)
+      // no la carpeta.
       folder: path.posix.join(DEFAULTS.CLOUDINARY_FOLDER, entity),
       resource_type: "image",
       use_filename: true,

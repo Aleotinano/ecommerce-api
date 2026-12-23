@@ -229,20 +229,6 @@ una fila del libro de cobros sea directo), `amount` siempre positivo, y:
   [[#Enganche con los cobros de Órdenes]]). Postgres admite varios `NULL` en un índice único, así que
   los movimientos manuales no se estorban.
 
-> [!note] Del movimiento al comprobante (2026-07-30)
-> Los comprobantes de transferencia de [[Órdenes]] (`OrderReceipt`) cuelgan de la fila del libro de
-> cobros, así que desde un movimiento de caja se llega al archivo que se miró para dar esa plata por
-> cobrada: `CashMovement.orderPaymentId` → `OrderPayment` → `OrderReceipt.orderPaymentId`. **Caja no
-> cambió en nada** para que esto funcione — ni una columna.
->
-> Sigue sin cambiar después de [[Cloudinary por tenant]] (mismo día): caja no toca `lib/storage/` ni
-> Cloudinary por ningún lado. Pero si algún día se expone "ver el comprobante desde el movimiento",
-> **ese link no se arma acá**: la URL se emite firmada, con vencimiento, y contra la cuenta de
-> Cloudinary donde el archivo está de verdad (`OrderReceipt.cloudName`, que puede ser la de la
-> plataforma o la del cliente). El único camino es `toPublicReceipt` de `modules/orders/order-receipts.service.js`,
-> que además es **async**. Concatenar una URL a mano da un 404, y persistirla volvería el archivo
-> legible para siempre — que es justo lo que ese diseño evita.
-
 ### `CashCategory` — el catálogo de etiquetas del tenant
 
 Mismo patrón que `TenantAttribute` ([[Variantes]]): el tenant define su propia taxonomía. `key` (slug

@@ -10,7 +10,6 @@ vi.mock("../shared/storage/credentials.js", () => ({
   default: { uploader: { upload: vi.fn(), destroy: destroyMock } },
   ENV_CREDENTIALS: CREDS,
   credentialsFor: vi.fn(async () => CREDS),
-  credentialsForCloudName: vi.fn(async () => CREDS),
   isEnvAccount: () => true,
   platformAccountConfigured: () => true,
 }));

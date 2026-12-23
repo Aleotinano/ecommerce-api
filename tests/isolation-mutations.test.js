@@ -26,21 +26,18 @@ import request from "supertest";
  */
 
 // Cloudinary mockeado: nada sale a la red. Hace falta porque los caminos de
-// borrado (producto, variante, comprobante, logo) llaman al proveedor.
-const { uploadMock, destroyMock, signMock, CREDS } = vi.hoisted(() => ({
+// borrado (producto, variante, logo) llaman al proveedor.
+const { uploadMock, destroyMock, CREDS } = vi.hoisted(() => ({
   uploadMock: vi.fn(),
   destroyMock: vi.fn(),
-  signMock: vi.fn(),
   CREDS: { cloud_name: "cuenta-test", api_key: "key", api_secret: "secret" },
 }));
 vi.mock("../shared/storage/credentials.js", () => ({
   default: {
     uploader: { upload: uploadMock, destroy: destroyMock },
-    utils: { private_download_url: signMock },
   },
   ENV_CREDENTIALS: CREDS,
   credentialsFor: vi.fn(async () => CREDS),
-  credentialsForCloudName: vi.fn(async () => CREDS),
   isEnvAccount: () => true,
 }));
 
@@ -68,7 +65,6 @@ let shopcoPromo;
 let shopcoCashCategory;
 let shopcoCourier;
 let shopcoOrder;
-let shopcoReceipt;
 let shopcoCustomer;
 
 const productRow = (id) => prisma.product.findUnique({ where: { id } });
@@ -76,7 +72,6 @@ const variantRow = (id) => prisma.productVariant.findUnique({ where: { id } });
 const categoryRow = (id) => prisma.categories.findUnique({ where: { id } });
 const promoRow = (id) => prisma.discount.findUnique({ where: { id } });
 const cashCategoryRow = (id) => prisma.cashCategory.findUnique({ where: { id } });
-const receiptRow = (id) => prisma.orderReceipt.findUnique({ where: { id } });
 const orderRow = (id) => prisma.order.findUnique({ where: { id } });
 const userRow = (id) => prisma.user.findUnique({ where: { id } });
 
@@ -103,7 +98,6 @@ beforeAll(async () => {
     public_id: `cs/shopco-${Math.random().toString(36).slice(2)}`,
   }));
   destroyMock.mockResolvedValue({ result: "ok" });
-  signMock.mockImplementation((publicId) => `https://firmada.test/${publicId}`);
 
   shopcoSpareVariant = await prisma.productVariant.create({
     data: {
@@ -159,22 +153,6 @@ beforeAll(async () => {
     items: [
       { productId: shopcoProduct.id, variantId: shopcoVariant.id, quantity: 1 },
     ],
-  });
-
-  shopcoReceipt = await prisma.orderReceipt.create({
-    data: {
-      tenantId: shopco.id,
-      orderId: shopcoOrder.id,
-      storageProvider: "cloudinary",
-      cloudName: CREDS.cloud_name,
-      publicId: "receipts/shopco-comprobante",
-      resourceType: "image",
-      deliveryType: "authenticated",
-      format: "jpg",
-      mimeType: "image/jpeg",
-      bytes: 1234,
-      originalName: "comprobante.jpg",
-    },
   });
 });
 
@@ -439,21 +417,6 @@ describe("órdenes", () => {
     const row = await orderRow(shopcoOrder.id);
     expect(row.paymentStatus).toBe("PENDING");
     expect(row.paymentConfirmedAt).toBeNull();
-  });
-
-  it("acme no puede borrar un comprobante de una orden de shopco", async () => {
-    const res = await request(app)
-      .delete(`/orders/${shopcoOrder.id}/receipts/${shopcoReceipt.id}`)
-      .set("Cookie", acmeCookie);
-
-    expect(res.status).toBe(404);
-    expect(res.body.error.code).toBe("RECEIPT_NOT_FOUND");
-
-    const row = await receiptRow(shopcoReceipt.id);
-    expect(row.deletedAt).toBeNull();
-    // Y el archivo sigue vivo en el proveedor: el borrado remoto va ANTES del
-    // soft-delete, así que un 404 con `destroy` ya llamado sería una fuga igual.
-    expect(destroyMock).not.toHaveBeenCalled();
   });
 
   it("acme no puede despachar una orden de shopco", async () => {

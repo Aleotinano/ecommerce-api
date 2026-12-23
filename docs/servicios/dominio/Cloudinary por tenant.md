@@ -109,8 +109,8 @@ todos los tenants sin cuenta propia.
 
 > [!warning] El orden importa si ya hay assets en la cuenta de la plataforma
 > **Ver** las imágenes viejas sigue funcionando con las variables vacías: son URLs públicas y las
-> sirve el CDN sin credenciales. Lo que se rompe es **borrar** una imagen vieja y **firmar** un
-> comprobante viejo, porque las dos necesitan las credenciales de la cuenta donde el archivo está.
+> sirve el CDN sin credenciales. Lo que se rompe es **borrar** una imagen vieja, porque
+> necesita las credenciales de la cuenta donde el archivo está.
 > O sea: primero la migración de assets, después vaciar.
 
 **Un tenant con credenciales cargadas que no se pueden descifrar, en cambio, FALLA**
@@ -121,31 +121,21 @@ por cliente viene a evitar — y no se deshace solo: hay que encontrar los asset
 criterio distinto al de `resolveAccessToken` en `modules/_beta/whatsapp/tenant-resolver.js`, que sí
 degrada, y la diferencia es que allá el fallback manda el mensaje igual.
 
-Lo que **no** falla es leer un asset que ya está en la cuenta global: `credentialsForCloudName`
-resuelve ese caso sin mirar las credenciales del tenant, así que un comprobante viejo se sigue
-abriendo aunque las nuevas estén rotas.
-
 > [!note] Por qué esto no se puede llevar más lejos
 > "Que no se muestren las imágenes si el tenant no tiene su cuenta" no es implementable del lado del
 > backend: las imágenes de catálogo son URLs públicas absolutas guardadas en `Product.img` y el
 > navegador las pide directo al CDN de Cloudinary — no estamos en el medio. Lo único que se podría
 > hacer es no devolver la URL en la API, o sea un catálogo sin fotos, que es peor que el problema.
-> Los comprobantes sí son gateables de verdad (se firman por request), pero cortar el acceso a un
-> comprobante ya cargado no protege nada: el archivo lo subió el propio comercio.
 
 ## Los assets viejos se quedan donde están
 
-Un cliente puede cargar su cuenta **después** de tener imágenes y comprobantes subidos. Esos no se
-migran (decisión de producto). "No migrar" no es "no hacer nada": había dos caminos que se rompían
-en silencio y están atendidos.
+Un cliente puede cargar su cuenta **después** de tener imágenes subidas. Esas no se
+migran (decisión de producto). "No migrar" no es "no hacer nada": había un camino que se rompía
+en silencio y está atendido.
 
-1. **Borrar una imagen de catálogo vieja.** `uploader.destroy` contra la cuenta del tenant devuelve
+- **Borrar una imagen de catálogo vieja.** `uploader.destroy` contra la cuenta del tenant devuelve
    `not found` **sin lanzar**, y el asset quedaría huérfano en la cuenta compartida para siempre.
    `deleteCloudinaryImage` reintenta contra `ENV_CREDENTIALS` cuando el resultado no es `ok`.
-2. **Ver un comprobante viejo.** Peor: firmar con la cuenta equivocada no da error, da una URL que
-   404ea al abrirla, y del otro lado hay un CBU que alguien necesita mirar. Por eso
-   `OrderReceipt.cloudName` guarda en qué cuenta quedó cada archivo (`null` = la global), y
-   `signedUrl`/`deleteFile` resuelven con `credentialsForCloudName`.
 
 Lo que queda pendiente es la migración en sí: mientras no se escriba, el catálogo de un cliente que
 cargó su cuenta está **partido entre dos cuentas**. Es más barato y más feo.
@@ -156,15 +146,11 @@ cargó su cuenta está **partido entre dos cuentas**. Es más barato y más feo.
 | --- | --- |
 | `shared/storage/credentials.js` | la resolución de credenciales; sigue exportando el singleton como `default` |
 | `shared/storage/images.js` | imágenes públicas de catálogo; las tres funciones reciben `tenantId` |
-| `shared/storage/cloudinary.js` | comprobantes; `putFile` devuelve `cloudName`, `signedUrl` es **async** |
 | `modules/tenants/tenant-config.service.js` | cifra, valida con ping, invalida la cache de credenciales |
 | `modules/tenants/tenant-config.schema.js` | los tres campos, la regla de "van juntas", las dos listas |
 
-`signedUrl` pasó a ser async porque firmar necesita el `api_secret` del tenant, que sale de la DB;
-arrastra `toPublic()` en `modules/orders/order-receipts.service.js`. La carpeta de las imágenes de catálogo **no**
-cambió (`{CLOUDINARY_FOLDER}/{entity}`, sin tenant): el aislamiento entre clientes ahora es la
-cuenta. En `lib/storage/` la carpeta sí lleva el tenant, porque ahí lo que se separa son archivos
-privados adentro de una misma cuenta.
+La carpeta de las imágenes de catálogo **no** cambió (`{CLOUDINARY_FOLDER}/{entity}`, sin tenant): el
+aislamiento entre clientes es la cuenta.
 
 ## Cómo verificar
 
@@ -172,8 +158,7 @@ privados adentro de una misma cuenta.
   borrado y los caminos HTTP (ping, secreto que no sale, las tres juntas).
 - A mano, con el tenant **`acme`** —nunca `mesa-dulce`— y **sin correr `pnpm seed`** (hace TRUNCATE
   completo): cargar credenciales de una segunda cuenta, subir una imagen de producto y ver en qué
-  dashboard de Cloudinary aterriza; subir un comprobante y abrir la URL firmada; comprobar que un
-  comprobante subido **antes** de cargar las credenciales se sigue abriendo después.
+  dashboard de Cloudinary aterriza.
 
 ## Lo que quedó afuera
 
@@ -185,7 +170,6 @@ privados adentro de una misma cuenta.
 
 ## Relacionado
 
-- [[Órdenes]] §Comprobantes de transferencia — el puerto `lib/storage/` y `OrderReceipt.cloudName`.
 - [[TenantConfig]] — cómo se derivan whitelist y `select` desde Zod.
 - [[Producción sin cuentas (propuesta)]] — el otro documento de onboarding de clientes reales.
 - `docs/ARCHITECTURE.md` §11 — lo que queda como GAP.

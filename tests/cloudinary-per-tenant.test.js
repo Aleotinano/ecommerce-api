@@ -20,17 +20,15 @@ process.env.SECRET_ENC_KEY ||= randomBytes(32).toString("hex");
  * con qué `cloud_name` se llamó al SDK: es la única evidencia real de que dos
  * tenants terminaron en cuentas distintas.
  */
-const { uploadMock, destroyMock, signMock, pingMock } = vi.hoisted(() => ({
+const { uploadMock, destroyMock, pingMock } = vi.hoisted(() => ({
   uploadMock: vi.fn(),
   destroyMock: vi.fn(),
-  signMock: vi.fn(),
   pingMock: vi.fn(),
 }));
 vi.mock("cloudinary", () => ({
   v2: {
     config: vi.fn(),
     uploader: { upload: uploadMock, destroy: destroyMock },
-    utils: { private_download_url: signMock },
     api: { ping: pingMock },
   },
 }));
@@ -41,7 +39,6 @@ const { encryptSecret, decryptSecret } = await import("../shared/infra/crypto.js
 const {
   ENV_CREDENTIALS,
   credentialsFor,
-  credentialsForCloudName,
   invalidateCredentials,
   platformAccountConfigured,
   resetCredentialsCache,
@@ -106,7 +103,6 @@ beforeEach(() => {
     public_id: "carpeta/img",
   });
   destroyMock.mockReset().mockResolvedValue({ result: "ok" });
-  signMock.mockReset().mockReturnValue("https://firmada.test/asset");
   // `cloudinary.v2.api.ping` toma las opciones PRIMERAS (el mapping `ping: 0` de
   // lib/v2/api.js: cero argumentos posicionales antes de options). Este mock decía lo
   // contrario y por eso la suite entera pasaba en verde mientras producción devolvía
@@ -487,48 +483,6 @@ describe("CLOUDINARY_URL como alias de las tres variables", () => {
 
     const [, opciones] = uploadMock.mock.calls[0];
     expect(opciones.cloud_name).toBe("la-nube");
-  });
-});
-
-describe("credentialsForCloudName", () => {
-  it("un asset de la cuenta global se sigue firmando contra la global", async () => {
-    // El caso del cliente que carga su cuenta DESPUÉS de tener archivos subidos:
-    // los viejos no se migran y hay que seguir llegando a ellos.
-    await cargarCredenciales(acme.id, {
-      cloudName: CUENTA_PROPIA.cloudName,
-      apiKey: encryptSecret(CUENTA_PROPIA.apiKey),
-      apiSecret: encryptSecret(CUENTA_PROPIA.apiSecret),
-    });
-
-    const creds = await credentialsForCloudName(acme.id, null);
-
-    expect(creds.cloud_name).toBe(ENV_CREDENTIALS.cloud_name);
-  });
-
-  it("un comprobante viejo se abre aunque las credenciales del tenant estén rotas", async () => {
-    // Se resuelve sin mirar las del tenant: leer un archivo que está en la cuenta
-    // global no depende de que la cuenta nueva esté bien cargada.
-    await cargarCredenciales(acme.id, {
-      cloudName: CUENTA_PROPIA.cloudName,
-      apiKey: "esto-no-descifra",
-      apiSecret: "esto-tampoco",
-    });
-
-    const creds = await credentialsForCloudName(acme.id, null);
-
-    expect(creds.cloud_name).toBe(ENV_CREDENTIALS.cloud_name);
-  });
-
-  it("un asset de la cuenta del cliente se firma con la del cliente", async () => {
-    await cargarCredenciales(acme.id, {
-      cloudName: CUENTA_PROPIA.cloudName,
-      apiKey: encryptSecret(CUENTA_PROPIA.apiKey),
-      apiSecret: encryptSecret(CUENTA_PROPIA.apiSecret),
-    });
-
-    const creds = await credentialsForCloudName(acme.id, CUENTA_PROPIA.cloudName);
-
-    expect(creds.cloud_name).toBe(CUENTA_PROPIA.cloudName);
   });
 });
 

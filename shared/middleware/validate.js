@@ -1,11 +1,9 @@
-import { cleanupUploadedImage, cleanupUploadedReceipt } from "./upload.js";
+import { cleanupUploadedImage } from "./upload.js";
 
 // Multer ya escribió el archivo en disco cuando esto corre: si la validación
-// rechaza el request, el temporal se queda ahí para siempre. Se limpian los dos
-// campos posibles porque `validate` es genérico y no sabe qué ruta lo montó.
+// rechaza el request, el temporal se queda ahí para siempre.
 const cleanupUploads = (req) => {
   void cleanupUploadedImage(req);
-  void cleanupUploadedReceipt(req);
 };
 
 export const validate = (schemas) => {

@@ -27,7 +27,7 @@ Es la fecha de la **última transición de estado**: desde cuándo la orden est�
 "Preparando" a las 14:28, cuando en realidad recién había empezado a prepararse.
 
 Y no uses `updatedAt` como sustituto: lo corre **cualquier** edición administrativa —confirmar una
-transferencia, adjuntar un comprobante—, así que un trámite de dinero le resetea el reloj de
+transferencia, por ejemplo—, así que un trámite de dinero le resetea el reloj de
 producción a una orden que hace rato que espera.
 
 Notas:

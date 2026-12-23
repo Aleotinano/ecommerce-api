@@ -31,7 +31,7 @@ una sola base de datos compartida.
 | Validación | Zod 4 (`schemas/*.schema.js`) vía `shared/middleware/validate.js` |
 | Auth | JWT (`jsonwebtoken`) + argon2 para passwords |
 | Cache / rate limit | Redis (`ioredis`, `shared/infra/redis.js`, `shared/infra/cache.js`) + `express-rate-limit` |
-| Imágenes | Cloudinary por tenant (`shared/storage/credentials.js`, `lib/storage/`) |
+| Imágenes | Cloudinary por tenant (`shared/storage/`) |
 | Pagos | MercadoPago en la cuenta de cada comercio (se ofrece con la cuenta conectada) |
 | Tests | Vitest + supertest contra una DB real `omise_test` (`vitest.config.js`, `tests/global-setup.js`) |
 | Deploy | Server casero + Cloudflare Tunnel (`api.omise.com.ar`; Funnel `ts.net` como respaldo); fronts en Vercel. Ver [DEPLOY.md](DEPLOY.md) |
@@ -59,7 +59,7 @@ en el service.
 | `shared/middleware/`, `shared/schemas/` | Middlewares transversales (CORS, rate limit, upload, validación, errores) y schemas Zod comunes |
 | `shared/llm/` | Cliente LLM que usan los módulos beta |
 | `prisma/` | `schema.prisma`, `migrations/`, seeds (base + uno por tenant real) y scripts de operación |
-| `scripts/` | Tareas puntuales: purgar comprobantes, importar movimientos MP, limpiar órdenes, chequear Cloudinary |
+| `scripts/` | Tareas puntuales: importar movimientos MP, limpiar órdenes, chequear Cloudinary |
 | `tests/` | Vitest de integración (pegan a la DB de test). `routes-snapshot.test.js` fija la superficie REST |
 | `front-md-guia/` | Guías que le explican al front cómo usar cada endpoint |
 | `docs/` | Esta doc, DEPLOY, incidentes y revisiones semanales (vault de Obsidian) |
@@ -89,7 +89,6 @@ modules/orders/
   orders.routes.js  store-orders.routes.js  order-statuses.routes.js  orders.schema.js
   orders.controller.js  order-delivery.controller.js  order-payments.controller.js
   orders.service.js        ← fachada: OrderModel
-  order-receipts.service.js ← OrderReceiptModel
   use-cases/               ← create, reads, review, payments, delivery, …
   lib/                     ← state, statuses, pricing, payment-ledger, order-view, …
 ```
@@ -132,7 +131,7 @@ modules/orders/
 | Combos | `ComboAllowedProduct`, `ComboAllowedCategory` |
 | Descuentos (la API todavía dice `/promos`) | `Discount`, `DiscountTier` (descuento por cantidad), `DiscountProduct` |
 | Carrito | `Cart` (de `userId` **o** de `guestId`), `CartItem` (`comboSelection` Json, campos de turno para servicios) |
-| Órdenes | `Order` (~70 columnas), `OrderItem` (con `parentItemId` para líneas hijas de combo), `OrderStatusHistory`, `OrderPayment` (libro de cobros), `OrderReceipt` (comprobantes subidos) |
+| Órdenes | `Order` (~70 columnas), `OrderItem` (con `parentItemId` para líneas hijas de combo), `OrderStatusHistory`, `OrderPayment` (libro de cobros) |
 | Caja *(congelado)* | `CashRegisterSession`, `CashMovement`, `CashCategory` |
 | Delivery *(congelado)* | `DeliveryTier`, `Courier`, `DeliveryRun`, `CourierSettlement` |
 | Otros | `AccountMovement` (transferencias MP), `ContentSuggestion`, `SuggestionImage` |
@@ -164,7 +163,6 @@ erDiagram
   OrderItem |o--o{ OrderItem : "parentItemId (combo)"
   Order ||--o{ OrderStatusHistory : ""
   Order ||--o{ OrderPayment : "libro de cobros"
-  Order ||--o{ OrderReceipt : "comprobantes"
 ```
 
 ### Cosas del schema que hay que saber
@@ -277,7 +275,7 @@ Los routers de compra (`/cart`, `/orders`, `/delivery`) llevan `requireShopMode`
 | Variantes | `/variants/:productId…` | `catalogo` |
 | Categorías | `/categories…` | `catalogo` para escribir |
 | Promos | `/promos…` | `catalogo` para escribir |
-| Órdenes | `GET /orders/all`, `/counts`, `/export`, `/:id`; `PATCH /:id` (estado); `POST /:id/review`; `POST /:id/confirm-transfer`, `/confirm-deposit`, `/confirm-payment`, `/payments`, `/receipts` | `ordenes` |
+| Órdenes | `GET /orders/all`, `/counts`, `/export`, `/:id`; `PATCH /:id` (estado); `POST /:id/review`; `POST /:id/confirm-transfer`, `/confirm-deposit`, `/confirm-payment`, `/payments` | `ordenes` |
 | Configuración | `PATCH /tenant-config/:tenantId`, `/logo` | `configuracion` |
 | Equipo | `/staff…` | `equipo` |
 
@@ -326,7 +324,7 @@ sequenceDiagram
   S->>S: resolveCartOwner (cookie guestId si no hay sesión)
   S->>DB: Cart + CartItem (valida producto/variante/stock del tenant)
   C->>S: POST /store/orders {nombre, teléfono, entrega, pago}
-  S->>DB: tx: priceItems -> Order NEW (origin STORE) + OrderItem + historial; vacía el carrito
+  S->>DB: tx: priceItems -> Order NEW (origin STORE) + OrderItem + historial, y vacía el carrito
   S-->>C: orden + tracking.token + link de WhatsApp
   C-->>A: (manda el pedido por WhatsApp)
   A->>P: GET /orders/all (cookie access_token)

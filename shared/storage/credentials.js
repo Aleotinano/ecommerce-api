@@ -252,36 +252,6 @@ async function resolveCredentials(tenantId) {
 }
 
 /**
- * Credenciales para tocar un asset que YA existe y del que sabemos en qué cuenta
- * quedó (`cloudName` persistido junto al asset).
- *
- * Existe porque un tenant puede cargar su cuenta propia **después** de tener assets
- * subidos: esos se quedan en la global y hay que seguir firmándolos y borrándolos
- * ahí. `null` = cuenta global (las filas anteriores a que existiera la columna).
- *
- * El atajo de arriba tiene un efecto que conviene notar: un asset de la cuenta
- * global se resuelve **sin mirar** las credenciales del tenant, así que los
- * comprobantes viejos se siguen pudiendo abrir aunque las del tenant estén rotas.
- */
-export async function credentialsForCloudName(tenantId, cloudName) {
-  if (!cloudName || cloudName === ENV_CREDENTIALS.cloud_name) {
-    return requirePlatformAccount();
-  }
-
-  const credentials = await credentialsFor(tenantId);
-  if (credentials.cloud_name === cloudName) return credentials;
-
-  // El asset está en una cuenta que ya no es ni la del tenant ni la global (el
-  // cliente cambió de cuenta dos veces). No hay con qué firmarlo; que se vea en el
-  // log y no como un 404 misterioso del lado del panel.
-  log.warn(
-    { tenantId, cloudName, current: credentials.cloud_name },
-    "el asset está en una cuenta de Cloudinary que ya no está configurada"
-  );
-  return credentials;
-}
-
-/**
  * Ping a la cuenta con credenciales sueltas, para validarlas ANTES de guardarlas.
  * Un `api_secret` mal pegado se descubre acá y no seis horas después, cuando
  * alguien sube una foto.

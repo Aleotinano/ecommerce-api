@@ -43,7 +43,7 @@ Referencia de API para integrar lo nuevo del servicio de órdenes:
   stock devuelve 409 `INSUFFICIENT_STOCK` y la orden sigue en `NEW`. Cancelar una orden ya aceptada
   devuelve el stock.
 - Pasar a `COMPLETED` con saldo por transferencia sin confirmar devuelve 409 `TRANSFER_NOT_CONFIRMED`
-  (`details: { falta, comprobantes }`): primero `POST /orders/:id/confirm-transfer`.
+  (`details: { falta }`): primero `POST /orders/:id/confirm-transfer`.
 
 ### 1.1 Nada avanza solo
 
