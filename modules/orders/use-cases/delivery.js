@@ -15,7 +15,7 @@ import { paymentSummary } from "../lib/state.js";
 import { assertDeliveryAction, assertRunCanDepart } from "../lib/delivery-state.js";
 import { orderItemsInclude } from "../lib/query.js";
 import { resolvePaymentChannel } from "../lib/payment-ledger.js";
-import { decrementLineStock, restoreLineStock, stockLinesOf } from "../lib/stock.js";
+import { decrementLineStock, stockLinesOf } from "../lib/stock.js";
 import {
   lockCourier,
   lockOrders,
@@ -190,8 +190,8 @@ function collectedViaFor(order, channel) {
 
 /**
  * Entregado ≠ completado: solo se sella. La plata entra a la caja cuando el cadete
- * la rinde. El stock, en cambio, baja ACÁ: la mercadería ya se fue, y esperar a la
- * rendición dejaba al catálogo vendiendo algo que no está.
+ * la rinde. El stock ya bajó al preparar; se descuenta acá solo si la orden entró a
+ * producción sin sellarlo (las anteriores a ese cambio).
  */
 export async function markDelivered({ tenantId, orderId, channel, actor = staffActor() }) {
   const { order, stockDecremented } = await prisma.$transaction(async (tx) => {
@@ -230,38 +230,29 @@ export async function markDelivered({ tenantId, orderId, channel, actor = staffA
   return order;
 }
 
-/** «Deshacer»: vuelve a «En camino» mientras la plata no se rindió. */
+/**
+ * «Deshacer»: vuelve a «En camino» mientras la plata no se rindió. El stock no se
+ * toca: el pedido sigue preparado y su mercadería, comprometida. Solo cancelar la
+ * devuelve (`updateOrderStatus`).
+ */
 export async function undoDelivery({ tenantId, orderId, actor = staffActor() }) {
-  const { order, stockRestored } = await prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx) => {
     const current = await lockedOrder(tx, { tenantId, orderId, actor });
     assertDeliveryAction(current, "undoDeliver");
 
-    if (current.stockCommittedAt) {
-      for (const line of stockLinesOf(current)) {
-        await restoreLineStock(tx, line);
-      }
-    }
-
     await touchRun(tx, current.deliveryRunId);
 
-    const updated = await tx.order.update({
+    return tx.order.update({
       where: { id: orderId },
       data: {
         deliveredAt: null,
         deliveredById: null,
         deliveredBy: null,
         collectedVia: null,
-        stockCommittedAt: null,
       },
       include: deliveryInclude,
     });
-
-    return { order: updated, stockRestored: !!current.stockCommittedAt };
   });
-
-  if (stockRestored) await invalidateProductsCache(tenantId);
-
-  return order;
 }
 
 /**

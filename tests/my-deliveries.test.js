@@ -400,7 +400,7 @@ describe("en la puerta", () => {
 });
 
 describe("deshacer una entrega", () => {
-  it("vuelve a En camino y devuelve el stock", async () => {
+  it("vuelve a En camino y no devuelve el stock", async () => {
     const order = await enCamino(pau);
     await comoPau("post", `/me/deliveries/${order.id}/delivered`, { channel: "TRANSFER" });
 
@@ -412,7 +412,7 @@ describe("deshacer una entrega", () => {
       deliveredAt: null,
       collectedVia: null,
     });
-    expect(await stockActual()).toBe(STOCK);
+    expect(await stockActual()).toBe(STOCK - 1);
   });
 
   it("lo que el admin ya rindió no se deshace", async () => {

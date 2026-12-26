@@ -51,7 +51,7 @@ export async function decrementLineStock(tx, line) {
   }
 }
 
-/** La vuelta atrás de `decrementLineStock`: deshacer una entrega devuelve la mercadería. */
+/** La vuelta atrás de `decrementLineStock`: cancelar una orden devuelve la mercadería. */
 export async function restoreLineStock(tx, line) {
   if (line.variantId == null) return;
 

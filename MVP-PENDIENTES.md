@@ -32,4 +32,4 @@ Lo que ya está en la API: `isDemo` en el tenant, el bloqueo de solo lectura con
 
 - [ ] Probarlo con un primer comercio real.
 - [ ] Retomar caja y despacho (hoy en `modules/_frozen`).
-- [ ] **[API] Deshacer una entrega** devuelve el stock aunque la orden siga preparada. Se corrige solo al volver a entregarla, pero mientras tanto el catálogo muestra de más.
+- [x] **[API] Deshacer una entrega** ya no devuelve el stock: solo lo devuelve cancelar el pedido.

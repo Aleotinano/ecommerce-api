@@ -1124,9 +1124,9 @@ model Order {
   // transferencia confirmada. Es el canal que la rendición le pasa al libro.
   collectedVia  PaymentChannel?
 
-  // El stock bajó al ENTREGAR, no al completar: la mercadería ya se fue, y
-  // esperar a la rendición dejaba el catálogo vendiendo durante horas algo que
-  // no está. Con el sello puesto, COMPLETED no lo descuenta de nuevo.
+  // El stock bajó al pasar a producción: desde ahí la mercadería está comprometida.
+  // Con el sello puesto, ni entregar ni completar lo descuentan de nuevo, y solo
+  // cancelar lo devuelve.
   stockCommittedAt DateTime?
 
   courierSettlementId Int?

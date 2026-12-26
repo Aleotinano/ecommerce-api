@@ -285,7 +285,30 @@ describe("en la puerta", () => {
     });
   });
 
-  it("«Deshacer» vuelve a En camino y devuelve el stock", async () => {
+  it("«Deshacer» no devuelve el stock de un pedido preparado; cancelarlo, sí", async () => {
+    const nueva = await crearOrden();
+    await prisma.order.update({ where: { id: nueva.id }, data: { status: "NEW" } });
+    expect((await api("patch", `/orders/${nueva.id}`, { status: "PROCESSING" })).status).toBe(200);
+    expect(await stockActual()).toBe(STOCK - 1);
+
+    const { body } = await asignar(nueva.id, pau.id);
+    await salir(body.order.deliveryRun.id);
+    expect((await entregar(nueva.id)).status).toBe(200);
+    expect(await stockActual()).toBe(STOCK - 1);
+
+    const deshecha = await api("delete", `/orders/${nueva.id}/delivery/delivered`);
+    expect(deshecha.status).toBe(200);
+    expect(await stockActual()).toBe(STOCK - 1);
+
+    expect((await entregar(nueva.id)).status).toBe(200);
+    expect(await stockActual()).toBe(STOCK - 1);
+
+    await api("delete", `/orders/${nueva.id}/delivery/delivered`);
+    expect((await api("patch", `/orders/${nueva.id}`, { status: "CANCELLED" })).status).toBe(200);
+    expect(await stockActual()).toBe(STOCK);
+  });
+
+  it("«Deshacer» vuelve a En camino", async () => {
     const order = await enCamino(pau);
     await entregar(order.id);
 
@@ -297,7 +320,7 @@ describe("en la puerta", () => {
       deliveredAt: null,
       collectedVia: null,
     });
-    expect(await stockActual()).toBe(STOCK);
+    expect(await stockActual()).toBe(STOCK - 1);
   });
 
   it("una orden en reparto no se completa a mano: va por la rendición", async () => {

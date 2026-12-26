@@ -66,6 +66,7 @@ corrigen a mano: el borrador sale de los commits.
 
 ### Arreglos
 
+- **Deshacer una entrega** ya no devuelve el stock: el pedido sigue preparado.
 - **Cobros**: dos confirmaciones a la vez ya no anotan dos cobros. Se puede cobrar la diferencia si
   sube el total, completar una transferencia o una seña cobradas en parte, y volver a cobrar después de
   una devolución total. `pendingByChannel` nunca suma más que `pending`.

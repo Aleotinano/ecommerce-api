@@ -1,7 +1,7 @@
 ---
 tags: [servicio, dominio/despacho, dominio/ordenes, dominio/caja]
 estado: en-curso
-ultima-revision: 2026-09-28
+ultima-revision: 2026-12-26
 lado: backend
 ---
 
@@ -40,9 +40,9 @@ registraría plata que sigue en el bolsillo del cadete. Por eso:
 - **Entregar solo sella** `Order.deliveredAt`. No cobra ni completa.
 - **La rendición completa en lote**: ahí entra el cobro al libro y a la caja, en el turno en que se
   rinde.
-- **El stock baja al ENTREGAR** (`Order.stockCommittedAt`), no al rendir: la mercadería ya se fue, y
-  esperar a la rendición dejaba al catálogo vendiendo durante horas algo que no está. «Deshacer» lo
-  devuelve. `completeOrderInTx` saltea el descuento si ya está sellado. Decisión del usuario, 2026-09-27.
+- **El stock ya bajó al PREPARAR** (`Order.stockCommittedAt`), así que entregar y rendir no lo tocan.
+  «Deshacer» una entrega tampoco lo devuelve, porque el pedido sigue preparado: solo cancelar lo
+  devuelve (2026-12-26). `completeOrderInTx` saltea el descuento si ya está sellado.
 
 Lo que esto mueve y cómo quedó cubierto:
 
@@ -142,8 +142,8 @@ la seña). La usan la rendición, el `collect` de cada orden, la hoja de ruta y 
 | POST | `/orders/:id/delivery/failed` `{reason?}` | «No estaba» | `despacho` |
 | POST | `/orders/:id/delivery/retry` | «Reintentar al final» | `despacho` |
 | POST | `/orders/:id/delivery/postpone` | «Dejar para la próxima» (a la vuelta por salir del mismo cadete) | `despacho` |
-| POST | `/orders/:id/delivery/delivered` `{channel?}` | Entregar: sella, baja el stock, NO cobra | `despacho` |
-| DELETE | `/orders/:id/delivery/delivered` | «Deshacer», mientras no se rindió; devuelve el stock | `despacho` |
+| POST | `/orders/:id/delivery/delivered` `{channel?}` | Entregar: sella, NO cobra | `despacho` |
+| DELETE | `/orders/:id/delivery/delivered` | «Deshacer», mientras no se rindió; no toca el stock | `despacho` |
 | PATCH | `/orders/:id/location` `{addressMapsUrl}` | «Actualizar ubicación». Si el link trae coordenadas se guardan (`modules/orders/lib/maps-url.js`); si es corto, las viejas se borran | `despacho` |
 | GET | `/couriers/:id/settlement` | El paso de la rendición: órdenes, efectivo esperado, transferencias | `despacho` |
 | POST | `/couriers/:id/settlements` | Confirmar la rendición | `despacho` |
@@ -195,7 +195,7 @@ Hecho:
 
 - «Entregados» (`ui/DeliveredList.tsx`): un `ListGroup` por cadete con efectivo y transferencias,
   «Todo entregado» cuando no le queda nada en la calle, «Deshacer» en cada pedido (vuelve a «En
-  reparto» y devuelve el stock), «Recibir rendición · $X» y, al pie, «Efectivo en la calle» y
+  reparto»; el stock no se mueve), «Recibir rendición · $X» y, al pie, «Efectivo en la calle» y
   «Rendidos hoy» (lo `SETTLED` que el cierre de caja todavía no archivó).
 - La rendición va en el riel (`panel/SettlementBody.tsx` + `panel/sections/settlement/forms/
   SettlementForm.tsx`, datos en `hooks/useSettlement.ts`). La card de comando dice «Rendición
