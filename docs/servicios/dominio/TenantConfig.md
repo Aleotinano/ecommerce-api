@@ -69,6 +69,8 @@ Campos por grupo:
   mercadería, `null` = sin bonificación). Se prende/apaga con
   `node prisma/set-delivery-pricing.js <slug> on|off` (exige origen y al menos un `DeliveryTier`
   cargados). Ver [[Órdenes]] → "Envío por escalones de distancia + despacho a repartidores".
+- **Envío por zonas** (2026-12-26): `deliveryZonesEnabled` (default `false`) lo edita el tenant, pero
+  solo se prende con alguna zona cargada. Ver [[Zonas de envío]].
 - **Caja**: `cashRegisterEnabled` (default de columna `false`) — habilita el módulo de [[Caja]]. **No
   lo edita el tenant**: prendido, cobrar sin turno abierto falla, así que es de la misma clase que los
   cuatro de arriba. Desde 2026-08-20 **es parte del perfil** y los perfiles de tienda lo traen en

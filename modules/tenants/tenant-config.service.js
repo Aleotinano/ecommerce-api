@@ -94,6 +94,7 @@ const STOREFRONT_FIELDS = [
   "depositEnabled",
   "depositPercentage",
   "deliveryPricingEnabled",
+  "deliveryZonesEnabled",
   "deliveryFreeFrom",
   "prepTimeValue",
   "prepTimeUnit",
@@ -262,6 +263,14 @@ export const TenantConfigModel = {
       }
     }
 
+    if (data.deliveryZonesEnabled && !(await prisma.deliveryZone.count({ where: { tenantId } }))) {
+      throw createError(
+        "Dibujá al menos una zona antes de limitar los envíos",
+        "DELIVERY_ZONES_REQUIRED",
+        409
+      );
+    }
+
     // Borrar el origen de envío (las dos coordenadas en null, ya validado en
     // par por el schema) con `deliveryPricingEnabled` prendido dejaría un
     // tenant cobrando envío sin saber desde dónde medir — el mismo hueco que
@@ -275,7 +284,8 @@ export const TenantConfigModel = {
         where: { tenantId },
         select: { deliveryPricingEnabled: true },
       });
-      if (current?.deliveryPricingEnabled) {
+      const zonesByDistance = await prisma.deliveryZone.count({ where: { tenantId, price: null } });
+      if (current?.deliveryPricingEnabled || zonesByDistance > 0) {
         throw createError(
           "No se puede borrar el origen de envío mientras el cobro de envío por distancia está activo",
           "DELIVERY_ORIGIN_REQUIRED",

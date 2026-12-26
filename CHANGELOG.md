@@ -64,6 +64,13 @@ corrigen a mano: el borrador sale de los commits.
 - **Revisión de órdenes**: `POST /orders/:id/review` acepta `cashChangeFor` (`null` lo borra; `400
   CASH_CHANGE_TOO_LOW` o `CASH_CHANGE_NOT_APPLICABLE`) y devuelve `image` en cada producto.
 
+- **Zonas de envío**: el comercio dibuja hasta dónde entrega (`/delivery/zones`) y las prende con
+  `deliveryZonesEnabled`. Cada una tiene precio fijo o cobra por distancia; superpuestas, vale la más
+  chica. Los pedidos guardan `deliveryZoneName` y las cotizaciones devuelven `zone`. **Al deployar**:
+  publicar la tienda antes que el editor del panel, porque con zonas prendidas exige ubicación.
+- **Mostrador fuera de zona**: `POST /orders` ya no rechaza el pedido; lo crea sin precio de envío y
+  devuelve `deliveryWarning`.
+
 ### Arreglos
 
 - **Deshacer una entrega** ya no devuelve el stock: el pedido sigue preparado.

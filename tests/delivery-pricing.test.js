@@ -54,6 +54,7 @@ describe("quoteDelivery", () => {
       tier: null,
       fee: null,
       freeApplied: false,
+      zone: null,
     });
   });
 

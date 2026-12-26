@@ -42,6 +42,7 @@ model Tenant {
   cashMovements          CashMovement[]
   accountMovements       AccountMovement[]
   deliveryTiers          DeliveryTier[]
+  deliveryZones          DeliveryZone[]
   couriers               Courier[]
   deliveryRuns           DeliveryRun[]
   courierSettlements     CourierSettlement[]
@@ -187,6 +188,11 @@ model TenantConfig {
   // un error que se lo explique.
   deliveryPricingEnabled Boolean @default(false)
 
+  // Entregar solo dentro de las zonas dibujadas (DeliveryZone). Prendido, manda sobre
+  // `deliveryPricingEnabled`: el precio sale de la zona. Lo edita el tenant, y solo
+  // se prende con alguna zona cargada (TenantConfigModel.update).
+  deliveryZonesEnabled Boolean @default(false)
+
   // Origen del cálculo: dónde está el local. NO se deriva de `contactAddress`
   // (texto libre, sin geocoding server-side — ver Order.addressMapsUrl). Van las
   // dos juntas o ninguna, y con `deliveryPricingEnabled` en true son obligatorias
@@ -312,6 +318,26 @@ model DeliveryTier {
   tenant Tenant @relation(fields: [tenantId], references: [id])
 
   @@unique([tenantId, maxKm])
+  @@index([tenantId])
+}
+
+// Hasta dónde entrega el comercio, dibujado en el mapa. `polygon` es un Polygon de
+// GeoJSON con un solo anillo (`[lng, lat]`), validado en modules/shipping/shipping.schema.js.
+// No hace falta PostGIS: son pocas por tenant y el punto se busca en memoria.
+model DeliveryZone {
+  id        Int      @id @default(autoincrement())
+  tenantId  Int
+  name      String
+  polygon   Json
+  // null = por distancia, con los escalones del tenant.
+  price     Float?
+  // Pausada no cotiza: una dirección que solo cae en ella está fuera de zona.
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
   @@index([tenantId])
 }
 
@@ -1005,6 +1031,10 @@ model Order {
   // caja (expectedByChannel, buildSettlementEntries, el vuelto) deriva de
   // `total`. El subtotal de mercadería es el derivado: `total - (deliveryFee ?? 0)`.
   deliveryFee Float?
+
+  // En qué zona cayó, snapshot como `deliveryFee`: renombrar o borrar la zona no toca
+  // los pedidos ya tomados. null = sin zonas, sin coordenadas o fuera de todas.
+  deliveryZoneName String?
 
   // Procedencia + revisión (solo las órdenes ADMIN nacen ya validadas: las de
   // BOT y STORE las carga el cliente y necesitan el OK de un humano).

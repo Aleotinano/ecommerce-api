@@ -75,6 +75,8 @@ app.use(middleWare());
 // firma sobre el RAW body (el router parsea con su propio verify -> req.rawBody).
 app.use("/webhooks/whatsapp", whatsappWebhookRouter);
 
+// El borde de una zona de envío no entra en los 10kb del resto.
+app.use("/delivery/zones", express.json({ limit: "100kb" }));
 app.use(express.json({ limit: "10kb" }));
 app.use(cookieParser());
 app.use(compression());

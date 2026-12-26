@@ -16,9 +16,9 @@ import { loadPrepTime } from "../lib/prep-time.js";
 import { assertMethodEnabled, resolveContactPhone } from "../lib/guards.js";
 import {
   DELIVERY_CONFIG_SELECT,
-  loadDeliveryTiers,
+  loadDeliveryRules,
   assertDeliveryCoords,
-  resolveDeliveryFee,
+  resolveDelivery,
 } from "../lib/delivery-fee.js";
 
 /**
@@ -110,7 +110,7 @@ export async function create({
 
   // Contacto: se resuelve ANTES de abrir la transacción para que un teléfono
   // faltante o ilegible corte el checkout sin haber tocado stock ni carrito.
-  const [config, user, deliveryTiers] = await Promise.all([
+  const [config, user, deliveryRules] = await Promise.all([
     prisma.tenantConfig.findUnique({
       where: { tenantId },
       select: {
@@ -141,7 +141,7 @@ export async function create({
           select: { phone: true, username: true },
         }),
     // Solo si hace falta: un PICKUP no tiene nada que cotizar.
-    loadDeliveryTiers(prisma, tenantId, fulfillmentMethod),
+    loadDeliveryRules(prisma, tenantId, fulfillmentMethod),
   ]);
 
   const { phone: resolvedPhone, saveToUser } = resolveContactPhone({
@@ -223,14 +223,15 @@ export async function create({
   // cuánto compró, y tiene que cortar el checkout antes de tocar stock o vaciar
   // el carrito. La elección de escalón no depende de `itemsTotal`, así que si
   // esto no lanza, el cálculo de abajo (ya con el subtotal real) tampoco lo hará.
-  resolveDeliveryFee({
+  const deliveryQuery = {
     fulfillmentMethod,
     addressLat,
     addressLng,
     config,
-    tiers: deliveryTiers,
-    itemsTotal: null,
-  });
+    rules: deliveryRules,
+    blocking: origin === "STORE",
+  };
+  resolveDelivery(deliveryQuery);
 
   // La seña del tenant se respeta también en el checkout web. Antes solo la
   // resolvían `createDraft` (bot) y `reviewOrder`, así que una orden creada por
@@ -282,14 +283,8 @@ export async function create({
     // de arriba para decidir si aplica `deliveryFreeFrom`. `total` pasa a ser
     // mercadería + envío — es lo que el cliente paga, y todo el motor de caja
     // de acá abajo (MIXED, `cashChangeFor`, la seña) deriva de esta variable.
-    const deliveryFee = resolveDeliveryFee({
-      fulfillmentMethod,
-      addressLat,
-      addressLng,
-      config,
-      tiers: deliveryTiers,
-      itemsTotal,
-    });
+    const delivery = resolveDelivery({ ...deliveryQuery, itemsTotal });
+    const deliveryFee = delivery.fee;
     const total = roundMoney(itemsTotal + (deliveryFee ?? 0));
 
     // El desglose del pago mixto se valida contra el total que acabamos de
@@ -351,6 +346,7 @@ export async function create({
         addressDetails,
         addressMapsUrl,
         deliveryFee,
+        deliveryZoneName: delivery.zoneName,
         paymentMethod,
         paymentNote,
         cashAmount,
@@ -425,6 +421,10 @@ export async function create({
     // después— y por eso viaja hasta el controller de esta forma, en vez de
     // cambiarle la firma de retorno a `create`, que comparten la ruta de
     // tienda y la de admin.
-    return tracking ? { ...created, trackingToken: tracking.token } : created;
+    return {
+      ...created,
+      ...(tracking && { trackingToken: tracking.token }),
+      ...(delivery.warning && { deliveryWarning: delivery.warning }),
+    };
   });
 }

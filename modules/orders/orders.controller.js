@@ -95,6 +95,7 @@ export class OrderController {
           paymentStatus: order.paymentStatus,
           ...fulfillmentOf(order),
           ...readyOf(order),
+          deliveryWarning: order.deliveryWarning ?? null,
           total: order.total,
           createdAt: order.createdAt,
           productos: order.orderItems.map((item) => ({

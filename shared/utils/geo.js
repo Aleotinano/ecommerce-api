@@ -48,3 +48,49 @@ export function sortByDistanceFrom(origin, points, direction = "nearest", getCoo
       sign * (haversineKm(origin, getCoords(a)) - haversineKm(origin, getCoords(b)))
   );
 }
+
+/**
+ * Los tres de abajo trabajan sobre el anillo de un polígono GeoJSON: puntos
+ * `[lng, lat]` —al revés que el resto del módulo— con el último igual al primero.
+ */
+export function pointInRing({ lat, lng }, ring) {
+  let inside = false;
+  for (let i = 0; i < ring.length - 1; i++) {
+    const [x1, y1] = ring[i];
+    const [x2, y2] = ring[i + 1];
+    if (y1 > lat !== y2 > lat && lng < ((x2 - x1) * (lat - y1)) / (y2 - y1) + x1) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/** Superficie aproximada en km². Alcanza para comparar zonas de un mismo reparto. */
+export function ringAreaKm2(ring) {
+  const [lng0, lat0] = ring[0];
+  const kmPerDegree = toRadians(1) * EARTH_RADIUS_KM;
+  const flat = ring.map(([lng, lat]) => [
+    (lng - lng0) * kmPerDegree * Math.cos(toRadians(lat0)),
+    (lat - lat0) * kmPerDegree,
+  ]);
+
+  let twice = 0;
+  for (let i = 0; i < flat.length - 1; i++) {
+    twice += flat[i][0] * flat[i + 1][1] - flat[i + 1][0] * flat[i][1];
+  }
+  return Math.abs(twice) / 2;
+}
+
+/** Si dos lados se cruzan. Que se toquen en un punto no cuenta. */
+export function ringCrossesItself(ring) {
+  const side = (a, b, c) =>
+    Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+
+  for (let i = 0; i < ring.length - 1; i++) {
+    for (let j = i + 2; j < ring.length - 1; j++) {
+      const [a, b, c, d] = [ring[i], ring[i + 1], ring[j], ring[j + 1]];
+      if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true;
+    }
+  }
+  return false;
+}

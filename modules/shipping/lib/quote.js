@@ -1,6 +1,7 @@
 import prisma from "../../../shared/infra/prisma.js";
 import { createError } from "../../../shared/utils/error.js";
 import { getDeliveryTiers } from "./tiers.js";
+import { getActiveZones } from "./zones.js";
 import { quoteDelivery } from "./pricing.js";
 
 // No pasa por `TenantConfigModel.get` (que cachea en Redis, tiene TTL de 600s
@@ -9,6 +10,7 @@ import { quoteDelivery } from "./pricing.js";
 const DELIVERY_CONFIG_SELECT = {
   currency: true,
   deliveryPricingEnabled: true,
+  deliveryZonesEnabled: true,
   deliveryOriginLat: true,
   deliveryOriginLng: true,
   deliveryDistanceFactor: true,
@@ -25,11 +27,13 @@ export async function quoteForTenant({ tenantId, lat, lng, itemsTotal = null }) 
     throw createError("El tenant no tiene configuración", "TENANT_CONFIG_NOT_FOUND", 404);
   }
 
-  const tiers = config.deliveryPricingEnabled
-    ? await getDeliveryTiers(prisma, tenantId)
-    : [];
+  const { deliveryPricingEnabled, deliveryZonesEnabled } = config;
+  const [tiers, zones] = await Promise.all([
+    deliveryPricingEnabled || deliveryZonesEnabled ? getDeliveryTiers(prisma, tenantId) : [],
+    deliveryZonesEnabled ? getActiveZones(prisma, tenantId) : [],
+  ]);
 
-  const result = quoteDelivery({ config, tiers, lat, lng, itemsTotal });
+  const result = quoteDelivery({ config, tiers, zones, lat, lng, itemsTotal });
 
   return {
     ...result,

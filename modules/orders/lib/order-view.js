@@ -84,6 +84,7 @@ export function fulfillmentOf(order) {
     // el derivado: `order.total` incluye el envío, así que se resta acá para
     // no tener una tercera columna monetaria en la DB.
     deliveryFee: order.deliveryFee,
+    deliveryZoneName: order.deliveryZoneName ?? null,
     itemsSubtotal: roundMoney(order.total - (order.deliveryFee ?? 0)),
     paymentMethod: order.paymentMethod,
     paymentNote: order.paymentNote,

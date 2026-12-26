@@ -78,6 +78,10 @@ GET /cash-register/:id :: logProxyChainOnce > helmetMiddleware > corsMiddleware 
 GET /cash-register/:id/export :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > requireCashDeliveryModules > verifyToken > <anonymous> > <anonymous> > exportSession
 GET /delivery/tiers :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > getTiers
 PUT /delivery/tiers :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > <anonymous> > replaceTiers
+GET /delivery/zones :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > getZones
+POST /delivery/zones :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > <anonymous> > createZone
+PATCH /delivery/zones/:zoneId :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > <anonymous> > updateZone
+DELETE /delivery/zones/:zoneId :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > <anonymous> > removeZone
 POST /delivery/quote :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > <anonymous> > quote
 GET /couriers/ :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > requireCashDeliveryModules > verifyToken > <anonymous> > <anonymous> > getAll
 GET /couriers/:id :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > requireCashDeliveryModules > verifyToken > <anonymous> > <anonymous> > getById

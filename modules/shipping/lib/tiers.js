@@ -63,6 +63,14 @@ export const DeliveryTierModel = {
     validateTiers(tiers);
 
     return prisma.$transaction(async (tx) => {
+      if (!tiers.length && (await tx.deliveryZone.count({ where: { tenantId, price: null } }))) {
+        throw createError(
+          "Hay zonas de envío que cobran por distancia: ponéles un precio fijo antes de borrar los escalones",
+          "DELIVERY_TIERS_IN_USE",
+          409
+        );
+      }
+
       await tx.deliveryTier.deleteMany({ where: { tenantId } });
       if (tiers.length) {
         await tx.deliveryTier.createMany({

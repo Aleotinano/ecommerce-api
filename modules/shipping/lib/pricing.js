@@ -6,7 +6,7 @@
 import { createError } from "../../../shared/utils/error.js";
 import { roundMoney } from "../../../shared/domain/price.js";
 import { MONEY_EPS } from "../../orders/lib/state.js";
-import { haversineKm } from "../../../shared/utils/geo.js";
+import { haversineKm, pointInRing, ringAreaKm2 } from "../../../shared/utils/geo.js";
 
 const DEFAULT_DISTANCE_FACTOR = 1.3;
 
@@ -21,6 +21,31 @@ export function pickDeliveryTier(tiers, km) {
 }
 
 /**
+ * La zona donde cae el punto. Superpuestas, manda la más chica: es la que el comercio
+ * dibujó como excepción dentro de otra («cerca del local, más barato»).
+ */
+export function pickDeliveryZone(zones, { lat, lng }) {
+  const ringOf = (zone) => zone.polygon.coordinates[0];
+  return (zones ?? [])
+    .filter((zone) => pointInRing({ lat, lng }, ringOf(zone)))
+    .map((zone) => ({ zone, area: ringAreaKm2(ringOf(zone)) }))
+    .reduce((best, one) => (best && best.area <= one.area ? best : one), null)?.zone ?? null;
+}
+
+function outOfRange(details) {
+  const error = createError(
+    "La dirección está fuera de la zona de envío",
+    "OUT_OF_DELIVERY_RANGE",
+    400
+  );
+  error.details = { ...details, suggest: "PICKUP" };
+  return error;
+}
+
+/**
+ * Con `deliveryZonesEnabled`, primero se busca la zona (`zones`: solo las activas) y su
+ * precio fijo reemplaza al de los escalones; una zona sin precio cobra por distancia.
+ *
  * `itemsTotal` en `null` = todavía no se conoce (el pre-chequeo de zona corre
  * sin carrito): solo apaga el corte de `deliveryFreeFrom`, nunca cambia el
  * escalón elegido.
@@ -29,10 +54,12 @@ export function pickDeliveryTier(tiers, km) {
  *   pero el tenant no cargó escalones — es config rota, no culpa de quien pide.
  * @throws {Error} OUT_OF_DELIVERY_RANGE (400) si la distancia corregida supera
  *   el último escalón — `error.details` trae `{distanceKm, effectiveKm, maxKm,
- *   suggest: "PICKUP"}`.
+ *   suggest: "PICKUP"}`— o si no cae en ninguna zona, con las distancias en null.
  */
-export function quoteDelivery({ config, tiers, lat, lng, itemsTotal = null }) {
-  if (!config?.deliveryPricingEnabled) {
+export function quoteDelivery({ config, tiers, zones = [], lat, lng, itemsTotal = null }) {
+  const byZone = Boolean(config?.deliveryZonesEnabled);
+
+  if (!byZone && !config?.deliveryPricingEnabled) {
     return {
       pricing: "MANUAL",
       distanceKm: null,
@@ -40,6 +67,28 @@ export function quoteDelivery({ config, tiers, lat, lng, itemsTotal = null }) {
       tier: null,
       fee: null,
       freeApplied: false,
+      zone: null,
+    };
+  }
+
+  const picked = byZone ? pickDeliveryZone(zones, { lat, lng }) : null;
+  if (byZone && !picked) throw outOfRange({ distanceKm: null, effectiveKm: null, maxKm: null });
+
+  const zone = picked && { id: picked.id, name: picked.name };
+  const freeApplied =
+    itemsTotal != null &&
+    config.deliveryFreeFrom != null &&
+    itemsTotal + MONEY_EPS >= config.deliveryFreeFrom;
+
+  if (picked && picked.price != null) {
+    return {
+      pricing: "ZONE",
+      distanceKm: null,
+      effectiveKm: null,
+      tier: null,
+      fee: freeApplied ? 0 : roundMoney(picked.price),
+      freeApplied,
+      zone,
     };
   }
 
@@ -62,26 +111,16 @@ export function quoteDelivery({ config, tiers, lat, lng, itemsTotal = null }) {
   const tier = pickDeliveryTier(tiers, effectiveKm);
   if (!tier) {
     const maxKm = Math.max(...tiers.map((t) => t.maxKm));
-    const error = createError(
-      "La dirección está fuera de la zona de envío",
-      "OUT_OF_DELIVERY_RANGE",
-      400
-    );
-    error.details = { distanceKm: roundMoney(distanceKm), effectiveKm, maxKm, suggest: "PICKUP" };
-    throw error;
+    throw outOfRange({ distanceKm: roundMoney(distanceKm), effectiveKm, maxKm });
   }
 
-  const freeApplied =
-    itemsTotal != null &&
-    config.deliveryFreeFrom != null &&
-    itemsTotal + MONEY_EPS >= config.deliveryFreeFrom;
-
   return {
-    pricing: "TIERS",
+    pricing: zone ? "ZONE" : "TIERS",
     distanceKm: roundMoney(distanceKm),
     effectiveKm,
     tier,
     fee: freeApplied ? 0 : roundMoney(tier.price),
     freeApplied,
+    zone,
   };
 }

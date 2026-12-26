@@ -284,6 +284,10 @@ const updateTenantConfigObject = z
     // más abajo: prenderlo sin coords deja toda dirección fuera de zona. Estos
     // cuatro solo cambian el PRECIO, nunca si la venta se puede hacer, así que el
     // tenant los edita libremente.
+    deliveryZonesEnabled: z
+      .boolean({ invalid_type_error: "deliveryZonesEnabled debe ser verdadero o falso" })
+      .optional(),
+
     deliveryOriginLat: z
       .number({ invalid_type_error: "La latitud debe ser un número" })
       .min(-90, "Latitud inválida")

@@ -18,8 +18,8 @@ import { serviceBookingOf } from "../../../shared/domain/service-booking.js";
 import { assertMethodEnabled } from "../lib/guards.js";
 import {
   DELIVERY_CONFIG_SELECT,
-  loadDeliveryTiers,
-  resolveDeliveryFee,
+  loadDeliveryRules,
+  resolveDelivery,
 } from "../lib/delivery-fee.js";
 
 /**
@@ -270,39 +270,36 @@ export async function reviewOrder({
       // Un retiro en el local no tiene envío que cobrar (CHECK en la DB): pisa
       // cualquier valor manual que haya venido junto con el cambio de método.
       data.deliveryFee = null;
-    } else if (feeTouched) {
-      // Gana el monto que cargó el admin — es el camino de mostrador y bot,
-      // que no cotizan solos (assertDeliveryCoords los exime en el checkout).
-      if (data.deliveryFee != null && data.deliveryFee < 0) {
-        throw createError("El envío no puede ser negativo", "INVALID_DELIVERY_FEE", 400);
-      }
-    } else if ((methodTouched || coordsTouched) && flowConfig?.deliveryPricingEnabled) {
+      data.deliveryZoneName = null;
+    } else if (data.deliveryFee != null && data.deliveryFee < 0) {
+      throw createError("El envío no puede ser negativo", "INVALID_DELIVERY_FEE", 400);
+    }
+
+    if (finalFulfillmentMethod === "DELIVERY" && (methodTouched || coordsTouched)) {
       const finalAddressLat =
         data.addressLat !== undefined ? data.addressLat : order.addressLat;
       const finalAddressLng =
         data.addressLng !== undefined ? data.addressLng : order.addressLng;
 
-      try {
-        const tiers = await loadDeliveryTiers(tx, tenantId, finalFulfillmentMethod);
-        const fee = resolveDeliveryFee({
-          fulfillmentMethod: finalFulfillmentMethod,
-          addressLat: finalAddressLat,
-          addressLng: finalAddressLng,
-          config: flowConfig,
-          tiers,
-          itemsTotal: editedItemsTotal ?? roundMoney(order.total - (order.deliveryFee ?? 0)),
-        });
-        if (fee != null) data.deliveryFee = fee;
-      } catch (err) {
-        // Fuera de zona o sin escalones cargados: el review es la herramienta
-        // con la que el admin ARREGLA un pedido, y voltearlo con un 400 acá lo
-        // deja sin salida. Se deja el envío como estaba y se avisa en la
-        // respuesta en vez de lanzar (ver modules/orders/orders.controller.js).
-        if (["OUT_OF_DELIVERY_RANGE", "DELIVERY_PRICING_NOT_CONFIGURED"].includes(err.code)) {
-          deliveryWarning = { code: err.code, message: err.message, details: err.details ?? null };
-        } else {
-          throw err;
-        }
+      // Fuera de zona o sin escalones cargados no voltea el review: es la herramienta
+      // con la que el admin ARREGLA un pedido. El envío queda como estaba y se avisa en
+      // la respuesta (ver modules/orders/orders.controller.js).
+      const delivery = resolveDelivery({
+        fulfillmentMethod: finalFulfillmentMethod,
+        addressLat: finalAddressLat,
+        addressLng: finalAddressLng,
+        config: flowConfig,
+        rules: await loadDeliveryRules(tx, tenantId, finalFulfillmentMethod),
+        itemsTotal: editedItemsTotal ?? roundMoney(order.total - (order.deliveryFee ?? 0)),
+        blocking: false,
+      });
+      data.deliveryZoneName = delivery.zoneName;
+
+      // Gana el monto que cargó el admin — es el camino de mostrador y bot, que no
+      // cotizan solos (assertDeliveryCoords los exime en el checkout).
+      if (!feeTouched) {
+        if (delivery.fee != null) data.deliveryFee = delivery.fee;
+        deliveryWarning = delivery.warning;
       }
     }
 
