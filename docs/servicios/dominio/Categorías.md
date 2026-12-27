@@ -74,10 +74,19 @@ Fuente: `prisma/schema.prisma` (modelo `Categories`; nombre del archivo/servicio
 - **Atributos de variante** (2026-12-17): una categoría elige qué atributos del catálogo del
   comercio usan sus productos; una subcategoría suma los de sus madres. `GET /:id` devuelve
   `attributeKeys` (propios), `inheritedAttributeKeys` y, salvo en la tienda, `attributeValues`
-  (`{ key: [valores] }`, hasta 8 por atributo, de las variantes activas de la categoría y sus
-  hijas; `getCategoryAttributeValues`). Cambiarlos reacomoda los valores de las
+  (`{ key: [{ value, variants }] }`, con `color` en los de color; `variants` cuenta también las pausadas). Cambiarlos reacomoda los valores de las
   variantes de toda la rama y, si alguno se deja de mostrar, pide `confirmHide` (`409
   ATTRIBUTE_VALUES_WILL_HIDE`). Detalle en [[Variantes]].
+- **Valores de cada atributo** (2026-12-26, `CategoryAttributeValue`, `lib/attribute-values.js`): la lista es de la
+  categoría que define el atributo, y sus subcategorías usan esa misma, sin sumar propios. Las variantes siguen
+  guardando el texto: la lista ordena, evita repetidos (sin mirar mayúsculas ni acentos) y permite renombrar en
+  todas a la vez, incluidos `hiddenAttributes` y `ComboAllowedProduct.allowedAttributes`. Un valor que usa una
+  variante y no está en la lista (un seed que escribe directo) se muestra igual, al final. Los pedidos leen la
+  variante en vivo, así que un nombre nuevo también se ve en los viejos.
+- **Colores** (2026-12-26, `CategoryAttributeValue.color`, `lib/attribute-colors.js`): el valor es el nombre y `color`,
+  su tono (`#rrggbb`). Si no viene, se usa el que ese nombre tenga en otra categoría o el de la paleta
+  (`shared/domain/color-names.js`, igual a la del admin); si no hay ninguno, `400 INVALID_ATTRIBUTE_VALUE`. Cambiar el
+  tono no toca las variantes. Un código escrito como valor toma el nombre de ese tono, o queda como está si no tiene.
 - **Cache**: `getTree` cachea 300s por tipo (`wrap`, key `t<tenantId>:cat:tree:<type|all>`); cualquier escritura invalida
   todo el patrón `t<tenantId>:cat:*`.
 
@@ -88,11 +97,11 @@ Fuente: `prisma/schema.prisma` (modelo `Categories`; nombre del archivo/servicio
 | Método | Ruta | Qué hace | Auth / rol |
 | --- | --- | --- | --- |
 | GET | `/` | Lista plana; `?includeChildren=true` incluye hijos directos por fila; `?type=` filtra por tipo | Usuario autenticado |
-| GET | `/tree` | Árbol completo `parent`/`children` anidado, cacheado; `?type=` filtra por tipo | Usuario autenticado |
+| GET | `/tree` | Árbol completo `parent`/`children` anidado, cacheado; `?type=` filtra por tipo. Cada categoría trae `productCount` (los propios, con los pausados y sin los de sus subcategorías) y `attributeLabels` (con los heredados), que se calculan fuera del cache (`getTreeWithSummary`) | Usuario autenticado |
 | GET | `/:id` | Detalle con `parent` y `children` | Usuario autenticado |
 | POST | `/` | Crea (multipart, imagen opcional) | `ADMIN` / `STAFF` |
 | PATCH | `/:id` | Edita campos + imagen; `requireBodyOrImage` exige al menos uno | `ADMIN` / `STAFF` |
-| PUT | `/:id/attributes` | `{ attributeKeys, newAttributes?, confirmHide? }` → `{ attributeKeys, inheritedAttributeKeys }`. Las heredadas se ignoran. `newAttributes: [{ label, type? }]` crea en el catálogo del comercio los que no existan (key derivada del nombre; si ya hay uno con ese nombre, sin importar mayúsculas ni acentos, se usa ese) en la misma transacción; tope 12 → `400 ATTRIBUTE_LIMIT` | `catalogo` |
+| PUT | `/:id/attributes` | `{ attributeKeys, newAttributes?, confirmHide? }` → `{ attributeKeys, inheritedAttributeKeys }`. Las heredadas se ignoran. `newAttributes: [{ label, type? }]` crea en el catálogo del comercio los que no existan (key derivada del nombre; si ya hay uno con ese nombre, sin importar mayúsculas ni acentos, se usa ese) en la misma transacción; tope 12 → `400 ATTRIBUTE_LIMIT`. Opcionales: `newAttributes[].values`, `labels: [{ key, label }]` y `attributeOrder: [key]` (cambian en todo el comercio), y `attributeValues: [{ key, values: [{ value, from?, color? }] }]`, la lista completa y ordenada de cada atributo propio (`from` = valor anterior; sin `from`, es nuevo). Errores: `400 DUPLICATE_ATTRIBUTE_VALUE`, `400 INVALID_ATTRIBUTE_VALUE`, `409 ATTRIBUTE_VALUES_STALE` (la lista cambió mientras se editaba), `409 ATTRIBUTE_VALUE_IN_USE` | `catalogo` |
 | DELETE | `/:id` | Borra si no tiene productos ni hijos + borra imagen de Cloudinary | `ADMIN` / `STAFF` |
 
 ### Storefront — `routes/store/categories.js` (auth `optionalStoreAuth`)

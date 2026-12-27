@@ -1,7 +1,7 @@
 import prisma from "../../shared/infra/prisma.js";
 import { createError } from "../../shared/utils/error.js";
 import { wrap, del, delPattern, tenantNs } from "../../shared/infra/cache.js";
-import { HEX_COLOR_REGEX, normalizeAttributeLabel } from "./tenant-attributes.schema.js";
+import { normalizeAttributeLabel } from "./tenant-attributes.schema.js";
 
 const TENANT_ATTRIBUTES_TTL = 600;
 
@@ -53,7 +53,7 @@ export async function ensureTenantAttributes(tx, { tenantId, newAttributes }) {
   const keys = [];
 
   for (const attribute of newAttributes) {
-    const key = keyFromLabel(attribute.label);
+    let key = keyFromLabel(attribute.label);
     if (!key) {
       throw createError(
         `"${attribute.label}" no sirve como nombre de atributo`,
@@ -61,7 +61,10 @@ export async function ensureTenantAttributes(tx, { tenantId, newAttributes }) {
         400
       );
     }
-    const found = byLabel.get(normalizeLabel(attribute.label)) ?? byKey.get(key);
+    const sameKey = byKey.get(key);
+    const found =
+      byLabel.get(normalizeLabel(attribute.label)) ??
+      (sameKey && keyFromLabel(sameKey.label) === key ? sameKey : undefined);
     if (found) {
       keys.push(found.key);
       continue;
@@ -73,6 +76,9 @@ export async function ensureTenantAttributes(tx, { tenantId, newAttributes }) {
         400
       );
     }
+    // La key puede estar tomada por un atributo que después se renombró.
+    const base = key.slice(0, 27);
+    for (let suffix = 2; byKey.has(key); suffix++) key = `${base}-${suffix}`;
     position += 1;
     count += 1;
     const created = await tx.tenantAttribute.create({
@@ -91,6 +97,56 @@ export async function ensureTenantAttributes(tx, { tenantId, newAttributes }) {
   }
 
   return keys;
+}
+
+export async function renameTenantAttributes(tx, { tenantId, labels }) {
+  if (!labels?.length) return;
+
+  const catalog = await tx.tenantAttribute.findMany({
+    where: { tenantId },
+    select: { id: true, key: true, label: true },
+  });
+  const next = new Map(labels.map(({ key, label }) => [key, label]));
+  const seen = new Set();
+  for (const attribute of catalog) {
+    const label = next.get(attribute.key) ?? attribute.label;
+    if (seen.has(normalizeLabel(label))) {
+      throw createError(
+        `Ya hay otro atributo que se llama "${label}"`,
+        "DUPLICATE_ATTRIBUTE",
+        400
+      );
+    }
+    seen.add(normalizeLabel(label));
+  }
+  for (const attribute of catalog) {
+    const label = next.get(attribute.key);
+    if (label && label !== attribute.label) {
+      await tx.tenantAttribute.update({ where: { id: attribute.id }, data: { label } });
+    }
+  }
+}
+
+/** Las keys que vienen se reparten, en ese orden, los lugares que ya ocupaban. */
+export async function reorderTenantAttributes(tx, { tenantId, attributeOrder }) {
+  if (!attributeOrder?.length) return;
+
+  const catalog = await tx.tenantAttribute.findMany({
+    where: { tenantId },
+    select: { id: true, key: true, position: true },
+    orderBy: [{ position: "asc" }, { id: "asc" }],
+  });
+  const byKey = new Map(catalog.map((attribute) => [attribute.key, attribute]));
+  const moved = [...new Set(attributeOrder)].filter((key) => byKey.has(key));
+  const pending = [...moved];
+  const sorted = catalog.map((attribute) =>
+    moved.includes(attribute.key) ? byKey.get(pending.shift()) : attribute
+  );
+  for (const [position, attribute] of sorted.entries()) {
+    if (attribute.position !== position) {
+      await tx.tenantAttribute.update({ where: { id: attribute.id }, data: { position } });
+    }
+  }
 }
 
 export const TenantAttributeModel = {
@@ -207,7 +263,7 @@ export const TenantAttributeModel = {
 
   /**
    * Valida y normaliza las `attributes` de una variante contra el catálogo del
-   * tenant: toda key debe existir, y si el atributo es COLOR el valor debe ser HEX.
+   * tenant: toda key debe existir. El tono de un color lo resuelve `registerValues`.
    * Devuelve el objeto con las keys EN EL ORDEN del catálogo (`position`) — el orden
    * de inserción JSON queda estable y downstream (título de MercadoPago, vistas del
    * bot) puede usar `Object.values()` sin conocer el catálogo.
@@ -245,13 +301,6 @@ export const TenantAttributeModel = {
       if (!value) {
         throw createError(
           `El atributo "${definition.label}" no puede estar vacío`,
-          "INVALID_ATTRIBUTE_VALUE",
-          400
-        );
-      }
-      if (definition.type === "COLOR" && !HEX_COLOR_REGEX.test(value)) {
-        throw createError(
-          `El atributo "${definition.label}" debe ser un HEX válido (ej: #1A2B3C o #ABC)`,
           "INVALID_ATTRIBUTE_VALUE",
           400
         );

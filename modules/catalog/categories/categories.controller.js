@@ -27,7 +27,7 @@ export class CategoryController {
 
   static async getTree(req, res, next) {
     try {
-      const categories = await CategoryModel.getTree({
+      const categories = await CategoryModel.getTreeWithSummary({
         tenantId: req.tenantId,
         type: req.search?.type,
       });
@@ -95,12 +95,16 @@ export class CategoryController {
 
   static async setAttributes(req, res, next) {
     try {
-      const { attributeKeys, newAttributes, confirmHide } = req.body;
+      const { attributeKeys, newAttributes, labels, attributeOrder, attributeValues, confirmHide } =
+        req.body;
       const attributes = await CategoryModel.setAttributes({
         tenantId: req.tenantId,
         id: req.params.id,
         attributeKeys,
         newAttributes,
+        labels,
+        attributeOrder,
+        attributeValues,
         confirmHide,
       });
       res.json({ message: "Atributos de la categoría guardados", ...attributes });

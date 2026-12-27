@@ -15,6 +15,7 @@ import {
 import { buildVariantsWithSku, toVariantCreateData } from "../lib/variant-data.js";
 import { getByIdForManagement } from "./reads.js";
 import {
+  attachVariantColors,
   getAttributeKeysForCategory,
   reconcileVariantAttributes,
 } from "../../categories/lib/attributes.js";
@@ -170,6 +171,7 @@ export async function edit(
     }
     newVariants = await buildVariantsWithSku({
       tenantId,
+      categoryId: targetCategoryId,
       allowedKeys: await getAttributeKeysForCategory(prisma, tenantId, targetCategoryId),
       productName: existing.name,
       variants: variants.map((variant) =>
@@ -322,7 +324,8 @@ export async function edit(
   }
 
   await invalidateProductsCache(tenantId);
-  return result;
+  const [colored] = await attachVariantColors(tenantId, [result]);
+  return colored;
 }
 
 // Una línea de carrito guarda la forma del tipo con que se agregó (variante, turno o

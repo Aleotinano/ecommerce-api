@@ -46,7 +46,7 @@ export class VariantController {
 
     try {
       const { productId } = req.params;
-      const { attributes, price, stock, img, isActive } = req.body;
+      const { attributes, colors, price, stock, img, isActive } = req.body;
 
       if (uploadedFile) {
         uploadedImage = await uploadImageToCloudinary(uploadedFile.path, {
@@ -59,6 +59,7 @@ export class VariantController {
         tenantId: req.tenantId,
         productId,
         attributes,
+        colors,
         price,
         stock,
         img: uploadedImage?.img ?? img,
@@ -90,7 +91,7 @@ export class VariantController {
         productId,
         variantId,
       });
-      const { attributes, price, stock, img, isActive } = req.body;
+      const { attributes, colors, price, stock, img, isActive } = req.body;
 
       const imageData = {};
       let shouldDeletePreviousImage = false;
@@ -111,7 +112,7 @@ export class VariantController {
 
       const variant = await VariantModel.editVariant(
         { tenantId: req.tenantId, productId, variantId },
-        { attributes, price, stock, isActive, ...imageData }
+        { attributes, colors, price, stock, isActive, ...imageData }
       );
 
       if (shouldDeletePreviousImage) {

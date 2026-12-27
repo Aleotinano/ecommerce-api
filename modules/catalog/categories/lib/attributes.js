@@ -1,5 +1,7 @@
 import prisma from "../../../../shared/infra/prisma.js";
 import { createError } from "../../../../shared/utils/error.js";
+import { withVariantColors } from "./attribute-colors.js";
+import { getValueLists, registerValues, saveValueLists } from "./attribute-values.js";
 
 const ATTRIBUTE_ORDER = { position: "asc" };
 
@@ -11,13 +13,14 @@ async function loadAttributeIndex(client, tenantId) {
     }),
     client.tenantAttribute.findMany({
       where: { tenantId },
-      select: { id: true, key: true, position: true },
+      select: { id: true, key: true, label: true, type: true, position: true },
       orderBy: ATTRIBUTE_ORDER,
     }),
   ]);
 
   const byId = new Map(categories.map((category) => [category.id, category]));
   const keyById = new Map(catalog.map((attribute) => [attribute.id, attribute.key]));
+  const attributeByKey = new Map(catalog.map((attribute) => [attribute.key, attribute]));
   const order = catalog.map((attribute) => attribute.key);
 
   const ownKeys = (categoryId, overrides) => {
@@ -47,6 +50,20 @@ async function loadAttributeIndex(client, tenantId) {
     return keys;
   };
 
+  // La categoría que define un atributo es la más alta de la cadena que lo tiene: las de
+  // abajo lo heredan, y con él su lista de valores.
+  const ownerOf = (categoryId, key, overrides) => {
+    let owner = null;
+    const seen = new Set();
+    let current = categoryId ?? null;
+    while (current !== null && !seen.has(current)) {
+      seen.add(current);
+      if (ownKeys(current, overrides).includes(key)) owner = current;
+      current = byId.get(current)?.parentId ?? null;
+    }
+    return owner;
+  };
+
   const descendantsOf = (categoryId) => {
     const result = [categoryId];
     for (let i = 0; i < result.length; i++) {
@@ -59,7 +76,16 @@ async function loadAttributeIndex(client, tenantId) {
 
   const sortKeys = (keys) => order.filter((key) => keys.has(key));
 
-  return { keysFor, inheritedKeys, ownKeys, descendantsOf, sortKeys, order };
+  return {
+    keysFor,
+    inheritedKeys,
+    ownKeys,
+    ownerOf,
+    descendantsOf,
+    sortKeys,
+    order,
+    attributeByKey,
+  };
 }
 
 export async function getAttributeKeysForCategory(client, tenantId, categoryId) {
@@ -74,29 +100,32 @@ export async function getCategoryAttributes(client, tenantId, categoryId) {
   return { attributeKeys: index.sortKeys(own), inheritedAttributeKeys: index.sortKeys(inherited) };
 }
 
-const MAX_VALUES_PER_ATTRIBUTE = 8;
+export async function getAttributeLabelsByCategory(client, tenantId, categoryIds) {
+  const index = await loadAttributeIndex(client ?? prisma, tenantId);
+  return new Map(
+    categoryIds.map((id) => [
+      id,
+      index.sortKeys(index.keysFor(id)).map((key) => index.attributeByKey.get(key).label),
+    ])
+  );
+}
 
 export async function getCategoryAttributeValues(client, tenantId, categoryId) {
   const db = client ?? prisma;
   const index = await loadAttributeIndex(db, tenantId);
-  const categoryIds = index.descendantsOf(categoryId);
-  const rows = await db.$queryRaw`
-    SELECT kv.key, kv.value
-    FROM "ProductVariant" v
-    JOIN "Product" p ON p.id = v."productId"
-    CROSS JOIN LATERAL jsonb_each_text(v."attributes") AS kv(key, value)
-    WHERE v."tenantId" = ${tenantId}
-      AND v."isActive" = true
-      AND p."categoryId" = ANY(${categoryIds}::int[])
-    GROUP BY kv.key, kv.value
-    ORDER BY kv.key, MIN(v.id)`;
+  return getValueLists(db, { tenantId, categoryId, index });
+}
 
-  const values = {};
-  for (const { key, value } of rows) {
-    values[key] ??= [];
-    if (values[key].length < MAX_VALUES_PER_ATTRIBUTE) values[key].push(value);
-  }
-  return values;
+export async function registerVariantValues(client, { tenantId, categoryId, variants }) {
+  const index = await loadAttributeIndex(client, tenantId);
+  return registerValues(client, {
+    index,
+    entries: variants.map(({ attributes, colors }) => ({ categoryId, attributes, colors })),
+  });
+}
+
+export function attachVariantColors(tenantId, products, client = prisma) {
+  return withVariantColors(client, { tenantId, products, loadIndex: loadAttributeIndex });
 }
 
 function splitVariant(variant, allowed, order) {
@@ -130,11 +159,14 @@ export async function reconcileVariantAttributes(
       categoryId: true,
       variants: {
         select: { id: true, attributes: true, hiddenAttributes: true, isActive: true },
+        orderBy: { id: "asc" },
       },
     },
+    orderBy: { id: "asc" },
   });
 
   const updates = [];
+  const rows = [];
   const hiddenProducts = new Set();
   let hiddenVariants = 0;
   let collisions = 0;
@@ -156,12 +188,7 @@ export async function reconcileVariantAttributes(
         if (seen.has(signature)) collides = true;
         seen.add(signature);
       }
-      if (
-        !sameJson(next.attributes, variant.attributes ?? {}) ||
-        !sameJson(next.hiddenAttributes, variant.hiddenAttributes ?? {})
-      ) {
-        updates.push({ id: variant.id, ...next });
-      }
+      rows.push({ categoryId, variant, attributes: next.attributes, next });
     }
     if (collides && hiddenProducts.has(product.id)) collisions += 1;
   }
@@ -176,6 +203,22 @@ export async function reconcileVariantAttributes(
     throw error;
   }
   if (dryRun) return;
+
+  const canonical = await registerValues(tx, {
+    index,
+    overrides,
+    entries: rows,
+    allowsMissingColor: true,
+  });
+  rows.forEach(({ variant, next }, position) => {
+    const attributes = canonical[position];
+    if (
+      !sameJson(attributes, variant.attributes ?? {}) ||
+      !sameJson(next.hiddenAttributes, variant.hiddenAttributes ?? {})
+    ) {
+      updates.push({ id: variant.id, attributes, hiddenAttributes: next.hiddenAttributes });
+    }
+  });
 
   for (const update of updates) {
     await tx.productVariant.update({
@@ -193,7 +236,10 @@ export async function productIdsInCategories(tx, tenantId, categoryIds) {
   return products.map((product) => product.id);
 }
 
-export async function setCategoryAttributes(tx, { tenantId, categoryId, attributeKeys, confirmHide }) {
+export async function setCategoryAttributes(
+  tx,
+  { tenantId, categoryId, attributeKeys, attributeValues, confirmHide }
+) {
   const index = await loadAttributeIndex(tx, tenantId);
   const catalog = await tx.tenantAttribute.findMany({
     where: { tenantId },
@@ -213,6 +259,17 @@ export async function setCategoryAttributes(tx, { tenantId, categoryId, attribut
 
   const inherited = index.inheritedKeys(categoryId);
   const own = [...new Set(attributeKeys)].filter((key) => !inherited.has(key));
+
+  const foreign = attributeValues?.find(({ key }) => !own.includes(key));
+  if (foreign) {
+    throw createError(
+      `Los valores de "${foreign.key}" no se editan desde esta categoría`,
+      "ATTRIBUTE_NOT_IN_CATEGORY",
+      400,
+      { validKeys: own }
+    );
+  }
+  await saveValueLists(tx, { tenantId, categoryId, index, attributeValues });
 
   const productIds = await productIdsInCategories(tx, tenantId, index.descendantsOf(categoryId));
   await reconcileVariantAttributes(tx, {

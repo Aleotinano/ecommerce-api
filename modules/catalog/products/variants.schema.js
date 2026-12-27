@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { variantAttributes } from "../../tenants/tenant-attributes.schema.js";
+import { variantAttributes, variantColors } from "../../tenants/tenant-attributes.schema.js";
 
 export const createVariant = z.object({
-  // Pares atributo->valor (ej: {"color":"#fff","talle":"M"}). Acá solo se valida el
-  // shape; que las keys existan en el catálogo del tenant (y HEX para type COLOR)
-  // lo valida el service (TenantAttributeModel.validateAttributes).
+  // Pares atributo->valor (ej: {"color":"Rojo","talle":"M"}). Acá solo se valida el
+  // shape; que las keys existan en el catálogo del tenant lo valida
+  // el service (TenantAttributeModel.validateAttributes).
   attributes: variantAttributes.optional(),
+  colors: variantColors.optional(),
   // Requerido: ya no existe `Product.price` al que una variante pueda "heredar" si
   // se omite — cada variante tiene siempre su propio precio.
   price: z.coerce
@@ -38,6 +39,7 @@ export const updateVariant = z
     // Si viene, REEMPLAZA el objeto completo de atributos de la variante (semántica
     // PUT del campo, no merge por key).
     attributes: variantAttributes.optional(),
+    colors: variantColors.optional(),
     // Optional (no hace falta reenviar el precio si no cambia), pero si viene ya no
     // acepta null — no hay "volver a heredar", cada variante siempre tiene precio.
     price: z.coerce

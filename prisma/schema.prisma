@@ -525,28 +525,29 @@ model UserAddress {
 }
 
 model Categories {
-  id             Int                    @id @default(autoincrement())
-  tenantId       Int
-  name           String
-  description    String?
-  icon           String?
-  imageUrl       String?
-  imgPublicId    String?
-  isActive       Boolean                @default(true)
-  position       Int                    @default(0) // orden de display; ver TenantAttribute.position
+  id              Int                      @id @default(autoincrement())
+  tenantId        Int
+  name            String
+  description     String?
+  icon            String?
+  imageUrl        String?
+  imgPublicId     String?
+  isActive        Boolean                  @default(true)
+  position        Int                      @default(0) // orden de display; ver TenantAttribute.position
   // Qué tipo de producto agrupa. Reusa `ProductType` y no un enum propio para que un
   // tipo nuevo de producto traiga su categoría sin migrar dos enums. Un producto solo
   // entra en una categoría de su mismo tipo, una subcategoría hereda el de su padre y
   // la whitelist de un combo solo admite categorías PRODUCTO (son sus componentes).
   // Ver docs/servicios/dominio/Categorías.md.
-  type           ProductType            @default(PRODUCTO)
-  parentId       Int?
-  parent         Categories?            @relation("CategoryToSubcategories", fields: [parentId], references: [id])
-  children       Categories[]           @relation("CategoryToSubcategories")
-  products       Product[]
-  comboAllowedIn ComboAllowedCategory[]
-  attributes     CategoryAttribute[]
-  tenant         Tenant                 @relation(fields: [tenantId], references: [id])
+  type            ProductType              @default(PRODUCTO)
+  parentId        Int?
+  parent          Categories?              @relation("CategoryToSubcategories", fields: [parentId], references: [id])
+  children        Categories[]             @relation("CategoryToSubcategories")
+  products        Product[]
+  comboAllowedIn  ComboAllowedCategory[]
+  attributes      CategoryAttribute[]
+  attributeValues CategoryAttributeValue[]
+  tenant          Tenant                   @relation(fields: [tenantId], references: [id])
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -812,7 +813,7 @@ model DiscountProduct {
 // Tipo de valor de un atributo de variante del tenant.
 enum AttributeType {
   TEXT
-  COLOR // valor HEX (#RGB/#RRGGBB), para swatch en el storefront
+  COLOR // el valor es el nombre; el tono, `CategoryAttributeValue.color`
 }
 
 // Catálogo de atributos de variante del tenant (ropa: color+talle; pastas:
@@ -828,8 +829,9 @@ model TenantAttribute {
   type     AttributeType @default(TEXT)
   position Int           @default(0) // orden de display y de normalización de keys
 
-  tenant     Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant     Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   categories CategoryAttribute[]
+  values     CategoryAttributeValue[]
 
   @@unique([tenantId, key])
   @@index([tenantId])
@@ -845,6 +847,25 @@ model CategoryAttribute {
   attribute TenantAttribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
 
   @@id([categoryId, attributeId])
+  @@index([attributeId])
+}
+
+// Valores que ofrece un atributo en la categoría que lo define ("Ricota", "Verdura");
+// sus subcategorías usan la misma lista. No cuelga de `CategoryAttribute` a propósito:
+// quitar el atributo borra esa fila, y la lista tiene que volver si el atributo vuelve.
+// La variante guarda el texto, no el id: renombrar un valor la actualiza.
+model CategoryAttributeValue {
+  id          Int    @id @default(autoincrement())
+  categoryId  Int
+  attributeId Int
+  value       String
+  color       String? // el tono de un valor COLOR (#rrggbb); `value` es su nombre
+  position    Int    @default(0)
+
+  category  Categories      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  attribute TenantAttribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, attributeId, value])
   @@index([attributeId])
 }
 
@@ -1277,23 +1298,23 @@ model OrderStatusHistory {
 // `variantId` es NULL solo para líneas de producto COMBO (no tienen variante propia);
 // `productId` siempre está presente e identifica el producto de la línea.
 model OrderItem {
-  id        Int             @id @default(autoincrement())
-  orderId   Int
-  productId Int
-  variantId Int?
+  id            Int             @id @default(autoincrement())
+  orderId       Int
+  productId     Int
+  variantId     Int?
   // En la unidad de venta del producto, igual que `CartItem.quantity`. `price` es el
   // precio POR esa unidad, así que el subtotal sigue siendo precio * cantidad — con la
   // salvedad de que ahora es Float * Float y hay que pasarlo por `roundMoney`.
-  quantity  Float
-  price     Float
+  quantity      Float
+  price         Float
   // Precio por unidad el día de la compra, SIN el descuento por cantidad (`price` ya lo
   // trae). Permite recalcular la promo al corregir cantidades sin tomar el precio actual
   // del catálogo. null = línea anterior a esta columna, o componente de un combo.
   originalPrice Float?
-  note      String?
-  order     Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product   Product         @relation(fields: [productId], references: [id])
-  variant   ProductVariant? @relation(fields: [variantId], references: [id])
+  note          String?
+  order         Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product       Product         @relation(fields: [productId], references: [id])
+  variant       ProductVariant? @relation(fields: [variantId], references: [id])
 
   // Combos: la fila "padre" (productId = el combo, price = precio fijo del combo,
   // sin variantId) tiene childItems, una fila por componente elegido (productId +

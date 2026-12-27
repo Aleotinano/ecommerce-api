@@ -2,6 +2,7 @@ import prisma from "../../../../shared/infra/prisma.js";
 import { createError } from "../../../../shared/utils/error.js";
 import { wrap, tenantNs } from "../../../../shared/infra/cache.js";
 import { PRODUCT_DETAIL_TTL } from "../lib/cache.js";
+import { attachVariantColors } from "../../categories/lib/attributes.js";
 import { fixedAttributesData, matchesFixedAttributes } from "../lib/combo-rules.js";
 
 export async function getComboOptions({ tenantId, id, includeInactive = false }) {
@@ -20,7 +21,7 @@ export async function getComboOptions({ tenantId, id, includeInactive = false })
       throw createError("El producto no es un combo", "PRODUCT_NOT_COMBO", 400);
     }
 
-    const [options, categoryOptions] = await Promise.all([
+    const [rules, categoryOptions] = await Promise.all([
       prisma.comboAllowedProduct.findMany({
         where: { comboProductId: id, tenantId, isActive: true },
         include: {
@@ -36,6 +37,15 @@ export async function getComboOptions({ tenantId, id, includeInactive = false })
         include: { category: { select: { id: true, name: true } } },
       }),
     ]);
+
+    const allowed = await attachVariantColors(
+      tenantId,
+      rules.map((rule) => rule.allowedProduct)
+    );
+    const options = rules.map((rule, position) => ({
+      ...rule,
+      allowedProduct: allowed[position],
+    }));
 
     // `allowedVariantId` no-null = la regla fija una presentación puntual. Se recorta
     // `variants[]` a esa: el panel del combo no tiene que ofrecer lo que
@@ -69,6 +79,7 @@ export async function getComboOptions({ tenantId, id, includeInactive = false })
         .map((variant) => ({
           id: variant.id,
           attributes: variant.attributes,
+          ...(variant.colors ? { colors: variant.colors } : {}),
           price: variant.price,
           stock: variant.stock,
         })),
@@ -111,16 +122,19 @@ export async function getComboOptions({ tenantId, id, includeInactive = false })
 
           const categoryProducts = members.length
             ? memberProducts
-            : await prisma.product.findMany({
-                where: {
-                  tenantId,
-                  categoryId: option.categoryId,
-                  isActive: true,
-                  type: "PRODUCTO",
-                  id: { notIn: [id, ...standaloneProductIds] },
-                },
-                include: { variants: { where: { isActive: true }, orderBy: { id: "asc" } } },
-              });
+            : await attachVariantColors(
+                tenantId,
+                await prisma.product.findMany({
+                  where: {
+                    tenantId,
+                    categoryId: option.categoryId,
+                    isActive: true,
+                    type: "PRODUCTO",
+                    id: { notIn: [id, ...standaloneProductIds] },
+                  },
+                  include: { variants: { where: { isActive: true }, orderBy: { id: "asc" } } },
+                })
+              );
 
           return {
             categoryId: option.categoryId,

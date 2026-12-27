@@ -1,11 +1,5 @@
 import { z } from "zod";
-
-/**
- * HEX de color (#RGB o #RRGGBB) — regla de los atributos type COLOR. Antes vivía
- * hardcodeada sobre la columna `ProductVariant.color`; ahora la aplica el service
- * (modules/tenants/tenant-attributes.service.js) solo a los atributos que el tenant declaró COLOR.
- */
-export const HEX_COLOR_REGEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+import { normalizeHex } from "../../shared/domain/color-names.js";
 
 export const normalizeAttributeLabel = (label) => {
   const clean = label.trim().replace(/\s+/g, " ");
@@ -53,8 +47,8 @@ export const replaceTenantAttributes = z.object({
 
 /**
  * Shape sintáctico de las `attributes` de una variante: pares key->valor.
- * La validación semántica (que la key exista en el catálogo del tenant, HEX para
- * type COLOR) es del service — zod no conoce el tenant.
+ * La validación semántica (que la key exista en el catálogo del tenant) es del service —
+ * zod no conoce el tenant.
  */
 export const variantAttributes = z.record(
   z.string().max(30, "Key de atributo demasiado larga"),
@@ -64,3 +58,12 @@ export const variantAttributes = z.record(
     .min(1, "El valor del atributo no puede estar vacío")
     .max(80, "El valor del atributo es demasiado largo")
 );
+
+export const hexColor = z
+  .string({ invalid_type_error: "El tono debe ser texto" })
+  .trim()
+  .refine((value) => normalizeHex(value) !== null, "El tono debe ser un HEX (ej: #1A2B3C)")
+  .transform(normalizeHex);
+
+/** El tono de un color que todavía no está en la lista de su categoría, por key. */
+export const variantColors = z.record(z.string().max(30), hexColor);

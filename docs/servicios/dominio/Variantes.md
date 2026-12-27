@@ -24,14 +24,14 @@ Fuente: `prisma/schema.prisma` (modelos `ProductVariant`, `TenantAttribute`, `Ca
 enum `AttributeType`).
 
 - **`ProductVariant`** — `tenantId`, `productId`, `attributes: Json = {}` (pares key→valor, ej.
-  `{"color":"#fff","talle":"M"}` o `{"sabor":"chocolate"}`), `hiddenAttributes: Json = {}` (valores
+  `{"color":"Rojo","talle":"M"}` o `{"sabor":"chocolate"}`), `hiddenAttributes: Json = {}` (valores
   que la categoría del producto ya no usa; ver «Atributos por categoría»), `price: Float` (**NOT NULL** — no hay
   fallback a `Product.price`), `stock: Int`, `sku` (único por `tenantId`, autogenerado),
   `img?`/`imgPublicId?`, `isActive=true`, `isDefault=false` (la "principal"; índice único parcial
   garantiza a lo sumo una por producto, solo en SQL — ver [[Productos]]).
 - **`TenantAttribute`** — catálogo de atributos del tenant: `key` (slug estable en minúsculas,
   `^[a-z0-9_-]{1,30}$` — sin ñ; el label sí puede llevarla), `label` (display), `type: AttributeType`
-  (`TEXT` | `COLOR` — COLOR exige valor HEX `#RGB`/`#RRGGBB`, pensado para swatch), `position`
+  (`TEXT` | `COLOR` — el valor de un COLOR es su nombre; el tono está en la lista de la categoría), `position`
   (orden de display y de normalización). Único `(tenantId, key)`, cascade delete con el tenant.
 - **`CategoryAttribute`** — `(categoryId, attributeId)`: qué atributos usa una categoría. Cascade
   con los dos lados. Migración `20261217120000_category_attributes` (sin backfill: los comercios
@@ -75,12 +75,16 @@ Un catálogo **vacío es un estado válido**.
   (`TenantAttributeModel.validateAttributes`, `modules/tenants/tenant-attributes.service.js`): toda key debe existir
   (`400 UNKNOWN_ATTRIBUTE`, con `details.validKeys`) y ser de la categoría del producto
   (`400 ATTRIBUTE_NOT_IN_CATEGORY`, con `details.validKeys`; lo pasan `createVariant`,
-  `editVariant` y las variantes embebidas de create/edit vía `allowedKeys`), los valores se trimean (1–80 chars) y si el
-  atributo es `COLOR` se exige HEX (`400 INVALID_ATTRIBUTE_VALUE`). El objeto se **normaliza**: keys
+  `editVariant` y las variantes embebidas de create/edit vía `allowedKeys`), los valores se trimean (1–80 chars). El objeto se **normaliza**: keys
   en minúsculas y en el orden de `position` del catálogo — así el orden de inserción JSON es estable
   y downstream (título de MercadoPago, vistas del bot) puede usar `Object.values()` sin conocer el
   catálogo. Zod (`modules/catalog/products/variants.schema.js` + `modules/tenants/tenant-attributes.schema.js`) solo valida el
   shape; la semántica es del service porque depende del tenant.
+- **El valor se guarda como está escrito en la lista de su categoría**: «ricota » queda «Ricota» si ya existe así, y uno
+  nuevo se suma a la lista (`registerValues`). Ver [[Categorías]].
+- **Un color nuevo necesita su tono**: va en `colors: { key: "#rrggbb" }`, al lado de `attributes`. Las respuestas traen
+  `colors` en cada variante con el tono de su categoría (`attachVariantColors`): dos categorías pueden tener un «Rojo»
+  distinto.
 - **En `editVariant`, `attributes` reemplaza el objeto completo** (semántica PUT del campo, no merge
   por key).
 - **La primera variante de un producto es automáticamente `isDefault`**; al borrar/desactivar la

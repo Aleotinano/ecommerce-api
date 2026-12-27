@@ -3,6 +3,7 @@ import { getProductPrice, resolveProductStock } from "../../shared/domain/price.
 import { DEFAULT_SALE_UNIT, saleUnitLabel, saleUnitStep } from "../../shared/domain/sale-unit.js";
 import { serviceBookingOf } from "../../shared/domain/service-booking.js";
 import prisma from "../../shared/infra/prisma.js";
+import { attachVariantColors } from "../catalog/categories/lib/attributes.js";
 import { loadPrepTime } from "../orders/lib/prep-time.js";
 import { priceCartItems } from "../orders/use-cases/preview.js";
 
@@ -68,6 +69,14 @@ export class CartController {
           )
         : null;
 
+      const colored = await attachVariantColors(
+        req.tenantId,
+        cart.items.map(({ product, variant }) => ({
+          categoryId: product?.categoryId ?? null,
+          variants: variant ? [variant] : [],
+        }))
+      );
+
       return res.json({
         message: "Tu carrito de compras",
         cart: {
@@ -104,6 +113,7 @@ export class CartController {
               ? {
                   id: item.variant.id,
                   attributes: item.variant.attributes,
+                  colors: colored[index].variants[0].colors,
                   sku: item.variant.sku,
                 }
               : null,

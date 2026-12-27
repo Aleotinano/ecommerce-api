@@ -13,7 +13,7 @@ import {
   fixedAttributesData,
 } from "../lib/combo-rules.js";
 import { buildVariantsWithSku, toVariantCreateData } from "../lib/variant-data.js";
-import { getAttributeKeysForCategory } from "../../categories/lib/attributes.js";
+import { attachVariantColors, getAttributeKeysForCategory } from "../../categories/lib/attributes.js";
 
 export async function create({
   tenantId,
@@ -57,6 +57,7 @@ export async function create({
         tenantId,
         productName: name,
         variants: effectiveVariants,
+        categoryId: categoryId ?? null,
         allowedKeys: await getAttributeKeysForCategory(prisma, tenantId, categoryId ?? null),
       });
     }
@@ -184,5 +185,6 @@ export async function create({
   });
 
   await invalidateProductsCache(tenantId);
-  return result;
+  const [colored] = await attachVariantColors(tenantId, [result]);
+  return colored;
 }

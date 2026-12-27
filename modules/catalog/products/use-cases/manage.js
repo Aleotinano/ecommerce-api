@@ -4,7 +4,7 @@ import { deleteCloudinaryImage } from "../../../../shared/storage/images.js";
 import { invalidateProductsCache } from "../lib/cache.js";
 import { ensureCategoryFitsProduct } from "../lib/guards.js";
 import { getByIdForManagement } from "./reads.js";
-import { reconcileVariantAttributes } from "../../categories/lib/attributes.js";
+import { attachVariantColors, reconcileVariantAttributes } from "../../categories/lib/attributes.js";
 
 export async function assignCategory({ tenantId, id, categoryId, confirmHide }) {
   const existing = await getByIdForManagement({ tenantId, id });
@@ -25,7 +25,8 @@ export async function assignCategory({ tenantId, id, categoryId, confirmHide }) 
   });
 
   await invalidateProductsCache(tenantId);
-  return result;
+  const [colored] = await attachVariantColors(tenantId, [result]);
+  return colored;
 }
 
 export async function deleteProduct({ tenantId, id }) {

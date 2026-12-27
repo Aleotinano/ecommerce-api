@@ -2,7 +2,11 @@ import prisma from "../../../shared/infra/prisma.js";
 import { createError } from "../../../shared/utils/error.js";
 import { generateUniqueVariantSku } from "./lib/sku.js";
 import { TenantAttributeModel } from "../../tenants/tenant-attributes.service.js";
-import { getAttributeKeysForCategory } from "../categories/lib/attributes.js";
+import {
+  attachVariantColors,
+  getAttributeKeysForCategory,
+  registerVariantValues,
+} from "../categories/lib/attributes.js";
 import { invalidateProductsCache } from "./lib/cache.js";
 
 const ensureProductIsNotCombo = async (tenantId, productId) => {
@@ -44,6 +48,27 @@ const promoteNewDefault = async (tx, { tenantId, productId }) => {
   }
 };
 
+// Valida contra el catálogo del tenant, normaliza (orden de keys estable) y suma a la
+// categoría los valores que todavía no estaban en su lista.
+const resolveAttributes = async ({ tenantId, categoryId, attributes, colors }) => {
+  const validated = await TenantAttributeModel.validateAttributes({
+    tenantId,
+    attributes,
+    allowedKeys: await getAttributeKeysForCategory(prisma, tenantId, categoryId),
+  });
+  const [canonical] = await registerVariantValues(prisma, {
+    tenantId,
+    categoryId,
+    variants: [{ attributes: validated, colors }],
+  });
+  return canonical;
+};
+
+const withColors = async (tenantId, categoryId, variant) => {
+  const [{ variants }] = await attachVariantColors(tenantId, [{ categoryId, variants: [variant] }]);
+  return variants[0];
+};
+
 export const VariantModel = {
   async getVariants({ tenantId, productId }) {
     const product = await prisma.product.findFirst({
@@ -57,7 +82,8 @@ export const VariantModel = {
       throw createError("Producto no encontrado", "PRODUCT_NOT_FOUND", 404);
     }
 
-    return product.variants;
+    const [{ variants }] = await attachVariantColors(tenantId, [product]);
+    return variants;
   },
 
   // Listado cross-producto (tabulado "Variantes" del admin): todas las variantes
@@ -109,6 +135,7 @@ export const VariantModel = {
     tenantId,
     productId,
     attributes,
+    colors,
     price,
     stock,
     img,
@@ -123,11 +150,11 @@ export const VariantModel = {
       throw createError("El stock es requerido", "STOCK_REQUIRED", 400);
     }
 
-    // Valida contra el catálogo del tenant y normaliza (orden de keys estable).
-    const normalizedAttributes = await TenantAttributeModel.validateAttributes({
+    const normalizedAttributes = await resolveAttributes({
       tenantId,
+      categoryId: product.categoryId,
       attributes,
-      allowedKeys: await getAttributeKeysForCategory(prisma, tenantId, product.categoryId),
+      colors,
     });
 
     const sku = await generateUniqueVariantSku({
@@ -159,12 +186,12 @@ export const VariantModel = {
     });
 
     await invalidateProductsCache(tenantId);
-    return created;
+    return withColors(tenantId, product.categoryId, created);
   },
 
   async editVariant(
     { tenantId, productId, variantId },
-    { attributes, price, stock, img, imgPublicId, isActive }
+    { attributes, colors, price, stock, img, imgPublicId, isActive }
   ) {
     const product = await ensureProductIsNotCombo(tenantId, productId);
     const existing = await this.getByIdForManagement({ tenantId, productId, variantId });
@@ -172,10 +199,11 @@ export const VariantModel = {
     // `attributes` reemplaza el objeto completo (semántica PUT del campo).
     const normalizedAttributes =
       attributes !== undefined
-        ? await TenantAttributeModel.validateAttributes({
+        ? await resolveAttributes({
             tenantId,
+            categoryId: product.categoryId,
             attributes,
-            allowedKeys: await getAttributeKeysForCategory(prisma, tenantId, product.categoryId),
+            colors,
           })
         : undefined;
 
@@ -217,7 +245,7 @@ export const VariantModel = {
     });
 
     await invalidateProductsCache(tenantId);
-    return updated;
+    return withColors(tenantId, product.categoryId, updated);
   },
 
   async deleteVariant({ tenantId, productId, variantId }) {

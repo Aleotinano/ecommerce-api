@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { attributeLabel } from "../../tenants/tenant-attributes.schema.js";
+import { attributeLabel, hexColor } from "../../tenants/tenant-attributes.schema.js";
 import { PRODUCT_TYPES } from "../products/products.schema.js";
 
 const categoryType = z.enum(PRODUCT_TYPES, {
@@ -95,18 +95,62 @@ export const categoryQuery = z.object({
   type: categoryType.optional(),
 });
 
+const attributeKey = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9_-]{1,30}$/, "Key de atributo inválida");
+
+const attributeValue = z
+  .string({ invalid_type_error: "El valor debe ser texto" })
+  .trim()
+  .min(1, "El valor no puede estar vacío")
+  .max(80, "El valor es demasiado largo")
+  .transform((value) => value.replace(/\s+/g, " "));
+
+const newValue = z.union([
+  attributeValue.transform((value) => ({ value })),
+  z.object({ value: attributeValue, color: hexColor.optional() }),
+]);
+
+const MAX_VALUES = 100;
+
 export const setCategoryAttributes = z.object({
   attributeKeys: z
-    .array(z.string().trim().toLowerCase().regex(/^[a-z0-9_-]{1,30}$/, "Key de atributo inválida"))
+    .array(attributeKey)
     .max(12, "Máximo 12 atributos por categoría"),
   newAttributes: z
     .array(
       z.object({
         label: attributeLabel,
         type: z.enum(["TEXT", "COLOR"], { invalid_type_error: "Tipo de atributo inválido" }).optional(),
+        values: z.array(newValue).max(MAX_VALUES, `Máximo ${MAX_VALUES} valores`).optional(),
       })
     )
     .max(12, "Máximo 12 atributos nuevos")
+    .optional(),
+  // Nombre y orden son del comercio, no de la categoría: viajan acá para guardarse en la
+  // misma transacción que la ficha.
+  labels: z.array(z.object({ key: attributeKey, label: attributeLabel })).max(12).optional(),
+  attributeOrder: z.array(attributeKey).max(12).optional(),
+  // Lista completa y ordenada de cada atributo propio. `from` es el valor anterior; sin
+  // `from` es uno nuevo. `color` es el tono de un valor de color.
+  attributeValues: z
+    .array(
+      z.object({
+        key: attributeKey,
+        values: z
+          .array(
+            z.object({
+              value: attributeValue,
+              from: z.string().max(80).optional(),
+              color: hexColor.optional(),
+            })
+          )
+          .max(MAX_VALUES, `Máximo ${MAX_VALUES} valores`),
+      })
+    )
+    .max(12)
     .optional(),
   confirmHide: z.boolean().optional(),
 });

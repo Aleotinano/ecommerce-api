@@ -1,6 +1,7 @@
 import prisma from "../../../../shared/infra/prisma.js";
 import { createError } from "../../../../shared/utils/error.js";
 import { TenantAttributeModel } from "../../../tenants/tenant-attributes.service.js";
+import { attachVariantColors } from "../../categories/lib/attributes.js";
 import { VARIANT_PRODUCT_TYPES } from "../../../../shared/domain/service-booking.js";
 import { wrap, tenantNs } from "../../../../shared/infra/cache.js";
 import { hiddenCategoryIds, isInHiddenCategory } from "../../categories/categories.service.js";
@@ -88,7 +89,7 @@ export async function getAll({
       where.AND = [...(where.AND ?? []), ...(await storeVisibility(tenantId))];
     }
 
-    return prisma.product.findMany({
+    const products = await prisma.product.findMany({
       where,
       include: {
         variants: {
@@ -100,6 +101,7 @@ export async function getAll({
       skip: offset,
       orderBy: { id: "asc" },
     });
+    return attachVariantColors(tenantId, products);
   });
 }
 
@@ -166,12 +168,13 @@ export async function getByAngle({ tenantId, angle, limit = 4 }) {
   };
   const sorter = sorters[angle] ?? ((a, b) => a.id - b.id);
 
-  return products
+  const featured = products
     .map((product) => ({ ...product, units: unitsByProduct.get(product.id) ?? 0 }))
     .filter((product) => predicate(product, now))
     .sort(sorter)
     .slice(0, limit)
     .map(({ units, ...product }) => product);
+  return attachVariantColors(tenantId, featured);
 }
 
 /**
@@ -193,9 +196,24 @@ export async function getVariantOptions({ tenantId }) {
           isActive: true,
           product: { type: { in: VARIANT_PRODUCT_TYPES } },
         },
-        select: { attributes: true },
+        select: { attributes: true, product: { select: { categoryId: true } } },
       }),
     ]);
+
+    const colored = await attachVariantColors(
+      tenantId,
+      variants.map(({ attributes, product }) => ({
+        categoryId: product.categoryId,
+        variants: [{ attributes }],
+      }))
+    );
+    const colorsByKey = new Map();
+    for (const { variants: [variant] } of colored) {
+      for (const [attributeKey, color] of Object.entries(variant.colors ?? {})) {
+        if (!colorsByKey.has(attributeKey)) colorsByKey.set(attributeKey, {});
+        colorsByKey.get(attributeKey)[variant.attributes[attributeKey]] ??= color;
+      }
+    }
 
     const valuesByKey = new Map(catalog.map((attribute) => [attribute.key, new Set()]));
     for (const variant of variants) {
@@ -209,6 +227,7 @@ export async function getVariantOptions({ tenantId }) {
         key: attribute.key,
         label: attribute.label,
         type: attribute.type,
+        ...(attribute.type === "COLOR" ? { colors: colorsByKey.get(attribute.key) ?? {} } : {}),
         values: [...valuesByKey.get(attribute.key)].sort((a, b) =>
           a.localeCompare(b)
         ),
@@ -308,7 +327,7 @@ export async function getDetail({ tenantId, id }) {
       throw createError("Producto no encontrado", "PRODUCT_NOT_FOUND", 404);
     }
 
-    const { discountLinks, ...rest } = product;
+    const [{ discountLinks, ...rest }] = await attachVariantColors(tenantId, [product]);
     const activeDiscountLink = discountLinks[0] ?? null;
 
     return {
@@ -338,5 +357,6 @@ export async function getByIdForManagement({ tenantId, id }) {
     throw createError("Producto no encontrado", "PRODUCT_NOT_FOUND", 404);
   }
 
-  return product;
+  const [colored] = await attachVariantColors(tenantId, [product]);
+  return colored;
 }

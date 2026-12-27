@@ -68,6 +68,46 @@ describe("Categorías por tipo de producto", () => {
     expect(res.body.map((c) => c.id)).not.toContain(catCombos.id);
   });
 
+  it("GET /categories/tree trae la cantidad de productos al día y los atributos, con los heredados", async () => {
+    const hija = await CategoryModel.create({
+      tenantId: acme.id,
+      name: "Rellenas (tipo)",
+      parentId: catProductos.id,
+    });
+    await request(app)
+      .put(`/categories/${catProductos.id}/attributes`)
+      .set("Cookie", adminCookie)
+      .send({ attributeKeys: [], newAttributes: [{ label: "Glaseado" }] });
+
+    const madre = async () => {
+      const res = await request(app).get("/categories/tree").set("Cookie", adminCookie);
+      return res.body.find((c) => c.id === catProductos.id);
+    };
+    expect(await madre()).toMatchObject({
+      productCount: 1,
+      attributeLabels: ["Glaseado"],
+      children: [{ id: hija.id, productCount: 0, attributeLabels: ["Glaseado"] }],
+    });
+
+    const otra = await ProductModel.create({
+      tenantId: acme.id,
+      name: "Galleta recién sumada",
+      type: "PRODUCTO",
+      categoryId: hija.id,
+      variants: [{ price: 500, stock: 1 }],
+    });
+    expect((await madre()).children[0].productCount).toBe(1);
+
+    await ProductModel.delete({ tenantId: acme.id, id: otra.id });
+    await CategoryModel.delete({ tenantId: acme.id, id: hija.id });
+  });
+
+  it("la tienda no recibe la cantidad ni los atributos en el árbol", async () => {
+    const tree = await CategoryModel.getTree({ tenantId: acme.id, onlyActive: true });
+    expect(tree[0]).not.toHaveProperty("productCount");
+    expect(tree[0]).not.toHaveProperty("attributeLabels");
+  });
+
   it("rechaza un tipo inválido en la query", async () => {
     const res = await request(app)
       .get("/categories?type=OTRO")

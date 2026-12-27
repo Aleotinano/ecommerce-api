@@ -219,7 +219,7 @@ describe("validación de attributes de variante contra el catálogo", () => {
     expect(variant.isDefault).toBe(true);
   });
 
-  it("atributo COLOR exige HEX válido", async () => {
+  it("atributo COLOR admite un nombre o un código", async () => {
     const paleta = await createBareTenant({
       slug: "paleta",
       name: "Paleta",
@@ -236,7 +236,7 @@ describe("validación de attributes de variante contra el catálogo", () => {
         tenantId: paleta.id,
         attributes: { color: "rojo" },
       })
-    ).rejects.toMatchObject({ code: "INVALID_ATTRIBUTE_VALUE" });
+    ).resolves.toEqual({ color: "rojo" });
 
     await expect(
       TenantAttributeModel.validateAttributes({
@@ -266,8 +266,8 @@ describe("atributos por categoría: mover un producto no borra sus valores", () 
 
   it("el detalle trae los valores que usan sus variantes", async () => {
     const detail = await CategoryModel.getById({ tenantId: dulce.id, id: tortas.id });
-    expect(detail.attributeValues.sabor).toContain("frutilla");
-    expect(detail.attributeValues.tamanio).toContain("8");
+    expect(detail.attributeValues.sabor).toContainEqual({ value: "frutilla", variants: 1 });
+    expect(detail.attributeValues.tamanio).toContainEqual({ value: "8", variants: 1 });
   });
 
   it("una subcategoría hereda los atributos de su madre", async () => {

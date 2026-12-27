@@ -28,6 +28,20 @@ corrigen a mano: el borrador sale de los commits.
   **Al deployar**: los comercios existentes no tienen atributos asignados a sus categorías, así
   que sus variantes no admiten atributos hasta que se asignen desde la ficha de cada categoría.
 
+- **Lista de categorías con datos**: `GET /categories/tree` suma `productCount` y `attributeLabels` a cada una.
+  La tienda no los recibe.
+
+- **Valores de cada atributo en la categoría**: `PUT /categories/:id/attributes` acepta también `labels`,
+  `attributeOrder`, `attributeValues` y los valores de cada `newAttributes`, todo en una transacción. Renombrar
+  un valor lo cambia en las variantes y en las promos que lo fijan; uno en uso no se quita. Un valor nuevo
+  cargado desde una variante se suma solo a la lista. **Cambia** `attributeValues` de `GET /categories/:id`: de
+  `[valor]` a `[{ value, variants }]`.
+- **Colores con nombre**: el valor de un atributo `COLOR` pasa a ser su nombre («Rojo») y el tono va aparte. **Cambia**
+  lo que traen las variantes en `attributes`; suman `colors: { key: "#rrggbb" }` en productos, combos y carrito, y
+  `GET .../products/options` suma `colors: { valor: tono }`. En las listas de la categoría cada valor lleva `color`, y al
+  crear o editar una variante `colors` trae el tono de un color nuevo. Los de la paleta y los ya usados no lo necesitan;
+  otro sin tono da `400 INVALID_ATTRIBUTE_VALUE`.
+
 - **Agotados fuera del listado**: con `showOutOfStock` apagado, `GET /store/products` (listado y destacados) no devuelve los
   productos sin ninguna variante activa con stock. El detalle por id sigue respondiendo, y no aplica a promos, servicios
   ni a las tiendas en modo carta.
@@ -117,6 +131,11 @@ corrigen a mano: el borrador sale de los commits.
 
 ### Deploy
 
+- Valores por categoría: la migración `20261226180000_category_attribute_values` crea las listas con lo que ya usan
+  las variantes. Publicar el admin enseguida: el panel anterior no entiende el `attributeValues` nuevo.
+- Colores con nombre: la migración `20261226210000_category_attribute_value_color` cambia los códigos conocidos por su
+  nombre en listas, variantes y promos; uno desconocido queda con su código. Publicar también la tienda enseguida: la
+  anterior busca un código en `attributes`.
 - Vencimiento de pedidos: borrar del crontab del servidor la línea de `scripts/expire-orders.js` (cada 15
   minutos). Hasta que se despliegue o se borre la línea, los pedidos sin aceptar se siguen cancelando.
 - Comprobantes: la migración `20261223150000_drop_order_receipts` borra la tabla y no se recupera.

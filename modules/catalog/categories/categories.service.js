@@ -5,8 +5,11 @@ import { invalidateProductsCache } from "../products/products.service.js";
 import {
   ensureTenantAttributes,
   invalidateAttributesCache,
+  renameTenantAttributes,
+  reorderTenantAttributes,
 } from "../../tenants/tenant-attributes.service.js";
 import {
+  getAttributeLabelsByCategory,
   getCategoryAttributeValues,
   getCategoryAttributes,
   productIdsInCategories,
@@ -384,15 +387,35 @@ export const CategoryModel = {
     return result;
   },
 
-  async setAttributes({ tenantId, id, attributeKeys, newAttributes, confirmHide }) {
+  async setAttributes({
+    tenantId,
+    id,
+    attributeKeys,
+    newAttributes,
+    labels,
+    attributeOrder,
+    attributeValues,
+    confirmHide,
+  }) {
     const result = await prisma.$transaction(async (tx) => {
       const category = await tx.categories.findFirst({ where: { id, tenantId } });
       if (!category) {
         throw createError("La categoría no existe", "CATEGORY_NOT_FOUND", 404);
       }
+      await renameTenantAttributes(tx, { tenantId, labels });
+      await reorderTenantAttributes(tx, { tenantId, attributeOrder });
       const createdKeys = await ensureTenantAttributes(tx, { tenantId, newAttributes });
-      const keys = [...new Set([...attributeKeys, ...createdKeys])];
-      await setCategoryAttributes(tx, { tenantId, categoryId: id, attributeKeys: keys, confirmHide });
+      const newValues = createdKeys.flatMap((key, position) => {
+        const { values } = newAttributes[position];
+        return values?.length ? [{ key, values }] : [];
+      });
+      await setCategoryAttributes(tx, {
+        tenantId,
+        categoryId: id,
+        attributeKeys: [...new Set([...attributeKeys, ...createdKeys])],
+        attributeValues: [...(attributeValues ?? []), ...newValues],
+        confirmHide,
+      });
       return getCategoryAttributes(tx, tenantId, id);
     });
 
@@ -448,5 +471,31 @@ export const CategoryModel = {
 
       return buildCategoryTree(categories);
     });
+  },
+
+  // La cantidad y los atributos van fuera del cache del árbol: cambian al guardar un
+  // producto o el catálogo de atributos, que no lo invalidan.
+  async getTreeWithSummary({ tenantId, type }) {
+    const tree = await this.getTree({ tenantId, type });
+    const flatten = (items) => items.flatMap((item) => [item.id, ...flatten(item.children)]);
+
+    const [counts, labels] = await Promise.all([
+      prisma.product.groupBy({
+        by: ["categoryId"],
+        where: { tenantId, categoryId: { not: null } },
+        _count: { _all: true },
+      }),
+      getAttributeLabelsByCategory(prisma, tenantId, flatten(tree)),
+    ]);
+    const countById = new Map(counts.map((row) => [row.categoryId, row._count._all]));
+
+    const addSummary = (items) =>
+      items.map((item) => ({
+        ...item,
+        productCount: countById.get(item.id) ?? 0,
+        attributeLabels: labels.get(item.id) ?? [],
+        children: addSummary(item.children),
+      }));
+    return addSummary(tree);
   },
 };
