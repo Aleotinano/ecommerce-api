@@ -28,6 +28,10 @@ corrigen a mano: el borrador sale de los commits.
   **Al deployar**: los comercios existentes no tienen atributos asignados a sus categorías, así
   que sus variantes no admiten atributos hasta que se asignen desde la ficha de cada categoría.
 
+- **Agotados fuera del listado**: con `showOutOfStock` apagado, `GET /store/products` (listado y destacados) no devuelve los
+  productos sin ninguna variante activa con stock. El detalle por id sigue respondiendo, y no aplica a promos, servicios
+  ni a las tiendas en modo carta.
+
 - **Tiempos de producción**: `TenantConfig.prepTimeValue/prepTimeUnit` (general) y
   `Product.prepTimeValue/prepTimeUnit` (excepción, que el panel todavía no ofrece), en minutos, horas o días de trabajo
   (`workDays`). `GET /store/cart` y los pedidos devuelven `prepTime`; al pasar a `PROCESSING` se
@@ -47,10 +51,10 @@ corrigen a mano: el borrador sale de los commits.
   registra la orden `BOT` recién cuando el cliente confirma. `GET /orders` suma
   `creationContext` (la charla) para el panel. Simulador local: `pnpm bot:chat <slug>`.
 
-- **Devoluciones pendientes a la vista**: un pago de Mercado Pago sobre un pedido vencido o
+- **Devoluciones pendientes a la vista**: un pago de Mercado Pago sobre un pedido
   cancelado se anota en el pedido, que sigue cancelado, y las canceladas con plata por devolver
   no se van del tablero. `POST /orders/:id/payments` acepta `GATEWAY` en un `REFUND`.
-- **El link de Mercado Pago vence**: con el pedido si nadie lo aceptó, o a las 24 h.
+- **El link de Mercado Pago vence** a las 24 h.
 
 - **Demo a prueba de visitantes**: en el tenant demo no se cambian ni se quitan fotos (tampoco
   por link) ni se elimina del catálogo (`403 DEMO_READ_ONLY`), porque el reset no repone las
@@ -106,11 +110,15 @@ corrigen a mano: el borrador sale de los commits.
 ### Quitado
 
 - **Comprobantes de transferencia**: `/orders/:id/receipts`, el archivo y `receiptIds` en
-  `confirm-transfer`, `receiptsCount`, `details.comprobantes` y el permiso `comprobantes:borrar`. Un
-  pedido sin aceptar ahora vence aunque el cliente haya transferido, si nadie anotó el cobro.
+  `confirm-transfer`, `receiptsCount`, `details.comprobantes` y el permiso `comprobantes:borrar`.
+- **Vencimiento de pedidos**: un pedido que nadie aceptó ya no se cancela solo, queda en `NEW` hasta que
+  alguien lo mueva o lo cancele. Se van `scripts/expire-orders.js`, `pnpm orders:expire` y la edición de
+  `orderExpiryHours` (el `PATCH` lo ignora). La columna queda sin uso.
 
 ### Deploy
 
+- Vencimiento de pedidos: borrar del crontab del servidor la línea de `scripts/expire-orders.js` (cada 15
+  minutos). Hasta que se despliegue o se borre la línea, los pedidos sin aceptar se siguen cancelando.
 - Comprobantes: la migración `20261223150000_drop_order_receipts` borra la tabla y no se recupera.
   **Antes**, ver si quedan archivos (`SELECT count(*) FROM "OrderReceipt" WHERE "deletedAt" IS NULL`) y
   borrarlos desde el panel viejo: sin la tabla quedan en Cloudinary sin nada que los apunte, y llevan CBU.

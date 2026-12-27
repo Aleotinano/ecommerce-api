@@ -232,9 +232,7 @@ model TenantConfig {
   // valida Zod al escribir.
   orderSlaTargets Json?
 
-  // Horas que un pedido de la tienda puede quedar en NEW sin que nadie
-  // lo acepte; después lo cancela `scripts/expire-orders.js`. Lo edita el tenant:
-  // es su tiempo de respuesta, y un pedido que nadie miró no retiene stock.
+  // Sin uso: los pedidos ya no se cancelan solos. Queda hasta que una migración la borre.
   orderExpiryHours Int @default(24)
 
   // Cuánto tarda el local en tener listo un pedido. null = no lo dijo y la tienda no

@@ -23,6 +23,14 @@ export const outsideHiddenCategories = (hiddenIds) =>
     ? { OR: [{ categoryId: null }, { categoryId: { notIn: hiddenIds } }] }
     : null;
 
+// Solo PRODUCTO tiene stock: un COMBO o un SERVICIO no se agotan.
+export const IN_STOCK = {
+  OR: [
+    { type: { not: "PRODUCTO" } },
+    { variants: { some: { isActive: true, stock: { gt: 0 } } } },
+  ],
+};
+
 export const buildPriceRange = ({ minPrice, maxPrice }) => {
   const range = {};
   if (minPrice !== undefined) range.gte = minPrice;

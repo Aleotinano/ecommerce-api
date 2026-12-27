@@ -293,10 +293,10 @@ cuenta, activó el cobro online y la plata entra directo a ella. No sale en `pay
 |---|---|
 | 409 `PAYMENT_METHOD_NOT_MERCADOPAGO` | El pedido se hizo con otro medio de pago |
 | 409 `ORDER_ALREADY_PAID` | Ya entró el pago: no mostrar el botón |
-| 409 `ORDER_CANCELLED` | El pedido venció o se canceló |
+| 409 `ORDER_CANCELLED` | El pedido se canceló |
 | 409 `MERCADOPAGO_ACCOUNT_NOT_CONNECTED` | El comercio desconectó la cuenta |
 | 502 `PAYMENT_PROCESSING_ERROR` | Mercado Pago no respondió: reintentar |
 
 Pagar no acepta el pedido: la casa lo sigue aceptando a mano, como los demás. Mientras no se pague,
-el botón se puede volver a pedir desde la página de seguimiento. El link vence con el pedido sin aceptar,
-o a las 24 h si ya se aceptó: hay que pedir uno nuevo cada vez y no guardarlo.
+el botón se puede volver a pedir desde la página de seguimiento. El link vence a las 24 h:
+hay que pedir uno nuevo cada vez y no guardarlo.

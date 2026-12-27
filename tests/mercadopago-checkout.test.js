@@ -163,41 +163,20 @@ describe("checkout con Mercado Pago", () => {
     expect(new URL(body.back_urls.success).pathname).toBe(`/pedido/${token}`);
   });
 
-  it("el link vence con el pedido sin aceptar, y a las 24 h si ya se aceptó", async () => {
-    const { order, token } = await mpOrder();
-    const createdAt = new Date(Date.now() - 20 * HOUR);
-    await prisma.order.update({ where: { id: order.id }, data: { createdAt } });
-
-    const expirationOf = async () => {
-      expect((await payLink(token)).status).toBe(201);
-      const { body } = createPreferenceMock.mock.calls.at(-1)[0];
-      expect(body.expires).toBe(true);
-      expect(body.expiration_date_to).toMatch(/-03:00$/);
-      return new Date(body.expiration_date_to).getTime();
-    };
-
-    expect(await expirationOf()).toBe(createdAt.getTime() + 24 * HOUR);
-
-    const admin = shopco.users.find((u) => u.role === "ADMIN");
-    await prisma.order.update({
-      where: { id: order.id },
-      data: { reviewedById: admin.id, reviewedAt: new Date() },
-    });
-    expect(Math.abs((await expirationOf()) - (Date.now() + 24 * HOUR))).toBeLessThan(10_000);
-  });
-
-  it("un pedido vencido que el cron todavía no canceló no genera link", async () => {
+  it("el link vence a las 24 h, aunque el pedido sea viejo y nadie lo haya aceptado", async () => {
     const { order, token } = await mpOrder();
     await prisma.order.update({
       where: { id: order.id },
-      data: { createdAt: new Date(Date.now() - 25 * HOUR) },
+      data: { createdAt: new Date(Date.now() - 72 * HOUR) },
     });
 
-    const res = await payLink(token);
+    expect((await payLink(token)).status).toBe(201);
 
-    expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe("ORDER_CANCELLED");
-    expect(createPreferenceMock).not.toHaveBeenCalled();
+    const { body } = createPreferenceMock.mock.calls.at(-1)[0];
+    expect(body.expires).toBe(true);
+    expect(body.expiration_date_to).toMatch(/-03:00$/);
+    const expiration = new Date(body.expiration_date_to).getTime();
+    expect(Math.abs(expiration - (Date.now() + 24 * HOUR))).toBeLessThan(10_000);
   });
 
   it("un pedido que no es de Mercado Pago no genera link", async () => {

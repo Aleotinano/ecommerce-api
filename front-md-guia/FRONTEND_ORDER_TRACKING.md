@@ -53,11 +53,7 @@ estaba, con `canProduce: true` cuando ya no le falta nada: ese es el momento de 
 "Preparar". Pasar a preparación una orden de la tienda la acepta (ver
 [FRONTEND_CHECKOUT.md](FRONTEND_CHECKOUT.md) §3).
 
-La única excepción es el **vencimiento**: un pedido de la tienda que sigue en `NEW` sin
-aceptar ni cobrar pasado `orderExpiryHours` (config del tenant, 24 h por defecto; los días fuera de `workDays` no cuentan) se cancela solo.
-En el historial aparece con `trigger: "AUTO"` y la nota "Vencido: nadie lo aceptó en N h". El
-panel lo edita con `PATCH /tenant-config/:tenantId { orderExpiryHours }`: entero entre 1 y 720,
-fuera de rango es 400.
+Un pedido sin aceptar no se cancela solo: queda en `NEW` hasta que alguien lo mueva o lo cancele.
 
 ### 1.2 `blockers` — qué le falta a la orden
 

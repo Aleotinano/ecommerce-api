@@ -7,6 +7,7 @@ import {
   deleteCloudinaryImage,
 } from "../../shared/storage/images.js";
 import { wrap, del, tenantNs } from "../../shared/infra/cache.js";
+import { invalidateProductsCache } from "../catalog/products/lib/cache.js";
 import { logger } from "../../shared/infra/logger.js";
 import { assertEncryptionKey, encryptSecret } from "../../shared/infra/crypto.js";
 import {
@@ -324,6 +325,7 @@ export const TenantConfigModel = {
     });
 
     await invalidateTenantConfigCache(tenantId);
+    if ("showOutOfStock" in data) await invalidateProductsCache(tenantId);
     // Las credenciales de Cloudinary se cachean en memoria (shared/storage/credentials.js): sin
     // esto, la subida siguiente seguiría yendo a la cuenta vieja hasta que venciera
     // el TTL.

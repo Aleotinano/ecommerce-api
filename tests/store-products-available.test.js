@@ -121,3 +121,59 @@ describe("apagar una categoría apaga sus productos en la tienda", () => {
     expect(JSON.stringify(lista)).toContain("Medialuna");
   });
 });
+
+describe("showOutOfStock decide si la tienda lista los agotados", () => {
+  const setConfig = (data) =>
+    request(app).patch(`/tenant-config/${acme.id}`).set("Cookie", adminCookie).send(data);
+
+  beforeAll(async () => {
+    const agotado = await crearProducto({ name: "Agotado" });
+    await prisma.productVariant.updateMany({
+      where: { productId: agotado.id },
+      data: { stock: 0 },
+    });
+    await prisma.product.create({
+      data: { tenantId: acme.id, name: "Combo sin stock propio", type: "COMBO", price: 500 },
+    });
+    productos.agotado = agotado;
+  });
+
+  it("prendido, el agotado se lista", async () => {
+    expect((await setConfig({ showOutOfStock: true })).status).toBe(200);
+    expect(await nombresEnLaTienda()).toContain("Agotado");
+  });
+
+  it("apagado, sale del listado (aunque estuviera en cache) y el resto queda", async () => {
+    expect((await setConfig({ showOutOfStock: false })).status).toBe(200);
+
+    const nombres = await nombresEnLaTienda();
+    expect(nombres).not.toContain("Agotado");
+    expect(nombres).toEqual(expect.arrayContaining(["Agua", "Combo sin stock propio"]));
+  });
+
+  it("apagado, sale también de los destacados", async () => {
+    const res = await store("get", "/store/products?angle=NEW_ARRIVAL&limit=20");
+    expect(res.status).toBe(200);
+
+    const nombres = res.body.map((p) => p.name);
+    expect(nombres).toContain("Agua");
+    expect(nombres).not.toContain("Agotado");
+  });
+
+  it("el link directo y el panel lo siguen viendo", async () => {
+    expect((await store("get", `/store/products/${productos.agotado.id}`)).status).toBe(200);
+
+    const panel = await request(app).get("/products?limit=100").set("Cookie", adminCookie);
+    expect(JSON.stringify(panel.body)).toContain("Agotado");
+  });
+
+  it("en modo carta el stock no cuenta", async () => {
+    await prisma.tenantConfig.update({
+      where: { tenantId: acme.id },
+      data: { storeMode: "MENU" },
+    });
+    await setConfig({ showOutOfStock: false });
+
+    expect(await nombresEnLaTienda()).toContain("Agotado");
+  });
+});

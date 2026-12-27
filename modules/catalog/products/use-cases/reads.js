@@ -14,7 +14,21 @@ import {
   productDetailKey,
   variantOptionsKey,
 } from "../lib/cache.js";
-import { outsideHiddenCategories, buildProductWhere } from "../lib/query.js";
+import { IN_STOCK, outsideHiddenCategories, buildProductWhere } from "../lib/query.js";
+
+// En modo carta el stock no se usa: filtrarlo dejaría la carta vacía.
+async function storeVisibility(tenantId) {
+  const [hiddenIds, config] = await Promise.all([
+    hiddenCategoryIds(tenantId),
+    prisma.tenantConfig.findUnique({
+      where: { tenantId },
+      select: { showOutOfStock: true, storeMode: true },
+    }),
+  ]);
+  const hidesOutOfStock = config?.storeMode === "SHOP" && !config.showOutOfStock;
+
+  return [outsideHiddenCategories(hiddenIds), hidesOutOfStock ? IN_STOCK : null].filter(Boolean);
+}
 
 export async function getAll({
   tenantId,
@@ -71,8 +85,7 @@ export async function getAll({
     });
 
     if (!includeInactive) {
-      const visibleCategory = outsideHiddenCategories(await hiddenCategoryIds(tenantId));
-      if (visibleCategory) where.AND = [...(where.AND ?? []), visibleCategory];
+      where.AND = [...(where.AND ?? []), ...(await storeVisibility(tenantId))];
     }
 
     return prisma.product.findMany({
@@ -107,11 +120,11 @@ export async function getByAngle({ tenantId, angle, limit = 4 }) {
   const now = new Date();
   const windowStart = startOfDay(addDays(now, -(WINDOW_DAYS - 1)));
 
-  const visibleCategory = outsideHiddenCategories(await hiddenCategoryIds(tenantId));
+  const visibility = await storeVisibility(tenantId);
 
   const [products, completedOrders] = await Promise.all([
     prisma.product.findMany({
-      where: { tenantId, isActive: true, ...visibleCategory },
+      where: { tenantId, isActive: true, AND: visibility },
       include: {
         variants: { where: { isActive: true }, orderBy: { id: "asc" } },
       },

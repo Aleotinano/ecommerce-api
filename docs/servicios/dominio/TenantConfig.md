@@ -34,7 +34,9 @@ Campos por grupo:
 - **SEO**: `seoTitle`, `seoDescription`.
 - **Políticas**: `shippingPolicy`, `returnsPolicy`, `privacyPolicy` (texto libre largo).
 - **Operación**: `currency` (default `"ARS"`), `locale` (default `"es-AR"`), `showOutOfStock`
-  (default `false`).
+  (default `false`). Apagado, `GET /store/products` (listado y destacados) no devuelve los PRODUCTO sin
+  ninguna variante activa con stock. El detalle por id los sigue devolviendo, y no aplica a COMBO,
+  SERVICIO ni a las tiendas con `storeMode: "MENU"`.
 - `allowCartGuest`, `productVariantsEnabled` y `seoKeywords` se borraron el 2026-12-01 (migración
   `20261201120000_tenant_config_drop_unused`): no tenían efecto. Si un producto tiene más de una
   variante, se muestra el selector; si solo tiene la default, no.

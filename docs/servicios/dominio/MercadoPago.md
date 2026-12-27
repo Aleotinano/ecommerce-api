@@ -53,10 +53,8 @@ comercio**. Arma el link de pago y procesa el aviso de pago para anotar el cobro
   (`ORDER_ALREADY_PAID`), todos 409.
 - Se cobra **lo que falta** (`paymentSummary().pending`) en un solo ítem "Pedido #N": incluye el
   envío y descuenta cualquier cobro previo, así el monto del aviso coincide con lo esperado.
-- **El link vence** (`expires` / `expiration_date_to`): con el pedido si todavía nadie lo aceptó
-  (`orderExpiresAt`, `modules/orders/lib/expiry.js`, la misma cuenta que usa el cron), y a las 24 h si ya
-  se aceptó. Pedir otro es volver a tocar el botón del seguimiento. Un pedido vencido que el cron todavía
-  no canceló responde `409 ORDER_CANCELLED`. No cubre todo: el comercio puede cancelar antes, y un pago
+- **El link vence a las 24 h** (`expires` / `expiration_date_to`), esté aceptado el pedido o no. Pedir otro es
+  volver a tocar el botón del seguimiento. No cubre todo: el comercio puede cancelar antes, y un pago
   iniciado a tiempo (efectivo en un Rapipago, por ejemplo) se puede aprobar después.
 - `notification_url` = `${BASE_URL}/mercadopago/webhook/:tenantId`: el tenant va en la URL porque
   cada cuenta es de un comercio distinto.
