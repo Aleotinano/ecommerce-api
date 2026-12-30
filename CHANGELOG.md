@@ -10,6 +10,8 @@ corrigen a mano: el borrador sale de los commits.
 
 ## [Sin publicar]
 
+## [2.0.1] — 2026-12-30
+
 ### Quitado
 
 - **Restos de los escalones de envío**: `GET /delivery/tiers` y `deliveryDistanceFactor` en la config. El panel y la tienda
