@@ -47,6 +47,7 @@ const AR_MOBILE_MARKER = "9";
 // Característica + abonado, sin el 9 ni el 0. Es constante en todo el país
 // (11 + 8 dígitos, 2xx/3xx + 7, 4 dígitos + 6) y por eso sirve de control.
 const AR_NATIONAL_DIGITS = 10;
+const AR_NATIONAL_NUMBER = /^[1-3]\d{9}$/;
 
 // A partir de cuántos dígitos, después del código de país, damos por hecho que
 // el número YA venía en formato internacional. Tiene que ser mayor que cualquier
@@ -157,7 +158,7 @@ export function normalizeCustomerPhone(raw, opts = {}) {
   // Sin este corte, un número al que le falta la característica —porque el
   // tenant no la configuró— pasaría el rango E.164 genérico y se guardaría un
   // teléfono inventado: largo plausible, nadie del otro lado.
-  if (country === AR_COUNTRY_CODE && national.length !== AR_NATIONAL_DIGITS) {
+  if (country === AR_COUNTRY_CODE && !AR_NATIONAL_NUMBER.test(national)) {
     return null;
   }
 

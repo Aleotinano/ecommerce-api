@@ -58,6 +58,15 @@ describe("normalizeCustomerPhone", () => {
   });
 
   it.each([
+    ["+54 9 264 158273", "internacional"],
+    ["549264158273", "internacional pelado"],
+    ["9 264 158273", "con el 9 y sin país"],
+  ])("%s (%s) con un dígito menos → null", (input) => {
+    expect(normalizeCustomerPhone(input, SJ)).toBeNull();
+    expect(normalizeCustomerPhone(input, { country: "54" })).toBeNull();
+  });
+
+  it.each([
     [null, "null"],
     [undefined, "undefined"],
     ["", "vacío"],
