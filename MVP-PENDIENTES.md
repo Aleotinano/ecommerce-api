@@ -7,11 +7,11 @@ Etiquetas: **[API]** este repo · **[Front]** monorepo `e-commerce-nextjs` · **
 ## Pedidos y cobros
 
 - [x] **[API] Stock:** descontar cuando el vendedor acepta el pedido, no al entregar.
-- [x] **[API] Pedidos sin confirmar:** que venzan solos, en vez de quedar en *pendiente* hasta que alguien los cancela a mano.
+- [x] **[API] Pedidos sin confirmar:** se hizo que vencieran solos y se quitó en la 2.0.0. Quedan en *pendiente* hasta que alguien los mueva o los cancele.
 - [ ] **[API] Flujo de estados:** revisar si algún paso debería avanzar solo. Hoy todos los avanza una persona (NEW → PROCESSING → READY → COMPLETED, más CANCELLED).
-- [ ] **[API] [Infra] Cobro online:** activar Mercado Pago como opción por comercio. Está implementado, pero faltan las credenciales en producción.
+- [ ] **[API] [Infra] Cobro online:** activar Mercado Pago como opción por comercio. El interruptor ya está publicado; falta conectar una cuenta real y pagar un pedido de punta a punta.
 - [x] **[API] Precio al editar cantidades:** vale el de la compra, y la promo por cantidad se recalcula (si baja del mínimo, se pierde).
-- [ ] **[Front] Ubicación de entrega:** terminar la selección en el mapa dentro del checkout.
+- [x] **[Front] Ubicación de entrega:** la selección en el mapa dentro del checkout.
 
 ## Modo demo para el portfolio
 
@@ -20,13 +20,15 @@ Lo que ya está en la API: `isDemo` en el tenant, el bloqueo de solo lectura con
 - [x] **[API] Entrar como invitado:** `POST /auth/demo`, que inicia sesión como el admin del comercio demo sin publicar la contraseña. Solo funciona con el tenant `isDemo`.
 - [x] **[API] Límites diarios en la demo:** por ejemplo, 3 productos nuevos por día, contados por IP y con un tope global. Al pasarse, responde con un error claro para el usuario.
 - [x] **[API] Spam (#54 de la revisión semanal del 7/12):** que el reset **borre** lo que crearon los visitantes en vez de desactivarlo. Además, recortar o bloquear la edición de textos libres (nombres y descripciones) en lo que ya existe, porque se ve en la tienda pública hasta el reset.
-- [ ] **[Front] Panel:** botón "Entrar como invitado" en el login, aviso fijo de demo y botones deshabilitados con el motivo.
-- [ ] **[Front] Tarea 12, antes de publicar el link:** hoy el checkout muestra todos los métodos de pago aunque el backend los rechace.
+- [x] **[Front] Panel:** botón "Entrar como invitado" en el login, aviso fijo de demo y botones deshabilitados con el motivo.
+- [x] **[Front] Tarea 12:** el checkout muestra solo los métodos de pago que el comercio acepta.
 
 ## Calidad y deploy
 
 - [ ] **[Front] Rendimiento:** medir la tienda con Lighthouse mobile.
-- [ ] **[Infra] Deploy:** definir por dónde sale la API (Cloudflare Tunnel o Tailscale Funnel) y dónde corren los fronts. El 8/12/2026 la API no respondía por ninguno de los dos.
+- [x] **[Infra] Deploy:** la API sale por Cloudflare Tunnel (`api.omise.com.ar`) y los fronts corren en Vercel. Al 30/12/2026: API 2.0.1 y los dos fronts al día.
+- [ ] **Compra completa en producción:** desde la tienda hasta *Entregada* en el panel, con la guía `docs/CHECKLIST-CICLO-ORDEN.md`.
+- [ ] **[Infra] Cloudinary:** conectar una cuenta real y subir una foto desde el panel.
 
 ## Después del MVP
 

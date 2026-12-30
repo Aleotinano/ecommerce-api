@@ -83,8 +83,8 @@ con el mismo código, 409):
 
 ## Escenario D — envío a domicilio
 
-1. [ ] Confirmar con **Envío**, dirección y (si el tenant tiene escalones) costo de
-       envío. El total de la tienda incluye el envío.
+1. [ ] Confirmar con **Envío** y dirección. Con el cobro prendido, la tienda muestra el
+       precio y lo suma al total; apagado, dice «A coordinar» y «Total sin envío».
 2. [ ] En el panel no aparecen acciones de despacho/vueltas (delivery está congelado).
 3. [ ] *Preparar* → *Entregada* desde el panel completa la orden normalmente.
 
