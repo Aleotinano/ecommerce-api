@@ -401,6 +401,8 @@ export async function create({
                 currency: true,
                 socialWhatsapp: true,
                 contactPhone: true,
+                customerPhoneCountry: true,
+                customerPhoneArea: true,
               },
             },
           },

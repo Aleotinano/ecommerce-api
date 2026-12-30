@@ -129,15 +129,20 @@ function quantityText(item) {
     : `${item.quantity}x`;
 }
 
+function itemName(item, fallback) {
+  const name = item.product?.name ?? item.variant?.sku ?? fallback;
+  const options = Object.values(item.variant?.attributes ?? {}).filter(Boolean);
+  return options.length ? `${name} (${options.join(", ")})` : name;
+}
+
 function itemLines(item, currency) {
-  const name = item.product?.name ?? item.variant?.sku ?? "Producto";
+  const name = itemName(item, "Producto");
   const subtotal = formatMoney(lineSubtotal(item.price, item.quantity), currency);
   const lines = [`• ${quantityText(item)} ${name} — ${subtotal}`];
 
   if (item.childItems?.length) {
     const parts = item.childItems.map(
-      (child) =>
-        `${quantityText(child)} ${child.product?.name ?? child.variant?.sku ?? "?"}`
+      (child) => `${quantityText(child)} ${itemName(child, "?")}`
     );
     lines.push(`   ↳ ${parts.join(", ")}`);
   }

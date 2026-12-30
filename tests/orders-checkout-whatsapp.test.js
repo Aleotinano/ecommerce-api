@@ -298,6 +298,31 @@ describe("deep-link de WhatsApp", () => {
     expect(message).toMatch(/Pago: Mixto/);
   });
 
+  it("el mensaje dice qué opción se eligió, también dentro de un combo", () => {
+    const message = buildOrderWhatsappMessage({
+      order: {
+        id: 1,
+        total: 100,
+        paymentMethod: "CASH",
+        orderItems: [
+          {
+            quantity: 1,
+            price: 100,
+            product: { name: "Café" },
+            variant: { attributes: { peso: "500 g", molienda: "Filtro" } },
+            childItems: [
+              { quantity: 2, product: { name: "Taza" }, variant: { attributes: { color: "Verde" } } },
+              { quantity: 1, product: { name: "Budín" }, variant: { attributes: {} } },
+            ],
+          },
+        ],
+      },
+    });
+
+    expect(message).toContain("1x Café (500 g, Filtro) —");
+    expect(message).toContain("2x Taza (Verde), 1x Budín\n");
+  });
+
   it.each([
     ["con precio", { fulfillmentMethod: "DELIVERY", deliveryFee: 2300 }, /\nEnvío: \$\s2\.300\nTotal: \$\s19\.290\n/],
     ["gratis", { fulfillmentMethod: "DELIVERY", deliveryFee: 0 }, /\nEnvío: gratis\nTotal: \$\s19\.290\n/],

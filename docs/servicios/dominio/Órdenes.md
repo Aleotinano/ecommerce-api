@@ -664,7 +664,7 @@ efectivo que cobrar, la orden pasa a `TRANSFER`. Al salir de `MIXED` el desglose
   dígitos (`normalizeWaPhone`). Si ninguno sirve → `whatsapp: null` y la orden se crea igual.
 - El armado es **best-effort** dentro de un try/catch en el controller: la orden ya está commiteada,
   un problema con el link no puede tumbar la respuesta.
-- El mensaje trae el nombre, los items (con los componentes de cada combo y las notas de línea), total,
+- El mensaje trae el nombre, los items (con la opción elegida, los componentes de cada combo y las notas de línea), total,
   desglose de pago, con cuánto paga y el vuelto si es en efectivo, método de entrega, dirección, link de Maps y referencias. Si no hay `addressMapsUrl` pero
   sí `addressLat`/`addressLng`, deriva `https://maps.google.com/?q=lat,lng` (no lo persiste).
 - **No hay envío server-side.** El cliente abre la URL y manda el mensaje desde su propio WhatsApp:

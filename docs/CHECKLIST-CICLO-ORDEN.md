@@ -61,7 +61,7 @@ con el mismo código, 409):
        transferencia. *Confirmar transferencia* y después *Entregada* → **Entregada**. El
        pago queda **cobrado completo** y el libro tiene la seña + el resto por
        transferencia.
-9. [ ] El link de seguimiento muestra *Completada* y el timeline con cada paso, sin
+9. [ ] El link de seguimiento muestra *Entregado* y el timeline con cada paso, sin
        datos internos (origen, aceptación). Ojo: la **nota** de cada cambio de estado
        sí le llega al cliente, así que no se usa para comentarios internos.
 

@@ -17,11 +17,11 @@ import { ORDER_TRANSITIONS } from "./state.js";
  * Dos juegos de texto por estado, y no uno, porque el registro es distinto a
  * propósito: quien atiende ve "Nueva" (le entró un pedido), el cliente ve
  * "Pendiente / Recibimos tu pedido" — "Nueva" del lado del cliente no significa
- * nada. Y donde el panel dice "Entregada" el cliente lee "Completada".
+ * nada.
  *
  * Los textos de `admin` concuerdan con **"orden"** (femenino), que es el sustantivo
  * de la pantalla y el que ya usaba el panel de estadísticas; los de `customer`,
- * con "tu pedido" / "tu compra".
+ * con "tu pedido" (masculino).
  */
 
 /**
@@ -84,7 +84,7 @@ export const ORDER_STATUS_CATALOG = {
     position: 3,
     isManual: true,
     admin: { label: "Entregada", plural: "Entregadas", message: "entregada" },
-    customer: { label: "Completada", description: "Entregado" },
+    customer: { label: "Entregado", description: "Gracias por tu compra" },
     email: {
       status: "completado",
       message: "Tu pedido fue completado. ¡Gracias por tu compra!",
@@ -97,7 +97,7 @@ export const ORDER_STATUS_CATALOG = {
     position: null,
     isManual: true,
     admin: { label: "Cancelada", plural: "Canceladas", message: "cancelada" },
-    customer: { label: "Cancelada", description: "El pedido se canceló" },
+    customer: { label: "Cancelado", description: "El pedido se canceló" },
     email: {
       status: "cancelado",
       message: "Tu pedido fue cancelado. Si tenés dudas, contactanos.",
