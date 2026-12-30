@@ -62,17 +62,11 @@ Campos por grupo:
     (`POST /orders`) y los borradores del bot siguen funcionando**: en modo carta el pedido se
     cierra por fuera —WhatsApp, mostrador—, así que impedirle al local registrar su propia venta
     sería romperle la [[Caja]], no protegerlo.
-- **Envío por distancia** (2026-09-02): `deliveryPricingEnabled` (default `false`, NO lo edita el
-  tenant — misma clase que `storeMode`: prenderlo sin escalones cargados deja toda dirección fuera
-  de zona) + cuatro parámetros que SÍ edita el tenant porque solo cambian el precio, nunca si la
-  venta se puede hacer: `deliveryOriginLat`/`deliveryOriginLng` (dónde está el local; van las dos
-  juntas o ninguna, CHECK en la migración), `deliveryDistanceFactor` (default `1.3`, corrige la
-  línea recta de haversine a la calle real), `deliveryFreeFrom` (envío gratis desde tanto de
-  mercadería, `null` = sin bonificación). Se prende/apaga con
-  `node prisma/set-delivery-pricing.js <slug> on|off` (exige origen y al menos un `DeliveryTier`
-  cargados). Ver [[Órdenes]] → "Envío por escalones de distancia + despacho a repartidores".
-- **Envío por zonas** (2026-12-26): `deliveryZonesEnabled` (default `false`) lo edita el tenant, pero
-  solo se prende con alguna zona cargada. Ver [[Zonas de envío]].
+- **Envío** (2026-12-29): lo edita todo el tenant. `deliveryPricingEnabled` (default `false`) se prende solo con local,
+  precio y dónde entrega; si no, `409 DELIVERY_NOT_READY`. El precio son `deliveryBasePrice` (el base),
+  `deliveryFarKm` con `deliveryFarExtra` (juntos o ninguno) y `deliveryFreeFrom`; el alcance, `deliveryMaxKm` y las zonas. `deliveryOriginLat`/`Lng` van
+  juntas o ninguna (CHECK). `deliveryDistanceFactor` ya no entra en el precio. Ver
+  [[Zonas de envío]].
 - **Caja**: `cashRegisterEnabled` (default de columna `false`) — habilita el módulo de [[Caja]]. **No
   lo edita el tenant**: prendido, cobrar sin turno abierto falla, así que es de la misma clase que los
   cuatro de arriba. Desde 2026-08-20 **es parte del perfil** y los perfiles de tienda lo traen en

@@ -161,6 +161,17 @@ function paymentLine(order, currency) {
   return `Pago: ${label}`;
 }
 
+// Sin precio de envío el total todavía no es el final: decirlo evita que el cliente
+// crea que ese es el monto que va a pagar.
+function totalLines(order, currency) {
+  const total = formatMoney(order.total, currency);
+  if (order.fulfillmentMethod !== "DELIVERY") return [`Total: ${total}`];
+  if (order.deliveryFee == null) return ["Envío: a coordinar", `Total sin envío: ${total}`];
+
+  const fee = order.deliveryFee === 0 ? "gratis" : formatMoney(order.deliveryFee, currency);
+  return [`Envío: ${fee}`, `Total: ${total}`];
+}
+
 /**
  * Texto del pedido, listo para pre-cargar en WhatsApp.
  *
@@ -177,7 +188,7 @@ export function buildOrderWhatsappMessage({ order, config = {} }) {
     lines.push(...itemLines(item, currency));
   }
 
-  lines.push("", `Total: ${formatMoney(order.total, currency)}`, "");
+  lines.push("", ...totalLines(order, currency), "");
   lines.push(paymentLine(order, currency));
 
   if (order.paymentNote) {

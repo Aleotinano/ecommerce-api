@@ -51,7 +51,7 @@ describe("caja y despacho congelados", () => {
   });
 
   it("la tarifa de envío sigue andando: la usa el checkout de la tienda", async () => {
-    const res = await request(app).get("/delivery/tiers").set("Cookie", adminCookie);
+    const res = await request(app).get("/delivery/zones").set("Cookie", adminCookie);
 
     expect(res.status).toBe(200);
   });

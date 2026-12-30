@@ -158,9 +158,8 @@ function parseOrigen(raw) {
  * paradas. Si el tenant no lo tiene, se carga — sin origen el endpoint devuelve
  * las paradas sin ordenar y `route: null`, o sea que `?order=nearest` no se ve.
  *
- * NO se toca `deliveryPricingEnabled`: prenderlo sin escalones cargados deja todo
- * checkout DELIVERY en 409 DELIVERY_PRICING_NOT_CONFIGURED. Tener el origen y
- * cobrar por distancia son dos decisiones distintas (mismo criterio que
+ * NO se toca `deliveryPricingEnabled`: tener el origen y cobrar el envío son dos
+ * decisiones distintas (mismo criterio que
  * tests/courier-route.test.js).
  */
 async function asegurarOrigen(tenantId, pedido) {

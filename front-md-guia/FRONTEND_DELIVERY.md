@@ -2,12 +2,12 @@
 lado: contrato
 ---
 
-# Guía frontend: envío por distancia y despacho a repartidores
+# Guía frontend: cobro del envío y despacho a repartidores
 
 Dos features nuevas y encadenadas:
 
-- **Cobrar el envío** según la distancia entre el local y la dirección del cliente, para poder
-  mostrar el precio final en el checkout **antes** de confirmar.
+- **Cobrar el envío** con precios fijos: uno base, otro opcional por zona y un extra por lejanía, para
+  poder mostrar el precio final en el checkout **antes** de confirmar. Reglas en [[Zonas de envío]].
 - **Despachar** una orden lista asignándole un repartidor, que recibe el pedido por un link de
   WhatsApp que arma el backend.
 
@@ -17,25 +17,18 @@ Dos features nuevas y encadenadas:
 
 ---
 
-## 0. El interruptor: hoy no cambia nada
+## 0. El interruptor
 
-Todo esto cuelga de `TenantConfig.deliveryPricingEnabled`, que viene en **`false`** para todos los
-tenants. Apagado, el comportamiento es exactamente el de hoy: la orden DELIVERY nace con
+Todo cuelga de `TenantConfig.deliveryPricingEnabled` (default `false`). Apagado, la orden DELIVERY nace con
 `deliveryFee: null` y el envío se coordina por fuera.
 
-Es **de solo lectura por HTTP**: no se prende desde el panel ni por `PATCH /tenant-config/:id`. Se
-prende por script en el server, y solo después de cargar el origen y los escalones:
+Lo prende el comercio con `PATCH /tenant-config/:id`. Pide local en el mapa, precio base y una zona de entrega o
+distancia máxima; si falta algo, `409 DELIVERY_NOT_READY` con `details.missing: ("ORIGIN" | "PRICE" | "AREA")[]`.
 
-```bash
-node prisma/set-delivery-pricing.js mesa-dulce on
-```
+El discriminante es el campo `pricing` de la cotización: `"MANUAL"` es apagado; `"FIXED"`, prendido.
 
-El motivo es que prenderlo sin escalones cargados deja **toda** dirección fuera de zona, y el tenant
-se queda sin ventas de delivery sin un error que se lo explique.
-
-**Consecuencia práctica para vos:** podés desplegar el front con todo esto implementado y no pasa
-nada hasta que se prenda el flag. El front tiene que soportar los dos mundos, y el discriminante es
-el campo `pricing` de la cotización (`"MANUAL"` = mundo viejo, `"TIERS"` = mundo nuevo).
+> **Cambió el 2026-12-29.** Se fueron los escalones: `"TIERS"`, `tier`, `effectiveKm`, `PUT /delivery/tiers` y
+> `DELIVERY_PRICING_NOT_CONFIGURED`. `GET /delivery/tiers` devuelve `[]` hasta que salga el panel nuevo.
 
 ---
 
@@ -44,30 +37,50 @@ el campo `pricing` de la cotización (`"MANUAL"` = mundo viejo, `"TIERS"` = mund
 ```ts
 // ── Cotización ───────────────────────────────────────────────────────────────
 
-/** "TIERS" = el tenant cobra por distancia. "MANUAL" = se coordina por fuera (caso de hoy). */
-type DeliveryPricingMode = "TIERS" | "MANUAL";
-
-interface DeliveryTier {
-  id: number;
-  maxKm: number;
-  price: number;
-}
+/** "FIXED" = el comercio cobra el envío. "MANUAL" = se coordina por fuera. */
+type DeliveryPricingMode = "FIXED" | "MANUAL";
 
 interface DeliveryQuote {
   pricing: DeliveryPricingMode;
-  /** Línea recta local → cliente, en km. `null` si pricing es "MANUAL". */
-  distanceKm: number | null;
-  /** distanceKm corregida por el factor del tenant (~1.3). Es la que elige el escalón. */
-  effectiveKm: number | null;
-  /** El escalón que aplicó. `null` si pricing es "MANUAL". */
-  tier: DeliveryTier | null;
   /** Lo que se va a cobrar de envío. `null` si "MANUAL"; `0` si aplicó envío gratis. */
   fee: number | null;
   /** true cuando el subtotal cruzó `freeFrom` y el envío quedó bonificado. */
   freeApplied: boolean;
+  /** `fee` incluye el extra por lejanía. */
+  farApplied: boolean;
+  /** Km en línea recta desde el local, con un decimal. `null` si "MANUAL". */
+  distanceKm: number | null;
+  /** `null` si el comercio no usa zonas, solo distancia máxima. */
+  zone: { id: number; name: string } | null;
   /** Umbral de envío gratis del tenant, o `null` si no tiene. */
   freeFrom: number | null;
   currency: string; // "ARS"
+}
+
+/** Solo `POST /delivery/quote`, la del panel. */
+interface AdminDeliveryQuote extends DeliveryQuote {
+  /** `false`: el cobro está apagado y esto es una prueba. */
+  enabled: boolean;
+}
+
+type ZoneColor = "BLUE" | "ORANGE" | "VIOLET" | "GREEN" | "PINK" | "CYAN";
+
+interface DeliveryZone {
+  id: number;
+  name: string;           // hasta 60
+  delivers: boolean;      // false = «No entregás». No se edita
+  price: number | null;   // null = el precio base. 0 = gratis. Siempre null en «No entregás»
+  color: ZoneColor | null; // null solo en «No entregás»
+  departments: string[];  // códigos INDEC de 5 dígitos
+  shape: GeoJSON.Polygon | GeoJSON.MultiPolygon; // hasta 10.000 puntos y 300 KB
+  isActive: boolean;
+}
+
+/** `details` de OUT_OF_DELIVERY_RANGE. En la tienda viene solo `suggest`. */
+interface OutOfRangeDetails {
+  suggest: "PICKUP";
+  reason?: "NO_DELIVERY_ZONE" | "MAX_DISTANCE" | "PAUSED_ZONE" | "OUTSIDE_ZONES";
+  zone?: { id: number; name: string } | null;
 }
 
 // Request bodies
@@ -175,9 +188,9 @@ interface CourierRoute {
 
 /** Solo en la respuesta de `POST /orders/:id/review`. No es un campo de Order. */
 interface DeliveryWarning {
-  code: "OUT_OF_DELIVERY_RANGE" | "DELIVERY_PRICING_NOT_CONFIGURED";
+  code: "OUT_OF_DELIVERY_RANGE";
   message: string;
-  details: { distanceKm: number; effectiveKm: number; maxKm: number; suggest: "PICKUP" } | null;
+  details: OutOfRangeDetails;
 }
 ```
 
@@ -193,7 +206,7 @@ redondea a 2 decimales con `roundMoney`.
 ```
 1. El usuario elige DELIVERY
 2. El usuario da su ubicación        → lat/lng  (ver 2.2)
-3. POST /store/delivery/quote        → fee, distanceKm, tier
+3. POST /store/delivery/quote        → fee, farApplied, zone
 4. Mostrar: subtotal + envío = total
 5. Armar el pago con ESE total       → cashAmount/transferAmount/cashChangeFor
 6. POST /store/orders                → el backend recalcula y valida
@@ -246,25 +259,25 @@ devuelve 400. El subtotal de mercadería lo lee el backend del carrito real (por
 invitado o por el Bearer) y lo pricea server-side, para que `deliveryFreeFrom` no se pueda gamear
 desde el cliente.
 
-**200 — el tenant cobra por distancia:**
+**200 — el tenant cobra el envío:**
 ```json
 {
-  "pricing": "TIERS",
-  "distanceKm": 2.92,
-  "effectiveKm": 3.8,
-  "tier": { "id": 4, "maxKm": 5, "price": 1500 },
-  "fee": 1500,
+  "pricing": "FIXED",
+  "fee": 2800,
   "freeApplied": false,
-  "freeFrom": 30000,
-  "currency": "ARS"
+  "farApplied": true,
+  "distanceKm": 9.6,
+  "zone": { "id": 4, "name": "Rawson" },
+  "currency": "ARS",
+  "freeFrom": 30000
 }
 ```
 
-**200 — el tenant NO cobra por distancia** (el caso de hoy). Comportate como siempre: no muestres
+**200 — el tenant NO cobra el envío.** Comportate como siempre: no muestres
 línea de envío, no sumes nada.
 ```json
-{ "pricing": "MANUAL", "distanceKm": null, "effectiveKm": null, "tier": null,
-  "fee": null, "freeApplied": false, "freeFrom": null, "currency": "ARS" }
+{ "pricing": "MANUAL", "fee": null, "freeApplied": false, "farApplied": false,
+  "distanceKm": null, "zone": null, "currency": "ARS", "freeFrom": null }
 ```
 
 > **Recotizá cuando cambie el carrito.** El `fee` depende del subtotal por culpa de
@@ -313,14 +326,14 @@ de pago**.
 
 ### 2.5 Fuera de zona
 
-**400 `OUT_OF_DELIVERY_RANGE`** — la dirección está más lejos que el último escalón cargado:
+**400 `OUT_OF_DELIVERY_RANGE`** — el comercio no entrega en esa dirección. No dice por qué:
 
 ```json
 {
   "error": {
     "message": "La dirección está fuera de la zona de envío",
     "code": "OUT_OF_DELIVERY_RANGE",
-    "details": { "distanceKm": 14.2, "effectiveKm": 18.5, "maxKm": 10, "suggest": "PICKUP" }
+    "details": { "suggest": "PICKUP" }
   }
 }
 ```
@@ -329,40 +342,42 @@ Lo devuelven **los dos** endpoints: la cotización y también `POST /store/order
 tocar el stock o vaciar el carrito). Mostralo y **ofrecé cambiar a retiro en el local**, en vez de
 dejar al usuario reintentando la misma dirección: `details.suggest` está justamente para eso.
 
-**409 `DELIVERY_PRICING_NOT_CONFIGURED`** — el tenant tiene el flag prendido pero ningún escalón
-cargado. Es un error de configuración, no del usuario: mostralo como *"el envío no está disponible
-ahora mismo, probá con retiro en el local"*.
-
 ---
 
 ## 3. Panel admin
 
-### 3.1 Escalones de precio — `/delivery/tiers`
+### 3.1 Envíos
 
-| Método | Ruta | Rol |
-|---|---|---|
-| `GET` | `/delivery/tiers` | cualquiera logueado |
-| `PUT` | `/delivery/tiers` | `ADMIN` / `STAFF` |
+**Precio y alcance**, por `PATCH /tenant-config/:tenantId`: `deliveryPricingEnabled`, `deliveryBasePrice`,
+`deliveryFarKm` y `deliveryFarExtra`, `deliveryMaxKm`, `deliveryFreeFrom`, `deliveryOriginLat`/`Lng` (las dos o ninguna).
 
-El `PUT` reemplaza el **set completo**, no hay alta/baja por escalón:
+- **Precio:** `(zone.price ?? deliveryBasePrice) + (km > deliveryFarKm ? deliveryFarExtra : 0)`. Sin redondeo.
+- **Extra por lejanía:** los dos campos van siempre juntos en el mismo `PATCH`, con valor o en `null`; si no, `400`. Los km son en
+  línea recta, como los de `deliveryMaxKm`: en el mapa es un círculo.
+- El extra vale para la dirección, no para la zona. Mostrar los dos precios de una zona que quede partida o entera pasando el
+  círculo, para que el comercio no cobre la distancia dos veces.
+
+**Zonas**, en `/delivery/zones`. Leer: `configuracion`, `despacho` u `ordenes`. Escribir: `configuracion`.
 
 ```json
-{ "tiers": [ { "maxKm": 5, "price": 1500 }, { "maxKm": 10, "price": 2500 }, { "maxKm": 20, "price": 4000 } ] }
+{ "name": "Capital", "delivers": true, "price": 1500, "color": "BLUE", "departments": ["70028"],
+  "shape": { "type": "Polygon", "coordinates": [[[-68.56, -31.57], [-68.48, -31.57], [-68.48, -31.49], [-68.56, -31.57]]] } }
 ```
 
-La invariante es del conjunto, no de la fila: `maxKm` y `price` tienen que crecer juntos y sin
-repetirse. La UI natural es una tablita editable con un solo botón *Guardar* que manda todo.
+- `POST` y `PATCH` devuelven `{ zone }`. `PATCH` acepta cualquier campo menos `delivers`.
+- `PUT /delivery/zones/order` con `{ "zoneIds": [3, 1, 2] }` guarda el orden de la lista. Las nuevas van al final. No cambia lo
+  que se cobra.
+- `DELETE` devuelve `{ deliveryPricingEnabled }`: borrar la última zona de entrega sin distancia máxima apaga el cobro.
+- `409 DELIVERY_ZONE_OVERLAP` con `details.zone` si pisa a otra del mismo tipo, aunque esté pausada. El panel ya frena en el
+  borde al editar; esto cubre dos pestañas abiertas.
+- Completar los huecos de hasta 300 m entre vecinas lo hace el panel. La API guarda la forma como llega.
 
-- **400 `DELIVERY_TIER_DUPLICATE_MAXKM`** — dos escalones con la misma distancia.
-- **400 `DELIVERY_TIER_NOT_INCREASING`** — un escalón más lejano no puede costar igual o menos.
+**Probar una dirección**, con `POST /delivery/quote` (`{ lat, lng, itemsTotal? }`): anda con el cobro apagado si la
+configuración está completa, y si no se entrega dice por qué en `details.reason` y `details.zone`.
 
-Un array vacío (`{ "tiers": [] }`) es válido y borra todos los escalones — pero si el flag está
-prendido, deja al tenant sin poder vender delivery. Vale una confirmación en la UI.
-
-**Origen del local.** `deliveryOriginLat` / `deliveryOriginLng` / `deliveryDistanceFactor` /
-`deliveryFreeFrom` se editan por `PATCH /tenant-config/:tenantId` como cualquier otro campo de
-config. Las dos coordenadas van juntas o ninguna, y borrarlas con el cobro prendido devuelve **400
-`DELIVERY_ORIGIN_REQUIRED`**. El factor está acotado a `[1, 3]`.
+**Límites de los departamentos.** Un archivo por provincia, listos en `producto/registro/_herramientas/limites-ign/salida`:
+`provincias.json` es `{ code, name, bbox }[]` y `<code>.json` es `{ id, name, shape }[]`. Van como archivos estáticos del panel,
+que baja solo la provincia del local. `id` es lo que se manda en `departments`.
 
 ### 3.2 Repartidores — `/couriers`
 
@@ -435,21 +450,21 @@ La regla del backend es: **el envío se toca solo si algo del envío se tocó en
 | `deliveryFee: 2000` | Gana el manual. Se guarda tal cual |
 | `deliveryFee: null` | Limpia el envío explícitamente |
 | `fulfillmentMethod: "PICKUP"` | Fuerza `deliveryFee: null` (lo exige un CHECK de la DB) |
-| `addressLat`/`addressLng` nuevos | **Recotiza solo**, si el tenant cobra por distancia |
+| `addressLat`/`addressLng` nuevos | **Recotiza solo**, si el tenant cobra el envío |
 | Nada de lo anterior | **No lo toca.** Esto es lo que protege a las órdenes viejas |
 
 En todos los casos el backend recompone `total` y, si la orden lleva seña, recalcula
 `depositAmount` sobre el total nuevo.
 
 **`deliveryWarning`.** Si el review intentó recotizar y no pudo (la dirección nueva quedó fuera de
-zona, o no hay escalones), **no falla**: el review es la herramienta con la que el admin *arregla* un
+zona), **no falla**: el review es la herramienta con la que el admin *arregla* un
 pedido, y voltearlo con un 400 lo dejaría sin salida. Deja el envío como estaba y agrega a la
 respuesta:
 
 ```json
 { "deliveryWarning": { "code": "OUT_OF_DELIVERY_RANGE",
                        "message": "La dirección está fuera de la zona de envío",
-                       "details": { "distanceKm": 14.2, "effectiveKm": 18.5, "maxKm": 10, "suggest": "PICKUP" } } }
+                       "details": { "suggest": "PICKUP", "reason": "OUTSIDE_ZONES", "zone": null } } }
 ```
 
 Mostralo como un aviso amarillo, no como un error: *"la dirección nueva está fuera de zona, el
@@ -580,15 +595,14 @@ entregas y los items de cada una, el link se vuelve inmanejable.
 |---|---|---|---|
 | `DELIVERY_COORDS_REQUIRED` | 400 | `POST /store/orders` | "Necesitamos tu ubicación para calcular el envío" |
 | `OUT_OF_DELIVERY_RANGE` | 400 | quote, `POST /store/orders` | Fuera de zona + ofrecer PICKUP |
-| `DELIVERY_PRICING_NOT_CONFIGURED` | 409 | quote, create | "El envío no está disponible ahora" |
 | `PAYMENT_AMOUNTS_MISMATCH` | 400 | `POST /store/orders` | Bug del front: el MIXED no sumó el envío |
 | `CASH_CHANGE_TOO_LOW` | 400 | `POST /store/orders` | El vuelto no cubre mercadería + envío |
 | `ORDER_ALREADY_COMPLETED` | 409 | dispatch | La orden ya se cerró: no hay nada que despachar |
 | `ORDER_ALREADY_CANCELLED` | 409 | dispatch | Ídem, cancelada |
 | `INVALID_DELIVERY_FEE` | 400 | review | Envío negativo |
-| `DELIVERY_TIER_DUPLICATE_MAXKM` | 400 | `PUT /delivery/tiers` | Dos escalones con la misma distancia |
-| `DELIVERY_TIER_NOT_INCREASING` | 400 | `PUT /delivery/tiers` | El precio tiene que crecer con la distancia |
-| `DELIVERY_ORIGIN_REQUIRED` | 400 | `PATCH /tenant-config` | No se puede borrar el origen con el cobro prendido |
+| `DELIVERY_NOT_READY` | 409 | `PATCH /tenant-config` | Qué falta para cobrar, según `details.missing` |
+| `DELIVERY_ZONE_OVERLAP` | 409 | `POST`/`PATCH /delivery/zones` | Pisa a `details.zone.name` |
+| `DELIVERY_ZONE_NOT_FOUND` | 404 | `PATCH`/`DELETE /delivery/zones` | Ya no existe: refrescar la lista |
 | `INVALID_COURIER_PHONE` | 400 | `POST`/`PATCH /couriers` | Teléfono ilegible |
 | `COURIER_PHONE_ALREADY_EXISTS` | 409 | `POST`/`PATCH /couriers` | Ya existe ese número |
 | `COURIER_HAS_ORDERS` | 409 | `DELETE /couriers/:id` | Ofrecer desactivar en vez de borrar |
@@ -611,8 +625,8 @@ entregas y los items de cada una, el link se vuelve inmanejable.
 - [ ] Soportar `pricing: "MANUAL"` sin mostrar nada de envío
 
 **Panel**
-- [ ] Pantalla de escalones (tabla editable + `PUT` del set completo)
-- [ ] Origen del local y factor en la pantalla de configuración
+- [ ] Página de Envíos: precio, distancia máxima, zonas y probar una dirección
+- [ ] Origen del local en Envíos, marcado en el mapa
 - [ ] CRUD de repartidores, con desactivar como alternativa a borrar
 - [ ] Desglose mercadería / envío / total en el detalle y el listado
 - [ ] Campo de envío manual en la revisión, y el aviso `deliveryWarning`

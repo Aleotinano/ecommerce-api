@@ -77,9 +77,9 @@ GET /cash-register/ :: logProxyChainOnce > helmetMiddleware > corsMiddleware > j
 GET /cash-register/:id :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > requireCashDeliveryModules > verifyToken > <anonymous> > <anonymous> > getById
 GET /cash-register/:id/export :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > requireCashDeliveryModules > verifyToken > <anonymous> > <anonymous> > exportSession
 GET /delivery/tiers :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > getTiers
-PUT /delivery/tiers :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > <anonymous> > replaceTiers
 GET /delivery/zones :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > getZones
 POST /delivery/zones :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > <anonymous> > createZone
+PUT /delivery/zones/order :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > <anonymous> > reorderZones
 PATCH /delivery/zones/:zoneId :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > <anonymous> > updateZone
 DELETE /delivery/zones/:zoneId :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > <anonymous> > removeZone
 POST /delivery/quote :: logProxyChainOnce > helmetMiddleware > corsMiddleware > jsonParser > cookieParser > compression > result > <anonymous> > verifyToken > <anonymous> > <anonymous> > quote

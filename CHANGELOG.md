@@ -82,10 +82,20 @@ corrigen a mano: el borrador sale de los commits.
 - **Revisión de órdenes**: `POST /orders/:id/review` acepta `cashChangeFor` (`null` lo borra; `400
   CASH_CHANGE_TOO_LOW` o `CASH_CHANGE_NOT_APPLICABLE`) y devuelve `image` en cada producto.
 
-- **Zonas de envío**: el comercio dibuja hasta dónde entrega (`/delivery/zones`) y las prende con
-  `deliveryZonesEnabled`. Cada una tiene precio fijo o cobra por distancia; superpuestas, vale la más
-  chica. Los pedidos guardan `deliveryZoneName` y las cotizaciones devuelven `zone`. **Al deployar**:
-  publicar la tienda antes que el editor del panel, porque con zonas prendidas exige ubicación.
+- **Cobro del envío**: precios fijos. Uno general (`deliveryBasePrice`), otro opcional por zona (`price`) y un extra para las
+  direcciones a más de cierta distancia del local (`deliveryFarKm`, `deliveryFarExtra`).
+  **Reemplaza a los escalones**: sale `PUT /delivery/tiers`,
+  `GET /delivery/tiers` queda devolviendo `[]` hasta el panel nuevo, y las cotizaciones cambian `pricing: "TIERS"`, `tier` y
+  `effectiveKm` por `"FIXED"`, `farApplied` y `zone`.
+- **Zonas de envío**: el comercio dibuja dónde entrega y dónde no (`/delivery/zones`), y puede sumar una distancia máxima
+  (`deliveryMaxKm`). Dos del mismo tipo no se pisan (`DELIVERY_ZONE_OVERLAP`) y se
+  ordenan con `PUT /delivery/zones/order`. Los pedidos guardan `deliveryZoneName`.
+- **El comercio prende el cobro solo**: `deliveryPricingEnabled` se edita por `PATCH /tenant-config/:id` y, si falta algo, da
+  `409 DELIVERY_NOT_READY` con qué falta. Se va el script `set-delivery-pricing.js`.
+  **Al deployar**: la migración borra los escalones y apaga el cobro donde estuviera prendido. Publicar la tienda junto
+  con la API, porque la actual solo muestra el precio con `"TIERS"`.
+- **Mensaje de WhatsApp del pedido**: suma el envío (el precio, `gratis` o `a coordinar`); sin precio cargado el total dice
+  `Total sin envío`.
 - **Mostrador fuera de zona**: `POST /orders` ya no rechaza el pedido; lo crea sin precio de envío y
   devuelve `deliveryWarning`.
 

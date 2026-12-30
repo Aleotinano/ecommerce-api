@@ -16,11 +16,8 @@ import { derivePaymentStatus, MONEY_EPS, pendingByChannel } from "../lib/state.j
 import { priceItems } from "../lib/pricing.js";
 import { serviceBookingOf } from "../../../shared/domain/service-booking.js";
 import { assertMethodEnabled } from "../lib/guards.js";
-import {
-  DELIVERY_CONFIG_SELECT,
-  loadDeliveryRules,
-  resolveDelivery,
-} from "../lib/delivery-fee.js";
+import { DELIVERY_CONFIG_SELECT } from "../../shipping/lib/quote.js";
+import { prepareDelivery } from "../lib/delivery-fee.js";
 
 /**
  * Acción admin: marca la orden como REVISADA (procedencia validada por un
@@ -69,7 +66,7 @@ export async function reviewOrder({
       paymentMethodsEnabled: true,
       fulfillmentMethodsEnabled: true,
       depositPercentage: true,
-      // Envío por escalones de distancia. Mismo round-trip, sin query nueva.
+      // Precio del envío y hasta dónde llega. Mismo round-trip, sin query nueva.
       ...DELIVERY_CONFIG_SELECT,
     },
   });
@@ -276,23 +273,21 @@ export async function reviewOrder({
     }
 
     if (finalFulfillmentMethod === "DELIVERY" && (methodTouched || coordsTouched)) {
-      const finalAddressLat =
-        data.addressLat !== undefined ? data.addressLat : order.addressLat;
-      const finalAddressLng =
-        data.addressLng !== undefined ? data.addressLng : order.addressLng;
-
-      // Fuera de zona o sin escalones cargados no voltea el review: es la herramienta
-      // con la que el admin ARREGLA un pedido. El envío queda como estaba y se avisa en
-      // la respuesta (ver modules/orders/orders.controller.js).
-      const delivery = resolveDelivery({
+      // Fuera de zona no voltea el review: es la herramienta con la que el admin ARREGLA
+      // un pedido. El envío queda como estaba y se avisa en la respuesta (ver
+      // modules/orders/orders.controller.js).
+      const deliveryFor = await prepareDelivery({
+        client: tx,
+        tenantId,
         fulfillmentMethod: finalFulfillmentMethod,
-        addressLat: finalAddressLat,
-        addressLng: finalAddressLng,
+        addressLat: data.addressLat !== undefined ? data.addressLat : order.addressLat,
+        addressLng: data.addressLng !== undefined ? data.addressLng : order.addressLng,
         config: flowConfig,
-        rules: await loadDeliveryRules(tx, tenantId, finalFulfillmentMethod),
-        itemsTotal: editedItemsTotal ?? roundMoney(order.total - (order.deliveryFee ?? 0)),
         blocking: false,
       });
+      const delivery = deliveryFor(
+        editedItemsTotal ?? roundMoney(order.total - (order.deliveryFee ?? 0))
+      );
       data.deliveryZoneName = delivery.zoneName;
 
       // Gana el monto que cargó el admin — es el camino de mostrador y bot, que no
@@ -363,9 +358,8 @@ export async function reviewOrder({
     return { order: updated, deliveryWarning };
   });
 
-  // No es un campo de `Order`: es un aviso de ESTE review (fuera de zona o sin
-  // escalones cargados) para que el panel le muestre al admin por qué el
-  // envío no se recalculó solo. Ver modules/orders/orders.controller.js.
+  // No es un campo de `Order`: es un aviso de ESTE review (fuera de zona) para que
+  // el panel le muestre al admin por qué el envío no se recalculó solo. Ver modules/orders/orders.controller.js.
   if (deliveryWarning) reviewed.deliveryWarning = deliveryWarning;
 
   return reviewed;

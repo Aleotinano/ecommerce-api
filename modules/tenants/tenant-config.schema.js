@@ -279,13 +279,36 @@ const updateTenantConfigObject = z
       .nullable()
       .optional(),
 
-    // ── Envío por escalones de distancia ────────────────────────────────────
-    // `deliveryPricingEnabled` (si se cobra o no) va en READONLY_TENANT_CONFIG_FIELDS,
-    // más abajo: prenderlo sin coords deja toda dirección fuera de zona. Estos
-    // cuatro solo cambian el PRECIO, nunca si la venta se puede hacer, así que el
-    // tenant los edita libremente.
-    deliveryZonesEnabled: z
-      .boolean({ invalid_type_error: "deliveryZonesEnabled debe ser verdadero o falso" })
+    // ── Envío ───────────────────────────────────────────────────────────────
+    // Prenderlo exige local, precio y dónde entrega: eso depende de lo que ya hay en la
+    // base, así que lo valida `TenantConfigModel.update`.
+    deliveryPricingEnabled: z
+      .boolean({ invalid_type_error: "deliveryPricingEnabled debe ser verdadero o falso" })
+      .optional(),
+
+    deliveryBasePrice: z
+      .number({ invalid_type_error: "El precio base debe ser un número" })
+      .min(0, "El precio base no puede ser negativo")
+      .nullable()
+      .optional(),
+
+    deliveryFarKm: z
+      .number({ invalid_type_error: "La distancia del extra debe ser un número" })
+      .positive("La distancia del extra debe ser mayor a 0")
+      .nullable()
+      .optional(),
+
+    deliveryFarExtra: z
+      .number({ invalid_type_error: "El extra por lejanía debe ser un número" })
+      .positive("El extra por lejanía debe ser mayor a 0")
+      .nullable()
+      .optional(),
+
+    deliveryMaxKm: z
+      .number({ invalid_type_error: "La distancia máxima debe ser un número" })
+      .positive("La distancia máxima debe ser mayor a 0")
+      .max(500, "La distancia máxima no puede superar los 500 km")
+      .nullable()
       .optional(),
 
     deliveryOriginLat: z
@@ -567,6 +590,7 @@ export const updateTenantConfig = updateTenantConfigObject
   })
   .superRefine(cloudinaryCredentialsTogether)
   .superRefine(deliveryOriginTogether)
+  .superRefine(deliveryFarTogether)
   .superRefine(prepTimeTogether)
   .refine((data) => Object.values(data).some((value) => value !== undefined), {
     message: "No hay cambios para actualizar",
@@ -640,6 +664,19 @@ function deliveryOriginTogether(data, ctx) {
   }
 }
 
+/** Los dos en el mismo PATCH: uno solo dejaría un extra sin distancia, o al revés. */
+function deliveryFarTogether(data, ctx) {
+  const { deliveryFarKm: km, deliveryFarExtra: extra } = data;
+  if (km === undefined && extra === undefined) return;
+  if (km !== undefined && extra !== undefined && (km === null) === (extra === null)) return;
+
+  ctx.addIssue({
+    code: z.ZodIssueCode.custom,
+    path: [km == null ? "deliveryFarKm" : "deliveryFarExtra"],
+    message: "La distancia y el monto del extra por lejanía se cargan o se borran juntos",
+  });
+}
+
 // Campos actualizables, derivados del schema: el controller arma el `data` de
 // persistencia a partir de esta lista, así agregar un campo nuevo al schema
 // (y al modelo Prisma) basta para que fluya sin tocar el whitelist a mano.
@@ -682,13 +719,6 @@ export const READONLY_TENANT_CONFIG_FIELDS = [
   // impactar en el arqueo sin que nadie se enterara. Se setea con
   // `prisma/set-cash-register.js`.
   "cashRegisterEnabled",
-  // Si el envío se cobra por escalones o se coordina por fuera. Misma clase que
-  // storeMode: prenderlo sin escalones cargados deja TODA dirección fuera de
-  // zona (OUT_OF_DELIVERY_RANGE) y el tenant se queda sin ventas de delivery
-  // sin un error que se lo explique. Los parámetros del cálculo (origen,
-  // factor, envío gratis desde) sí los edita el tenant — solo cambian el
-  // PRECIO, nunca si la venta se puede hacer.
-  "deliveryPricingEnabled",
 ];
 
 export const updateTenantConfigLogo = z.object({

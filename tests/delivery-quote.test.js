@@ -15,29 +15,21 @@ const ORIGIN = { lat: -34.6083, lng: -58.3712 };
 const NEARBY = { lat: -34.6083 - 1.8 / 111, lng: -58.3712 };
 const FAR_AWAY = { lat: -35.5, lng: -58.3712 };
 
-const TIER1_PRICE = 1500;
-const TIER2_PRICE = 3000;
-
-async function setDeliveryTiers() {
-  await prisma.deliveryTier.deleteMany({ where: { tenantId: acme.id } });
-  await prisma.deliveryTier.createMany({
-    data: [
-      { tenantId: acme.id, maxKm: 5, price: TIER1_PRICE },
-      { tenantId: acme.id, maxKm: 20, price: TIER2_PRICE },
-    ],
-  });
-}
+// 1500, y 800 más pasados los 5 km. Hasta 20 km. NEARBY queda a 1,8 km.
+const PRICING = {
+  deliveryPricingEnabled: true,
+  deliveryOriginLat: ORIGIN.lat,
+  deliveryOriginLng: ORIGIN.lng,
+  deliveryBasePrice: 1500,
+  deliveryFarKm: 5,
+  deliveryFarExtra: 800,
+  deliveryMaxKm: 20,
+};
+const NEARBY_FEE = 1500;
 
 beforeAll(async () => {
   ({ acme } = await seedTenants());
-  await seedTenantConfig(acme.id, {
-    deliveryPricingEnabled: true,
-    deliveryOriginLat: ORIGIN.lat,
-    deliveryOriginLng: ORIGIN.lng,
-    deliveryDistanceFactor: 1,
-    deliveryFreeFrom: null,
-  });
-  await setDeliveryTiers();
+  await seedTenantConfig(acme.id, { ...PRICING, deliveryFreeFrom: null });
 
   acmeVariant = await prisma.productVariant.findFirst({ where: { tenantId: acme.id } });
   acmeProductId = acmeVariant.productId;
@@ -57,10 +49,10 @@ describe("POST /store/delivery/quote — cuánto sale el envío antes de confirm
       .send({ lat: NEARBY.lat, lng: NEARBY.lng });
 
     expect(res.status).toBe(200);
-    expect(res.body.pricing).toBe("TIERS");
+    expect(res.body.pricing).toBe("FIXED");
   });
 
-  it("dirección cerca → el escalón barato", async () => {
+  it("cerca: el precio general, sin extra", async () => {
     const res = await request(app)
       .post("/store/delivery/quote")
       .set("X-Tenant-Slug", "acme")
@@ -68,11 +60,19 @@ describe("POST /store/delivery/quote — cuánto sale el envío antes de confirm
       .send({ lat: NEARBY.lat, lng: NEARBY.lng });
 
     expect(res.status).toBe(200);
-    expect(res.body.fee).toBe(TIER1_PRICE);
-    expect(res.body.tier).toMatchObject({ maxKm: 5, price: TIER1_PRICE });
+    expect(res.body).toEqual({
+      pricing: "FIXED",
+      fee: NEARBY_FEE,
+      freeApplied: false,
+      farApplied: false,
+      freeFrom: null,
+      distanceKm: 1.8,
+      zone: null,
+      currency: "ARS",
+    });
   });
 
-  it("dirección más lejos (dentro de zona) → el escalón caro", async () => {
+  it("lejos: suma el extra y lo dice", async () => {
     const further = { lat: -34.6083 - 8 / 111, lng: -58.3712 };
     const res = await request(app)
       .post("/store/delivery/quote")
@@ -81,10 +81,10 @@ describe("POST /store/delivery/quote — cuánto sale el envío antes de confirm
       .send({ lat: further.lat, lng: further.lng });
 
     expect(res.status).toBe(200);
-    expect(res.body.fee).toBe(TIER2_PRICE);
+    expect(res.body).toMatchObject({ fee: 2300, farApplied: true, distanceKm: 8 });
   });
 
-  it("fuera del último escalón → 400 OUT_OF_DELIVERY_RANGE, sugiere PICKUP", async () => {
+  it("más allá de la distancia máxima → 400, sugiere retiro y no dice por qué", async () => {
     const res = await request(app)
       .post("/store/delivery/quote")
       .set("X-Tenant-Slug", "acme")
@@ -93,7 +93,7 @@ describe("POST /store/delivery/quote — cuánto sale el envío antes de confirm
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe("OUT_OF_DELIVERY_RANGE");
-    expect(res.body.error.details.suggest).toBe("PICKUP");
+    expect(res.body.error.details).toEqual({ suggest: "PICKUP" });
   });
 
   it("lat sin lng → 400", async () => {
@@ -152,17 +152,8 @@ describe("POST /store/delivery/quote — cuánto sale el envío antes de confirm
     expect(res.body.pricing).toBe("MANUAL");
     expect(res.body.fee).toBeNull();
 
-    // `seedTenantConfig` es un upsert: Postgres valida el CHECK contra la fila
-    // CANDIDATA de un eventual INSERT antes de resolver el conflicto (así
-    // nunca llegue a insertarla), y esa candidata solo tiene los campos de
-    // `overrides` — sin origen, `deliveryPricingEnabled: true` a secas viola
-    // `TenantConfig_delivery_origin_required_check` aunque la fila real ya
-    // tenga coordenadas. Se repiten acá para que la candidata también sea
-    // válida.
-    await seedTenantConfig(acme.id, {
-      deliveryPricingEnabled: true,
-      deliveryOriginLat: ORIGIN.lat,
-      deliveryOriginLng: ORIGIN.lng,
-    });
+    // Es un upsert, y Postgres valida los CHECK también contra la fila del INSERT que no
+    // llega a hacer: prenderlo sin repetir local y precio los viola.
+    await seedTenantConfig(acme.id, PRICING);
   });
 });

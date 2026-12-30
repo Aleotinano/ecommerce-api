@@ -8,34 +8,25 @@ import {
   createDeliveryZone,
   deliveryQuote,
   deliveryZoneParams,
-  replaceDeliveryTiers,
+  reorderDeliveryZones,
   updateDeliveryZone,
 } from "./shipping.schema.js";
 
 export const shippingRouter = Router();
 
-
 const validation = {
   quote: validate({ body: deliveryQuote }),
-  replaceTiers: validate({ body: replaceDeliveryTiers }),
   createZone: validate({ body: createDeliveryZone }),
+  reorderZones: validate({ body: reorderDeliveryZones }),
   updateZone: validate({ params: deliveryZoneParams, body: updateDeliveryZone }),
   removeZone: validate({ params: deliveryZoneParams }),
 };
 
-// La tabla se edita en Configuración y la leen el despacho y el mostrador para cotizar.
 shippingRouter.get(
   "/tiers",
   verifyToken,
   requirePermission(PERMISSIONS.CONFIGURACION, PERMISSIONS.DESPACHO, PERMISSIONS.ORDENES),
   ShippingController.getTiers
-);
-shippingRouter.put(
-  "/tiers",
-  verifyToken,
-  requirePermission(PERMISSIONS.CONFIGURACION),
-  validation.replaceTiers,
-  ShippingController.replaceTiers
 );
 shippingRouter.get(
   "/zones",
@@ -49,6 +40,13 @@ shippingRouter.post(
   requirePermission(PERMISSIONS.CONFIGURACION),
   validation.createZone,
   ShippingController.createZone
+);
+shippingRouter.put(
+  "/zones/order",
+  verifyToken,
+  requirePermission(PERMISSIONS.CONFIGURACION),
+  validation.reorderZones,
+  ShippingController.reorderZones
 );
 shippingRouter.patch(
   "/zones/:zoneId",
@@ -67,7 +65,7 @@ shippingRouter.delete(
 shippingRouter.post(
   "/quote",
   verifyToken,
-  requirePermission(PERMISSIONS.ORDENES, PERMISSIONS.DESPACHO),
+  requirePermission(PERMISSIONS.CONFIGURACION, PERMISSIONS.ORDENES, PERMISSIONS.DESPACHO),
   validation.quote,
   ShippingController.quote
 );

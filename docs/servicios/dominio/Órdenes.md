@@ -17,18 +17,15 @@ lado: backend
 > (`completeOrderInTx`), para que la rendición complete varias en una sola transacción. Todo en
 > [[Despacho]].
 
-> [!note] Envío por escalones de distancia + despacho a repartidores (2026-09-02)
+> [!note] Cobro del envío + despacho a repartidores (2026-09-02)
 > Dos cosas nuevas, atadas entre sí. **Envío**: `Order.deliveryFee` guarda el monto pactado (snapshot,
 > mismo criterio que `depositAmount`), y **`Order.total` pasa a incluir el envío** (mercadería +
 > envío) — todo el motor de caja (`expectedByChannel`, `paymentSummary`, el vuelto, el guard de
-> MIXED) sigue derivando de `total` sin tocarse. El precio sale de una tabla de escalones por
-> distancia (`DeliveryTier`, `services/delivery/`) calculada con haversine (`lib/geo.js`) desde el
-> origen del tenant (`TenantConfig.deliveryOriginLat/Lng`) — sin geocoding ni API de Google. Opt-in
-> por tenant (`TenantConfig.deliveryPricingEnabled`, se prende con
-> `node prisma/set-delivery-pricing.js`); apagado, nada cambia respecto de antes. Las coordenadas se
-> exigen SOLO en el checkout de la tienda (`assertDeliveryCoords`, `origin: STORE`); mostrador y bot
-> quedan exentos y el admin carga el envío a mano en la revisión. Cotización previa (antes de
-> confirmar el pedido): `POST /store/delivery/quote` (público) y `POST /delivery/quote` (backoffice).
+> MIXED) sigue derivando de `total` sin tocarse. Desde
+> 2026-12-29 el precio es fijo, general o por zona, y las zonas dicen hasta dónde se entrega: ver
+> [[Zonas de envío]]. Opt-in por tenant (`TenantConfig.deliveryPricingEnabled`); apagado, el envío se coordina
+> por fuera. Las coordenadas se exigen SOLO en el checkout de la tienda (`assertDeliveryCoords`, `origin: STORE`);
+> el mostrador puede ir sin ellas y el admin carga el envío a mano en la revisión.
 >
 > **Despacho**: `POST /orders/:id/dispatch` asigna un repartidor (`Courier`, tabla suelta sin login)
 > a una orden DELIVERY que ya puede producirse (reusa `assertCanProduce`, el mismo guard que
@@ -115,7 +112,8 @@ lado: backend
 > 3. **Deep-link de WhatsApp**: el 201 del checkout devuelve un bloque `whatsapp` con el pedido ya
 >    redactado y una URL `wa.me` al número del tenant. El mensaje lo manda **el cliente desde su
 >    propio WhatsApp** — no hay envío server-side ni plantillas de Meta (eso es [[WhatsApp]], el bot
->    *entrante*, otro camino). Ver `lib/whatsapp-link.js`.
+>    *entrante*, otro camino). Ver `lib/whatsapp-link.js`. Con entrega a domicilio dice el envío (precio,
+>    `gratis` o `a coordinar`), así el total no queda sin explicar.
 >
 > Y como consecuencia: **las órdenes del storefront ahora exigen revisión**. Nace `OrderOrigin.STORE`
 > y el guard `ORDER_NOT_REVIEWED` pasó de `origin === "BOT"` a `origin !== "ADMIN"`. Ninguna orden

@@ -143,42 +143,17 @@ describe("isolation cross-tenant", () => {
     expect(res.body.error.code).toBe("COURIER_NOT_FOUND");
   });
 
-  it("GET /delivery/tiers devuelve solo los escalones propios", async () => {
-    await prisma.deliveryTier.deleteMany({ where: { tenantId: { in: [acme.id, shopco.id] } } });
-    await prisma.deliveryTier.createMany({
-      data: [
-        { tenantId: acme.id, maxKm: 5, price: 1500 },
-        { tenantId: shopco.id, maxKm: 8, price: 3000 },
-      ],
-    });
-
-    const acmeRes = await request(app).get("/delivery/tiers").set("Cookie", acmeCookie);
-    const shopcoRes = await request(app).get("/delivery/tiers").set("Cookie", shopcoCookie);
-
-    expect(acmeRes.body.map((t) => t.maxKm)).toEqual([5]);
-    expect(shopcoRes.body.map((t) => t.maxKm)).toEqual([8]);
-  });
-
   it("misma coordenada, distinto X-Tenant-Slug → cotizaciones distintas (el origen sale del tenant resuelto)", async () => {
+    const pricing = { deliveryPricingEnabled: true, deliveryBasePrice: 500, deliveryMaxKm: 10 };
     await prisma.tenantConfig.upsert({
       where: { tenantId: acme.id },
-      update: { deliveryPricingEnabled: true, deliveryOriginLat: -34.6083, deliveryOriginLng: -58.3712 },
-      create: {
-        tenantId: acme.id,
-        deliveryPricingEnabled: true,
-        deliveryOriginLat: -34.6083,
-        deliveryOriginLng: -58.3712,
-      },
+      update: { ...pricing, deliveryOriginLat: -34.6083, deliveryOriginLng: -58.3712 },
+      create: { tenantId: acme.id, ...pricing, deliveryOriginLat: -34.6083, deliveryOriginLng: -58.3712 },
     });
     await prisma.tenantConfig.upsert({
       where: { tenantId: shopco.id },
-      update: { deliveryPricingEnabled: true, deliveryOriginLat: -31.5, deliveryOriginLng: -68.5 },
-      create: {
-        tenantId: shopco.id,
-        deliveryPricingEnabled: true,
-        deliveryOriginLat: -31.5,
-        deliveryOriginLng: -68.5,
-      },
+      update: { ...pricing, deliveryOriginLat: -31.5, deliveryOriginLng: -68.5 },
+      create: { tenantId: shopco.id, ...pricing, deliveryOriginLat: -31.5, deliveryOriginLng: -68.5 },
     });
 
     const point = { lat: -34.61, lng: -58.38 }; // cerca de acme, lejísimos de shopco
@@ -192,13 +167,10 @@ describe("isolation cross-tenant", () => {
       .send(point);
 
     expect(acmeRes.status).toBe(200);
-    // Shopco está a cientos de km de ese punto (fuera de cualquier escalón
-    // que tenga cargado): la cotización se rechaza — prueba justamente que el
-    // origen usado fue el de shopco, no el de acme.
+    // Shopco está a cientos de km de ese punto: que se rechace prueba que el origen usado
+    // fue el de shopco, no el de acme.
     expect(shopcoRes.status).toBe(400);
-    expect(["OUT_OF_DELIVERY_RANGE", "DELIVERY_PRICING_NOT_CONFIGURED"]).toContain(
-      shopcoRes.body.error.code
-    );
+    expect(shopcoRes.body.error.code).toBe("OUT_OF_DELIVERY_RANGE");
   });
 });
 

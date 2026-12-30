@@ -1,12 +1,10 @@
 /**
  * Módulo puro, sin efectos ni dependencias: mismo espíritu que shared/utils/phone.js.
- * No hay geocoding ni ruteo acá — eso lo resuelve `modules/shipping/lib/pricing.js`
- * aplicando un factor de corrección sobre el resultado (la calle real suele
- * ser 1.2–1.4x más larga que la línea recta).
+ * No hay geocoding ni ruteo acá: las distancias son en línea recta.
  */
 
 // Radio medio: para distancias de reparto urbano, el error contra el elipsoide
-// real es de metros — invisible frente al factor de corrección.
+// real es de metros.
 const EARTH_RADIUS_KM = 6371;
 
 function toRadians(deg) {
@@ -34,9 +32,6 @@ export function haversineKm(from, to) {
  * local" (`nearest`) o "voy hasta lo más lejos y vuelvo repartiendo"
  * (`farthest`), que deja al repartidor cerca del local para la próxima tanda.
  *
- * El factor de corrección de `modules/shipping/lib/pricing.js` no se aplica: es una
- * constante, así que multiplicar por él no reordena nada.
- *
  * `getCoords` evita que el caller tenga que mapear a {lat,lng} y después volver
  * a su forma original — las órdenes traen el punto en `addressLat`/`addressLng`.
  */
@@ -50,10 +45,10 @@ export function sortByDistanceFrom(origin, points, direction = "nearest", getCoo
 }
 
 /**
- * Los tres de abajo trabajan sobre el anillo de un polígono GeoJSON: puntos
- * `[lng, lat]` —al revés que el resto del módulo— con el último igual al primero.
+ * Desde acá, los anillos son de GeoJSON: puntos `[lng, lat]` —al revés que el resto del
+ * módulo— con el último igual al primero.
  */
-export function pointInRing({ lat, lng }, ring) {
+function pointInRing({ lat, lng }, ring) {
   let inside = false;
   for (let i = 0; i < ring.length - 1; i++) {
     const [x1, y1] = ring[i];
@@ -65,7 +60,38 @@ export function pointInRing({ lat, lng }, ring) {
   return inside;
 }
 
-/** Superficie aproximada en km². Alcanza para comparar zonas de un mismo reparto. */
+/** Las piezas de un Polygon o MultiPolygon de GeoJSON: `[borde, ...huecos]` cada una. */
+export const piecesOf = (shape) =>
+  shape.type === "Polygon" ? [shape.coordinates] : shape.coordinates;
+
+export function pointInShape(point, shape) {
+  return piecesOf(shape).some(
+    ([outer, ...holes]) =>
+      pointInRing(point, outer) && !holes.some((hole) => pointInRing(point, hole))
+  );
+}
+
+/** Metros del punto al borde más cercano de la forma, esté adentro o afuera. */
+export function metersToEdge({ lat, lng }, shape) {
+  const perLat = toRadians(1) * EARTH_RADIUS_KM * 1000;
+  const perLng = perLat * Math.cos(toRadians(lat));
+  let best = Infinity;
+
+  for (const ring of piecesOf(shape).flat()) {
+    for (let i = 0; i < ring.length - 1; i++) {
+      const ax = (ring[i][0] - lng) * perLng;
+      const ay = (ring[i][1] - lat) * perLat;
+      const dx = (ring[i + 1][0] - lng) * perLng - ax;
+      const dy = (ring[i + 1][1] - lat) * perLat - ay;
+      const length2 = dx * dx + dy * dy;
+      const t = length2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / length2)) : 0;
+      best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+    }
+  }
+  return best;
+}
+
+/** Superficie aproximada en km². */
 export function ringAreaKm2(ring) {
   const [lng0, lat0] = ring[0];
   const kmPerDegree = toRadians(1) * EARTH_RADIUS_KM;
@@ -85,10 +111,19 @@ export function ringAreaKm2(ring) {
 export function ringCrossesItself(ring) {
   const side = (a, b, c) =>
     Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  // Compara cada lado contra todos los demás: descartar por recuadro primero es lo que
+  // deja revisar un límite de miles de puntos sin trabar el proceso.
+  const apart = (a, b, c, d, axis) =>
+    Math.max(a[axis], b[axis]) < Math.min(c[axis], d[axis]) ||
+    Math.max(c[axis], d[axis]) < Math.min(a[axis], b[axis]);
 
   for (let i = 0; i < ring.length - 1; i++) {
+    const a = ring[i];
+    const b = ring[i + 1];
     for (let j = i + 2; j < ring.length - 1; j++) {
-      const [a, b, c, d] = [ring[i], ring[i + 1], ring[j], ring[j + 1]];
+      const c = ring[j];
+      const d = ring[j + 1];
+      if (apart(a, b, c, d, 0) || apart(a, b, c, d, 1)) continue;
       if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true;
     }
   }

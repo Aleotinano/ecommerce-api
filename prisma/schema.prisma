@@ -41,7 +41,6 @@ model Tenant {
   cashSessions           CashRegisterSession[]
   cashMovements          CashMovement[]
   accountMovements       AccountMovement[]
-  deliveryTiers          DeliveryTier[]
   deliveryZones          DeliveryZone[]
   couriers               Courier[]
   deliveryRuns           DeliveryRun[]
@@ -177,21 +176,24 @@ model TenantConfig {
   // mal puesto solo sugiere un nombre equivocado.
   cashShiftStarts Json?
 
-  // Envío a domicilio cobrado por escalones de distancia (DeliveryTier). Opt-in
-  // por tenant, misma clase que cashRegisterEnabled: apagado (default) NADA
-  // cambia — la orden DELIVERY nace con `deliveryFee: null` y el envío se
-  // coordina por fuera, que es exactamente lo que pasa hoy. Prendido, el
-  // checkout de la tienda EXIGE coordenadas (assertDeliveryCoords) y cobra según
-  // el escalón que alcance. Es de solo lectura para el tenant por lo mismo que
-  // storeMode: prenderlo sin escalones cargados deja TODA dirección fuera de
-  // zona (OUT_OF_DELIVERY_RANGE) y el tenant se queda sin ventas de delivery sin
-  // un error que se lo explique.
+  // Cobrar el envío y entregar solo donde el comercio llega. Apagado (default), la orden
+  // DELIVERY nace con `deliveryFee: null` y el envío se coordina por fuera. Prendido, el
+  // checkout de la tienda exige coordenadas (assertDeliveryCoords). Lo edita el tenant, y
+  // solo se prende con local, precio y dónde entrega (`missingToCharge`,
+  // modules/shipping/lib/pricing.js): sin eso, la tienda rechazaría todas las direcciones.
   deliveryPricingEnabled Boolean @default(false)
 
-  // Entregar solo dentro de las zonas dibujadas (DeliveryZone). Prendido, manda sobre
-  // `deliveryPricingEnabled`: el precio sale de la zona. Lo edita el tenant, y solo
-  // se prende con alguna zona cargada (TenantConfigModel.update).
-  deliveryZonesEnabled Boolean @default(false)
+  // El precio base: vale donde la zona no tiene uno propio (DeliveryZone.price).
+  deliveryBasePrice Float?
+
+  // A más de `deliveryFarKm` del local, en línea recta, se suma `deliveryFarExtra`. Van los
+  // dos o ninguno (CHECK).
+  deliveryFarKm    Float?
+  deliveryFarExtra Float?
+
+  // Hasta dónde llega, en línea recta desde el local para que valga lo que se ve en el
+  // mapa. Recorta las zonas; sin ninguna zona de entrega, se entrega en todo el círculo.
+  deliveryMaxKm Float?
 
   // Origen del cálculo: dónde está el local. NO se deriva de `contactAddress`
   // (texto libre, sin geocoding server-side — ver Order.addressMapsUrl). Van las
@@ -200,10 +202,8 @@ model TenantConfig {
   deliveryOriginLat Float?
   deliveryOriginLng Float?
 
-  // Haversine (lib/geo.js) da la distancia en línea recta; la calle real suele
-  // ser 1.2–1.4x más larga. Este factor corrige una en la otra sin depender de
-  // ninguna API de ruteo. Acotado a [1,3] por CHECK: abajo de 1 cobraría menos
-  // que la línea recta, arriba de 3 es un dedo pegado en el teclado.
+  // Ya no entra en el precio. El panel publicado lo usa para mostrar km aproximados: se
+  // borra cuando salga el de Envíos nuevo.
   deliveryDistanceFactor Float @default(1.3)
 
   // Envío bonificado a partir de este monto de MERCADERÍA (no del total: el
@@ -295,44 +295,30 @@ model TenantConfig {
   @@index([tenantId])
 }
 
-// Escalón de precio de envío por distancia. Mismo criterio de diseño que
-// `DiscountTier`: el precio del envío no es una fórmula, es una tabla que el
-// negocio entiende y edita ("hasta 5 km, $1500"). Se toma el PRIMER escalón
-// cuyo `maxKm` alcanza la distancia corregida (`pickDeliveryTier`,
-// services/delivery/pricing.js); más allá del último escalón la dirección
-// está fuera de zona y el pedido se rechaza (OUT_OF_DELIVERY_RANGE) sugiriendo
-// PICKUP.
-//
-// Cuelga del tenant directo y NO de una entidad "política de envío": un tenant
-// tiene UNA tabla de escalones, no varias. Por eso el @@unique es
-// (tenantId, maxKm) y no (policyId, maxKm) como en DiscountTier.
-model DeliveryTier {
-  id        Int      @id @default(autoincrement())
-  tenantId  Int
-  maxKm     Float
-  price     Float
-  createdAt DateTime @default(now())
-
-  tenant Tenant @relation(fields: [tenantId], references: [id])
-
-  @@unique([tenantId, maxKm])
-  @@index([tenantId])
-}
-
-// Hasta dónde entrega el comercio, dibujado en el mapa. `polygon` es un Polygon de
-// GeoJSON con un solo anillo (`[lng, lat]`), validado en modules/shipping/shipping.schema.js.
-// No hace falta PostGIS: son pocas por tenant y el punto se busca en memoria.
+// Dónde entrega el comercio y dónde no, dibujado en el mapa. `shape` es un Polygon o
+// MultiPolygon de GeoJSON, con huecos (`[lng, lat]`), validado en
+// modules/shipping/shipping.schema.js. No hace falta PostGIS: son pocas por tenant y el
+// punto se busca en memoria.
 model DeliveryZone {
-  id        Int      @id @default(autoincrement())
-  tenantId  Int
-  name      String
-  polygon   Json
-  // null = por distancia, con los escalones del tenant.
-  price     Float?
-  // Pausada no cotiza: una dirección que solo cae en ella está fuera de zona.
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id          Int      @id @default(autoincrement())
+  tenantId    Int
+  name        String
+  // false = «no entregás»: gana siempre, aunque otra zona incluya la dirección.
+  delivers    Boolean  @default(true)
+  // null = el base (TenantConfig.deliveryBasePrice).
+  price       Float?
+  // Clave de la paleta del panel. null en las de «no entregás», que van siempre en rojo.
+  color       String?
+  // Códigos INDEC de los departamentos de donde salió la forma, para poder volver al
+  // límite original. Lo que vale para entregar es `shape`.
+  departments String[] @default([])
+  shape       Json
+  // Pausada no cuenta. Con todas las de entrega pausadas, solo hay retiro.
+  isActive    Boolean  @default(true)
+  // Solo para mostrarlas en el orden que eligió el comercio: no decide qué se cobra.
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
 
@@ -855,12 +841,12 @@ model CategoryAttribute {
 // quitar el atributo borra esa fila, y la lista tiene que volver si el atributo vuelve.
 // La variante guarda el texto, no el id: renombrar un valor la actualiza.
 model CategoryAttributeValue {
-  id          Int    @id @default(autoincrement())
+  id          Int     @id @default(autoincrement())
   categoryId  Int
   attributeId Int
   value       String
   color       String? // el tono de un valor COLOR (#rrggbb); `value` es su nombre
-  position    Int    @default(0)
+  position    Int     @default(0)
 
   category  Categories      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   attribute TenantAttribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
@@ -1038,8 +1024,8 @@ model Order {
   addressMapsUrl    String?
 
   // Envío: monto PACTADO, snapshot. Mismo criterio que `depositAmount` — no se
-  // recalcula después desde `DeliveryTier`, así que cambiar la tabla de precios
-  // no altera una orden ya tomada.
+  // recalcula después, así que cambiar el precio del envío no altera una orden ya
+  // tomada.
   //
   //   null = no se cobró envío (PICKUP, tenant sin cobro de envío, orden vieja
   //          de antes de esta columna, o venta de mostrador/bot donde el admin
@@ -1051,8 +1037,8 @@ model Order {
   // `total`. El subtotal de mercadería es el derivado: `total - (deliveryFee ?? 0)`.
   deliveryFee Float?
 
-  // En qué zona cayó, snapshot como `deliveryFee`: renombrar o borrar la zona no toca
-  // los pedidos ya tomados. null = sin zonas, sin coordenadas o fuera de todas.
+  // En qué zona de entrega cayó, snapshot como `deliveryFee`: renombrar o borrar la zona
+  // no toca los pedidos ya tomados. null = sin zonas, sin coordenadas o fuera de todas.
   deliveryZoneName String?
 
   // Procedencia + revisión (solo las órdenes ADMIN nacen ya validadas: las de

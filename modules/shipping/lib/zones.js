@@ -1,39 +1,28 @@
 import prisma from "../../../shared/infra/prisma.js";
 import { createError } from "../../../shared/utils/error.js";
 import { invalidateTenantConfigCache } from "../../tenants/tenant-config.service.js";
+import { shapesOverlap } from "./overlap.js";
 
 const ZONE_SELECT = {
   id: true,
   name: true,
-  polygon: true,
+  delivers: true,
   price: true,
+  color: true,
+  departments: true,
+  shape: true,
   isActive: true,
 };
 
-/** Las que cotizan. `client` es `prisma` o una transacción, igual que `getDeliveryTiers`. */
-export async function getActiveZones(client, tenantId) {
+const LIST_ORDER = [{ position: "asc" }, { id: "asc" }];
+
+/** Todas, también las pausadas. `client` es `prisma` o una transacción. */
+export async function getZones(client, tenantId) {
   return client.deliveryZone.findMany({
-    where: { tenantId, isActive: true },
+    where: { tenantId },
     orderBy: { id: "asc" },
     select: ZONE_SELECT,
   });
-}
-
-// Una zona sin precio cobra por los escalones: sin origen o sin escalones, su primer
-// pedido fallaría en el checkout del cliente y no acá, donde se puede corregir.
-async function assertDistancePricing(tx, tenantId) {
-  const [config, tiers] = await Promise.all([
-    tx.tenantConfig.findUnique({ where: { tenantId }, select: { deliveryOriginLat: true } }),
-    tx.deliveryTier.count({ where: { tenantId } }),
-  ]);
-
-  if (config?.deliveryOriginLat == null || tiers === 0) {
-    throw createError(
-      "Para cobrar por distancia primero cargá desde dónde sale el reparto y los precios por kilómetro",
-      "DELIVERY_ZONE_NEEDS_TIERS",
-      409
-    );
-  }
 }
 
 async function findZone(tx, tenantId, zoneId) {
@@ -45,54 +34,97 @@ async function findZone(tx, tenantId, zoneId) {
   return zone;
 }
 
+/** Una de «no entregás» sí puede ir encima de una donde se entrega: está para eso. */
+async function assertFree(tx, tenantId, { shape, delivers, exceptId }) {
+  const neighbors = await tx.deliveryZone.findMany({
+    where: { tenantId, delivers, ...(exceptId && { id: { not: exceptId } }) },
+    select: { id: true, name: true, shape: true },
+  });
+  const hit = neighbors.find((zone) => shapesOverlap(shape, zone.shape));
+  if (!hit) return;
+
+  throw createError(`La zona se pisa con «${hit.name}»`, "DELIVERY_ZONE_OVERLAP", 409, {
+    zone: { id: hit.id, name: hit.name },
+  });
+}
+
 export const DeliveryZoneModel = {
   async list({ tenantId }) {
     return prisma.deliveryZone.findMany({
       where: { tenantId },
-      orderBy: { id: "asc" },
+      orderBy: LIST_ORDER,
       select: ZONE_SELECT,
     });
   },
 
   async create({ tenantId, data }) {
     return prisma.$transaction(async (tx) => {
-      if (data.price === null) await assertDistancePricing(tx, tenantId);
-      return tx.deliveryZone.create({ data: { ...data, tenantId }, select: ZONE_SELECT });
+      await assertFree(tx, tenantId, data);
+      const { _max } = await tx.deliveryZone.aggregate({
+        where: { tenantId },
+        _max: { position: true },
+      });
+      return tx.deliveryZone.create({
+        data: { ...data, tenantId, position: (_max.position ?? -1) + 1 },
+        select: ZONE_SELECT,
+      });
+    });
+  },
+
+  /** Las que no vienen, porque se crearon en otra pestaña, quedan al final. */
+  async reorder({ tenantId, zoneIds }) {
+    await prisma.$transaction(async (tx) => {
+      const zones = await tx.deliveryZone.findMany({
+        where: { tenantId },
+        orderBy: LIST_ORDER,
+        select: { id: true, position: true },
+      });
+      const byId = new Map(zones.map((zone) => [zone.id, zone]));
+      const listed = [...new Set(zoneIds)].filter((id) => byId.has(id));
+      const rest = zones.map(({ id }) => id).filter((id) => !listed.includes(id));
+
+      for (const [position, id] of [...listed, ...rest].entries()) {
+        if (byId.get(id).position !== position) {
+          await tx.deliveryZone.update({ where: { id }, data: { position } });
+        }
+      }
     });
   },
 
   async update({ tenantId, zoneId, data }) {
     return prisma.$transaction(async (tx) => {
-      await findZone(tx, tenantId, zoneId);
-      if (data.price === null) await assertDistancePricing(tx, tenantId);
+      const { delivers } = await findZone(tx, tenantId, zoneId);
+      if (data.shape) {
+        await assertFree(tx, tenantId, { shape: data.shape, delivers, exceptId: zoneId });
+      }
       return tx.deliveryZone.update({ where: { id: zoneId }, data, select: ZONE_SELECT });
     });
   },
 
   /**
-   * Borrar la última apaga el corte por zonas: prendido y sin ninguna, la tienda
-   * rechazaría todas las direcciones. Pausarlas todas, en cambio, sí deja de repartir.
+   * Borrar la última zona de entrega sin una distancia máxima apaga el cobro: prendido, la
+   * tienda rechazaría todas las direcciones. Pausarlas todas, en cambio, es no repartir hoy.
    */
   async remove({ tenantId, zoneId }) {
-    const zonesEnabled = await prisma.$transaction(async (tx) => {
+    const pricingEnabled = await prisma.$transaction(async (tx) => {
       await findZone(tx, tenantId, zoneId);
       await tx.deliveryZone.delete({ where: { id: zoneId } });
 
-      if ((await tx.deliveryZone.count({ where: { tenantId } })) === 0) {
+      if ((await tx.deliveryZone.count({ where: { tenantId, delivers: true } })) === 0) {
         await tx.tenantConfig.updateMany({
-          where: { tenantId },
-          data: { deliveryZonesEnabled: false },
+          where: { tenantId, deliveryMaxKm: null },
+          data: { deliveryPricingEnabled: false },
         });
       }
 
       const config = await tx.tenantConfig.findUnique({
         where: { tenantId },
-        select: { deliveryZonesEnabled: true },
+        select: { deliveryPricingEnabled: true },
       });
-      return config?.deliveryZonesEnabled ?? false;
+      return config?.deliveryPricingEnabled ?? false;
     });
 
     await invalidateTenantConfigCache(tenantId);
-    return { zonesEnabled };
+    return { pricingEnabled };
   },
 };

@@ -34,7 +34,7 @@ usuario, 2026-09-28). Enum `Role` = `ADMIN | STAFF | CASHIER | COURIER | CUSTOME
 
 El usuario llamó «Despachante» al rol del repartidor: **los repartidores tienen cuenta** y ven una
 sección propia con sus envíos. El Encargado conserva exactamente lo que tenía cuando las listas eran
-`["ADMIN", "STAFF"]`, con una excepción: `PUT /delivery/tiers` (zonas de envío) pasó a `configuracion`
+`["ADMIN", "STAFF"]`, con una excepción: el precio y las zonas de envío (hoy `/delivery/zones`) pasaron a `configuracion`
 (solo Admin) — la pantalla que lo edita ya era solo de Admin.
 
 ## El mapa de permisos es UNO

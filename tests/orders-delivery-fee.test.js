@@ -14,15 +14,16 @@ let acmeCustomer;
 let acmeAdminId;
 let acmeCustomerBearer;
 
-// Origen del envío: un punto fijo. `nearby` cae dentro del primer escalón
-// (factor 1, ~1.8km); `farAway` cae fuera de cualquier escalón cargado.
+// El local. NEARBY queda a 1,8 km y FURTHER a 8, que ya paga el extra; FAR_AWAY, más allá
+// de la distancia máxima.
 const ORIGIN = { lat: -34.6083, lng: -58.3712 };
 const NEARBY = { lat: -34.6083 - 1.8 / 111, lng: -58.3712 };
+const FURTHER = { lat: -34.6083 - 8 / 111, lng: -58.3712 };
 const FAR_AWAY = { lat: -35.5, lng: -58.3712 };
 
 const ITEM_PRICE = 4500; // acmeVariant.price (fixture, ver tests/helpers.js)
-const TIER1_PRICE = 1500; // hasta 5km
-const TIER2_PRICE = 3000; // hasta 20km
+const NEARBY_FEE = 1500;
+const FURTHER_FEE = 2300; // 1500 + 800 de extra
 
 // Limpia primero: varios tests de este archivo esperan que la creación
 // FALLE antes de vaciar el carrito (assertDeliveryCoords corta antes de la
@@ -43,23 +44,18 @@ async function addToCart() {
   });
 }
 
-async function enableDeliveryPricing(overrides = {}) {
-  await seedTenantConfig(acme.id, {
+const enableDeliveryPricing = () =>
+  seedTenantConfig(acme.id, {
     deliveryPricingEnabled: true,
     deliveryOriginLat: ORIGIN.lat,
     deliveryOriginLng: ORIGIN.lng,
-    deliveryDistanceFactor: 1,
+    deliveryBasePrice: NEARBY_FEE,
+    deliveryFarKm: 5,
+    deliveryFarExtra: 800,
+    deliveryMaxKm: 20,
     deliveryFreeFrom: null,
-    ...overrides,
+    socialWhatsapp: "+54 9 11 5555-1234",
   });
-  await prisma.deliveryTier.deleteMany({ where: { tenantId: acme.id } });
-  await prisma.deliveryTier.createMany({
-    data: [
-      { tenantId: acme.id, maxKm: 5, price: TIER1_PRICE },
-      { tenantId: acme.id, maxKm: 20, price: TIER2_PRICE },
-    ],
-  });
-}
 
 beforeAll(async () => {
   ({ acme } = await seedTenants());
@@ -90,8 +86,26 @@ describe("checkout STORE con envío por distancia", () => {
       paymentMethod: "CASH",
     });
 
-    expect(order.deliveryFee).toBe(TIER1_PRICE);
-    expect(order.total).toBe(ITEM_PRICE + TIER1_PRICE);
+    expect(order.deliveryFee).toBe(NEARBY_FEE);
+    expect(order.total).toBe(ITEM_PRICE + NEARBY_FEE);
+  });
+
+  it("el mensaje de WhatsApp del 201 trae el envío cobrado", async () => {
+    await addToCart();
+    const res = await request(app)
+      .post("/store/orders")
+      .set("X-Tenant-Slug", "acme")
+      .set("Authorization", acmeCustomerBearer)
+      .send({
+        fulfillmentMethod: "DELIVERY",
+        addressText: "Cerca del local",
+        addressLat: NEARBY.lat,
+        addressLng: NEARBY.lng,
+        paymentMethod: "CASH",
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.whatsapp.message).toMatch(/\nEnvío: \$\s1\.500\nTotal: \$\s6\.000\n/);
   });
 
   it("DELIVERY sin coordenadas (solo addressText), tenant con cobro → 400 DELIVERY_COORDS_REQUIRED", async () => {
@@ -186,7 +200,7 @@ describe("el envío entra a los invariantes de pago", () => {
 
   it("MIXED cuyo desglose suma mercadería + envío → 201", async () => {
     await addToCart();
-    const total = ITEM_PRICE + TIER1_PRICE;
+    const total = ITEM_PRICE + NEARBY_FEE;
     const order = await OrderModel.create({
       tenantId: acme.id,
       userId: acmeCustomer.id,
@@ -237,7 +251,7 @@ describe("seña sobre el total con envío", () => {
       paymentMethod: "CASH",
     });
 
-    const total = ITEM_PRICE + TIER1_PRICE;
+    const total = ITEM_PRICE + NEARBY_FEE;
     expect(order.total).toBe(total);
     expect(order.depositAmount).toBe(total * 0.5);
 
@@ -258,7 +272,7 @@ describe("review: el envío se toca solo si algo del envío se tocó", () => {
       addressLng: NEARBY.lng,
       paymentMethod: "CASH",
     });
-    expect(order.deliveryFee).toBe(TIER1_PRICE);
+    expect(order.deliveryFee).toBe(NEARBY_FEE);
 
     const [item] = order.orderItems;
     const reviewed = await OrderModel.reviewOrder({
@@ -269,9 +283,9 @@ describe("review: el envío se toca solo si algo del envío se tocó", () => {
     });
 
     // El envío NO se recalculó (la dirección no se tocó): sigue siendo el
-    // mismo escalón, y el total nuevo es mercadería x2 + ESE mismo envío.
-    expect(reviewed.deliveryFee).toBe(TIER1_PRICE);
-    expect(reviewed.total).toBe(ITEM_PRICE * 2 + TIER1_PRICE);
+    // mismo, y el total nuevo es mercadería x2 + ESE mismo envío.
+    expect(reviewed.deliveryFee).toBe(NEARBY_FEE);
+    expect(reviewed.total).toBe(ITEM_PRICE * 2 + NEARBY_FEE);
   });
 
   it("admin carga deliveryFee a mano (mostrador) → se respeta y se suma al total", async () => {
@@ -313,7 +327,7 @@ describe("review: el envío se toca solo si algo del envío se tocó", () => {
       addressLng: NEARBY.lng,
       paymentMethod: "CASH",
     });
-    expect(order.deliveryFee).toBe(TIER1_PRICE);
+    expect(order.deliveryFee).toBe(NEARBY_FEE);
 
     const reviewed = await OrderModel.reviewOrder({
       tenantId: acme.id,
@@ -338,12 +352,9 @@ describe("review: el envío se toca solo si algo del envío se tocó", () => {
       addressLng: NEARBY.lng,
       paymentMethod: "CASH",
     });
-    expect(order.deliveryFee).toBe(TIER1_PRICE);
+    expect(order.deliveryFee).toBe(NEARBY_FEE);
 
-    // Mueve la dirección a un punto del segundo escalón (dentro de la
-    // zona, pero más lejos): el review recotiza solo, sin que el admin
-    // tenga que cargar el monto a mano.
-    const FURTHER = { lat: -34.6083 - 8 / 111, lng: -58.3712 };
+    // El review recotiza solo, sin que el admin tenga que cargar el monto a mano.
     const reviewed = await OrderModel.reviewOrder({
       tenantId: acme.id,
       orderId: order.id,
@@ -351,8 +362,8 @@ describe("review: el envío se toca solo si algo del envío se tocó", () => {
       fulfillment: { addressLat: FURTHER.lat, addressLng: FURTHER.lng },
     });
 
-    expect(reviewed.deliveryFee).toBe(TIER2_PRICE);
-    expect(reviewed.total).toBe(ITEM_PRICE + TIER2_PRICE);
+    expect(reviewed.deliveryFee).toBe(FURTHER_FEE);
+    expect(reviewed.total).toBe(ITEM_PRICE + FURTHER_FEE);
   });
 });
 
@@ -373,7 +384,7 @@ describe("el envío entra al arqueo", () => {
       paymentMethod: "CASH",
       contactName: "Cliente de mostrador",
     });
-    const total = ITEM_PRICE + TIER1_PRICE;
+    const total = ITEM_PRICE + NEARBY_FEE;
     expect(order.total).toBe(total);
 
     // Lo que el motor de caja espera cobrar por CASH ya incluye el envío —

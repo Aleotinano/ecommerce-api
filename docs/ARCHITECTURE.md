@@ -133,7 +133,8 @@ modules/orders/
 | Carrito | `Cart` (de `userId` **o** de `guestId`), `CartItem` (`comboSelection` Json, campos de turno para servicios) |
 | Órdenes | `Order` (~70 columnas), `OrderItem` (con `parentItemId` para líneas hijas de combo), `OrderStatusHistory`, `OrderPayment` (libro de cobros) |
 | Caja *(congelado)* | `CashRegisterSession`, `CashMovement`, `CashCategory` |
-| Delivery *(congelado)* | `DeliveryTier`, `Courier`, `DeliveryRun`, `CourierSettlement` |
+| Delivery *(congelado)* | `Courier`, `DeliveryRun`, `CourierSettlement` |
+| Envío | `DeliveryZone` (`shape` GeoJSON); el precio vive en `TenantConfig` |
 | Otros | `AccountMovement` (transferencias MP), `ContentSuggestion`, `SuggestionImage` |
 
 ### Relaciones del núcleo MVP

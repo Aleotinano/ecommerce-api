@@ -1,41 +1,17 @@
 /**
- * Puente entre el dominio de órdenes y `services/delivery/` (que no sabe nada de
- * `Order`, solo de coordenadas y escalones). Vive acá y no en `services/delivery/`
- * porque las reglas de ACÁ son del checkout: quién está obligado a mandar
- * coordenadas depende de `origin` (STORE/ADMIN/BOT), que es un concepto de orden.
+ * Puente entre el dominio de órdenes y `modules/shipping` (que no sabe nada de `Order`,
+ * solo de coordenadas, zonas y precio). Vive acá porque las reglas son del checkout:
+ * quién está obligado a mandar coordenadas depende de `origin` (STORE/ADMIN/BOT), que es
+ * un concepto de orden.
  */
+import prisma from "../../../shared/infra/prisma.js";
 import { createError } from "../../../shared/utils/error.js";
-import { getDeliveryTiers } from "../../shipping/lib/tiers.js";
-import { getActiveZones } from "../../shipping/lib/zones.js";
-import { quoteDelivery } from "../../shipping/lib/pricing.js";
-
-/** Se agrega al select que el caller ya hace (modules/orders/use-cases/create.js),
- * para no pagar un round-trip nuevo. */
-export const DELIVERY_CONFIG_SELECT = {
-  deliveryPricingEnabled: true,
-  deliveryZonesEnabled: true,
-  deliveryOriginLat: true,
-  deliveryOriginLng: true,
-  deliveryDistanceFactor: true,
-  deliveryFreeFrom: true,
-};
-
-const chargesDelivery = (config) =>
-  Boolean(config?.deliveryPricingEnabled || config?.deliveryZonesEnabled);
-
-export async function loadDeliveryRules(client, tenantId, fulfillmentMethod) {
-  if (fulfillmentMethod !== "DELIVERY") return { tiers: [], zones: [] };
-
-  const [tiers, zones] = await Promise.all([
-    getDeliveryTiers(client, tenantId),
-    getActiveZones(client, tenantId),
-  ]);
-  return { tiers, zones };
-}
+import { prepareQuote } from "../../shipping/lib/quote.js";
+import { getZones } from "../../shipping/lib/zones.js";
 
 /**
  * Coordenadas obligatorias SOLO para el pedido del cliente (`origin: STORE`) de
- * un tenant que cobra envío por distancia o por zonas. El mostrador (`ADMIN`) y el bot
+ * un tenant que cobra el envío. El mostrador (`ADMIN`) y el bot
  * (`BOT`) quedan exentos: quien atiende no tiene cómo pedirle ubicación al
  * cliente en el momento, y el envío se carga a mano en la revisión
  * (`modules/orders/use-cases/review.js`).
@@ -48,7 +24,7 @@ export async function loadDeliveryRules(client, tenantId, fulfillmentMethod) {
 export function assertDeliveryCoords({ origin, fulfillmentMethod, addressLat, addressLng, config }) {
   if (origin !== "STORE") return;
   if (fulfillmentMethod !== "DELIVERY") return;
-  if (!chargesDelivery(config)) return;
+  if (!config?.deliveryPricingEnabled) return;
   if (addressLat != null && addressLng != null) return;
 
   throw createError(
@@ -58,55 +34,53 @@ export function assertDeliveryCoords({ origin, fulfillmentMethod, addressLat, ad
   );
 }
 
-const UNQUOTABLE = ["OUT_OF_DELIVERY_RANGE", "DELIVERY_PRICING_NOT_CONFIGURED"];
+const NO_DELIVERY = { fee: null, zoneName: null, warning: null };
 
 /**
  * Cuánto sale el envío y en qué zona cayó.
  *
- * Fee en `null` sin coordenadas no es un error: es el caso legítimo de
- * mostrador y bot, donde el admin carga el envío a mano en la revisión.
+ * El checkout la llama ANTES de la transacción: corta temprano si no se entrega ahí, sin
+ * haber tocado stock ni carrito. Lo que devuelve se llama adentro, con el subtotal real, que
+ * decide el envío gratis.
  *
- * Se llama DOS veces por checkout: antes de la transacción con
- * `itemsTotal: null` (para cortar temprano si la dirección está fuera de zona,
- * sin haber tocado stock ni carrito) y otra vez dentro, ya con el subtotal real
- * de `priceItems` (para el corte de `deliveryFreeFrom`). La elección de escalón
- * no depende de `itemsTotal`, así que si la primera llamada no lanzó, la
- * segunda tampoco lo hace — solo cambia si el fee sale bonificado.
+ * Fee en `null` sin coordenadas no es un error: es el caso legítimo de mostrador y bot,
+ * donde el admin carga el envío a mano en la revisión.
  *
  * Fuera de zona corta el pedido del cliente. El que carga o corrige el local
  * (`blocking: false`) sigue, con el motivo en `warning`: quien atiende puede haber
  * arreglado esa entrega, y pone el precio a mano.
  *
- * @throws {Error} con `blocking`: DELIVERY_PRICING_NOT_CONFIGURED (409) / OUT_OF_DELIVERY_RANGE (400)
+ * @returns {Promise<(itemsTotal: number) => {fee: number|null, zoneName: string|null, warning: object|null}>}
+ * @throws {Error} con `blocking`: OUT_OF_DELIVERY_RANGE (400)
  */
-export function resolveDelivery({
+export async function prepareDelivery({
+  client = prisma,
+  tenantId,
   fulfillmentMethod,
   addressLat,
   addressLng,
   config,
-  rules,
-  itemsTotal = null,
   blocking = true,
 }) {
-  const none = { fee: null, zoneName: null, warning: null };
-  if (fulfillmentMethod !== "DELIVERY") return none;
-  if (!chargesDelivery(config)) return none;
-  if (addressLat == null || addressLng == null) return none;
+  if (fulfillmentMethod !== "DELIVERY") return () => NO_DELIVERY;
+  if (!config?.deliveryPricingEnabled) return () => NO_DELIVERY;
+  if (addressLat == null || addressLng == null) return () => NO_DELIVERY;
 
   try {
-    const { fee, zone } = quoteDelivery({
+    const quote = prepareQuote({
       config,
-      ...rules,
+      zones: await getZones(client, tenantId),
       lat: addressLat,
       lng: addressLng,
-      itemsTotal,
+      explain: !blocking,
     });
-    return { fee, zoneName: zone?.name ?? null, warning: null };
-  } catch (err) {
-    if (blocking || !UNQUOTABLE.includes(err.code)) throw err;
-    return {
-      ...none,
-      warning: { code: err.code, message: err.message, details: err.details ?? null },
+    return (itemsTotal) => {
+      const { fee, zone } = quote(itemsTotal);
+      return { fee, zoneName: zone?.name ?? null, warning: null };
     };
+  } catch (err) {
+    if (blocking || err.code !== "OUT_OF_DELIVERY_RANGE") throw err;
+    const warning = { code: err.code, message: err.message, details: err.details };
+    return () => ({ ...NO_DELIVERY, warning });
   }
 }

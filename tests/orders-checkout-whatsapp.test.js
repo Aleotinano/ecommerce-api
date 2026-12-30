@@ -298,6 +298,19 @@ describe("deep-link de WhatsApp", () => {
     expect(message).toMatch(/Pago: Mixto/);
   });
 
+  it.each([
+    ["con precio", { fulfillmentMethod: "DELIVERY", deliveryFee: 2300 }, /\nEnvío: \$\s2\.300\nTotal: \$\s19\.290\n/],
+    ["gratis", { fulfillmentMethod: "DELIVERY", deliveryFee: 0 }, /\nEnvío: gratis\nTotal: \$\s19\.290\n/],
+    ["sin precio", { fulfillmentMethod: "DELIVERY", deliveryFee: null }, /\nEnvío: a coordinar\nTotal sin envío: \$\s19\.290\n/],
+    ["retiro", { fulfillmentMethod: "PICKUP", deliveryFee: null }, /\n\nTotal: \$\s19\.290\n/],
+  ])("el mensaje explica el total: %s", (_caso, delivery, expected) => {
+    const message = buildOrderWhatsappMessage({
+      order: { id: 1, total: 19290, paymentMethod: "CASH", orderItems: [], ...delivery },
+    });
+
+    expect(message).toMatch(expected);
+  });
+
   it("sin addressMapsUrl pero con coordenadas, deriva el link de Maps", () => {
     const message = buildOrderWhatsappMessage({
       order: {

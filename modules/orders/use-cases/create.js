@@ -14,12 +14,8 @@ import { priceItems, insertOrderItems } from "../lib/pricing.js";
 import { serviceBookingOf } from "../../../shared/domain/service-booking.js";
 import { loadPrepTime } from "../lib/prep-time.js";
 import { assertMethodEnabled, resolveContactPhone } from "../lib/guards.js";
-import {
-  DELIVERY_CONFIG_SELECT,
-  loadDeliveryRules,
-  assertDeliveryCoords,
-  resolveDelivery,
-} from "../lib/delivery-fee.js";
+import { DELIVERY_CONFIG_SELECT } from "../../shipping/lib/quote.js";
+import { assertDeliveryCoords, prepareDelivery } from "../lib/delivery-fee.js";
 
 /**
  * Checkout: convierte el carrito del usuario —o las líneas que le pasen— en una
@@ -110,7 +106,7 @@ export async function create({
 
   // Contacto: se resuelve ANTES de abrir la transacción para que un teléfono
   // faltante o ilegible corte el checkout sin haber tocado stock ni carrito.
-  const [config, user, deliveryRules] = await Promise.all([
+  const [config, user] = await Promise.all([
     prisma.tenantConfig.findUnique({
       where: { tenantId },
       select: {
@@ -128,7 +124,7 @@ export async function create({
         prepTimeUnit: true,
         mercadoPagoUserId: true,
         mercadoPagoCheckoutEnabled: true,
-        // Envío por escalones de distancia. Mismo round-trip, sin query nueva.
+        // Precio del envío y hasta dónde llega. Mismo round-trip, sin query nueva.
         ...DELIVERY_CONFIG_SELECT,
       },
     }),
@@ -140,8 +136,6 @@ export async function create({
           where: { id: ownerId },
           select: { phone: true, username: true },
         }),
-    // Solo si hace falta: un PICKUP no tiene nada que cotizar.
-    loadDeliveryRules(prisma, tenantId, fulfillmentMethod),
   ]);
 
   const { phone: resolvedPhone, saveToUser } = resolveContactPhone({
@@ -219,19 +213,15 @@ export async function create({
   // assertDeliveryCoords): el mostrador y el bot cotizan a mano en la revisión.
   assertDeliveryCoords({ origin, fulfillmentMethod, addressLat, addressLng, config });
 
-  // Pre-chequeo de zona SIN el total todavía: "fuera de zona" no depende de
-  // cuánto compró, y tiene que cortar el checkout antes de tocar stock o vaciar
-  // el carrito. La elección de escalón no depende de `itemsTotal`, así que si
-  // esto no lanza, el cálculo de abajo (ya con el subtotal real) tampoco lo hará.
-  const deliveryQuery = {
+  // Antes de tocar stock o vaciar el carrito: corta si no se entrega ahí.
+  const deliveryFor = await prepareDelivery({
+    tenantId,
     fulfillmentMethod,
     addressLat,
     addressLng,
     config,
-    rules: deliveryRules,
     blocking: origin === "STORE",
-  };
-  resolveDelivery(deliveryQuery);
+  });
 
   // La seña del tenant se respeta también en el checkout web. Antes solo la
   // resolvían `createDraft` (bot) y `reviewOrder`, así que una orden creada por
@@ -279,11 +269,10 @@ export async function create({
       { rejectPastServices: origin === "STORE" }
     );
 
-    // Ahora sí con el subtotal real: es lo único que le faltaba al pre-chequeo
-    // de arriba para decidir si aplica `deliveryFreeFrom`. `total` pasa a ser
+    // Con el subtotal real, que es lo que decide si aplica `deliveryFreeFrom`. `total` es
     // mercadería + envío — es lo que el cliente paga, y todo el motor de caja
     // de acá abajo (MIXED, `cashChangeFor`, la seña) deriva de esta variable.
-    const delivery = resolveDelivery({ ...deliveryQuery, itemsTotal });
+    const delivery = deliveryFor(itemsTotal);
     const deliveryFee = delivery.fee;
     const total = roundMoney(itemsTotal + (deliveryFee ?? 0));
 

@@ -111,10 +111,10 @@ export async function seedTenants() {
   await prisma.discountProduct.deleteMany();
   await prisma.discountTier.deleteMany();
   await prisma.discount.deleteMany();
-  // Misma FK RESTRICT a Tenant, mismo síntoma si se olvida: un escalón de
-  // envío creado por un test de couriers/delivery sobrevive y rompe el
+  // Misma FK RESTRICT a Tenant, mismo síntoma si se olvida: una zona de
+  // envío creada por un test sobrevive y rompe el
   // `tenant.deleteMany()` de la corrida siguiente.
-  await prisma.deliveryTier.deleteMany();
+  await prisma.deliveryZone.deleteMany();
   // Caja antes que Tenant: `deleteMany` no dispara el ON DELETE CASCADE de la FK
   // (mismo motivo que UserAddress más abajo), y los movimientos además referencian
   // etiquetas con FK Restrict, que ni con cascade se irían.

@@ -15,6 +15,7 @@ import {
   verifyCredentials,
 } from "../../shared/storage/credentials.js";
 import { verifyAccessToken } from "../../shared/infra/mercadopago-account.js";
+import { missingToCharge } from "../shipping/lib/pricing.js";
 import {
   CLOUDINARY_CREDENTIAL_FIELDS,
   READONLY_TENANT_CONFIG_FIELDS,
@@ -95,12 +96,48 @@ const STOREFRONT_FIELDS = [
   "depositEnabled",
   "depositPercentage",
   "deliveryPricingEnabled",
-  "deliveryZonesEnabled",
   "deliveryFreeFrom",
   "prepTimeValue",
   "prepTimeUnit",
   "workDays",
 ];
+
+const DELIVERY_REQUIREMENTS = [
+  "deliveryPricingEnabled",
+  "deliveryOriginLat",
+  "deliveryOriginLng",
+  "deliveryBasePrice",
+  "deliveryMaxKm",
+];
+
+/**
+ * Con el cobro de envío prendido tiene que haber local, precio y dónde entregar: vale al
+ * prenderlo y al borrar cualquiera de los tres. Los CHECK de la base cuidan los dos
+ * primeros, pero salen como un 500 que no dice qué falta.
+ *
+ * @returns {Promise<object>} esos campos como van a quedar.
+ */
+async function assertCanChargeDelivery(tenantId, data) {
+  const [current, deliveryZones] = await Promise.all([
+    prisma.tenantConfig.findUnique({
+      where: { tenantId },
+      select: Object.fromEntries(DELIVERY_REQUIREMENTS.map((field) => [field, true])),
+    }),
+    prisma.deliveryZone.count({ where: { tenantId, delivers: true } }),
+  ]);
+  const next = { ...current, ...data };
+  if (!next.deliveryPricingEnabled) return next;
+
+  const missing = missingToCharge(next, deliveryZones);
+  if (missing.length === 0) return next;
+
+  throw createError(
+    "Para cobrar el envío hacen falta el local en el mapa, el precio y dónde entregás",
+    "DELIVERY_NOT_READY",
+    409,
+    { missing }
+  );
+}
 
 /**
  * `assertEncryptionKey` lanza un `Error` pelado —sin `statusCode`— y eso sale como un 500
@@ -264,36 +301,11 @@ export const TenantConfigModel = {
       }
     }
 
-    if (data.deliveryZonesEnabled && !(await prisma.deliveryZone.count({ where: { tenantId } }))) {
-      throw createError(
-        "Dibujá al menos una zona antes de limitar los envíos",
-        "DELIVERY_ZONES_REQUIRED",
-        409
-      );
-    }
-
-    // Borrar el origen de envío (las dos coordenadas en null, ya validado en
-    // par por el schema) con `deliveryPricingEnabled` prendido dejaría un
-    // tenant cobrando envío sin saber desde dónde medir — el mismo hueco que
-    // el CHECK `TenantConfig_delivery_origin_required_check` previene, pero
-    // sin mensaje legible: un CHECK violado sale como 500 en producción.
-    // `deliveryPricingEnabled` es de solo lectura para el tenant (no puede
-    // venir en `data`), así que el único lado que puede cambiar acá es el
-    // origen — por eso alcanza con mirar el flag actual en DB.
-    if (data.deliveryOriginLat === null) {
-      const current = await prisma.tenantConfig.findUnique({
-        where: { tenantId },
-        select: { deliveryPricingEnabled: true },
-      });
-      const zonesByDistance = await prisma.deliveryZone.count({ where: { tenantId, price: null } });
-      if (current?.deliveryPricingEnabled || zonesByDistance > 0) {
-        throw createError(
-          "No se puede borrar el origen de envío mientras el cobro de envío por distancia está activo",
-          "DELIVERY_ORIGIN_REQUIRED",
-          400
-        );
-      }
-    }
+    // En el upsert, Postgres valida los CHECK también contra la fila del `create`, aunque
+    // el comercio ya exista: prender el cobro solo, con el local ya guardado, daba 500.
+    const delivery = DELIVERY_REQUIREMENTS.some((field) => data[field] !== undefined)
+      ? await assertCanChargeDelivery(tenantId, data)
+      : {};
 
     // Los secretos se cifran en reposo (AES-256-GCM). null se guarda tal cual
     // (desconectar -> se usa el token / la cuenta global de env).
@@ -319,6 +331,7 @@ export const TenantConfigModel = {
       update: data,
       create: {
         tenantId,
+        ...delivery,
         ...data,
       },
       select: TENANT_CONFIG_PUBLIC_SELECT,

@@ -84,7 +84,7 @@ const PROBES = {
   caja: () => ["get", "/cash-register/current"],
   "caja:configurar": () => ["post", "/cash-register/categories", {}],
   estadisticas: () => ["get", "/stats/dashboard"],
-  configuracion: () => ["put", "/delivery/tiers", {}],
+  configuracion: () => ["post", "/delivery/zones", {}],
   equipo: () => ["patch", "/staff/999999", { role: "STAFF" }],
   // El repartidor de la matriz no tiene ficha ligada: pasar el guard termina en
   // 409 COURIER_NOT_LINKED, que es justamente «pasó».
