@@ -75,10 +75,11 @@ pendiente antes de sumar clientes.
 > alternativa descartada. **Se dio vuelta y ya está en el código.** Lo que sigue es lo que se hizo y
 > por qué; el párrafo original queda al pie, para que se entienda qué cambió de opinión.
 
-**Cada orden `STORE` nace con un token de seguimiento**: 128 bits de azar (`randomBytes(16)` en
-base64url, 22 caracteres, `lib/tokens.js` → `generateOrderTrackingToken`). La base guarda **solo el
+**Cada orden `STORE` nace con un token de seguimiento**: 128 bits en base64url, 22
+caracteres. Desde el 2026-12-30 es la firma del id de la orden con `SECRET_JWT_KEY`
+(`orderTrackingToken`, `shared/utils/tokens.js`), para que el panel pueda volver a armar el link. La base guarda **solo el
 SHA-256** en `Order.trackingTokenHash` (UNIQUE), igual que `User.emailVerificationTokenHash`. El
-token en claro se emite **una sola vez**, en la respuesta del `POST /store/orders`, como
+token en claro va en la respuesta del `POST /store/orders`, como
 `tracking: { token }` — hermano de `order` y no un campo suyo: no es un dato del pedido, es la
 credencial para volver a verlo.
 
@@ -139,8 +140,7 @@ que el tenant se baja y manda por mail.
 - `orderTrackLimiter` (60 / 15 min por IP, `middleware/rateLimit.js`) es **guarda de recursos, no
   frontera**: contra 128 bits no hay barrido que valga. Por eso es holgado — bajarlo castigaría al
   caso real que sí comparte IP, que es el CGNAT.
-- **"Reenviar el link" solo puede implementarse rotando el token**, nunca recuperándolo: en la base
-  está el hash. Pendiente, ver abajo.
+- **"Reenviar el link"** se hace desde el panel, con `trackingUrl`. En la base sigue estando solo el hash.
 
 > [!quote] El párrafo original (2026-07-29)
 > *"Recomendación: se acepta que no haya historial. Es el trato de la compra sin cuenta. (…) La
@@ -184,8 +184,5 @@ SMTP, y nadie se va a enterar hasta que un cliente pregunte por su pedido.
 1. Cablear `customerAccountsEnabled` (y de paso decidir qué pasa con `allowCartGuest`).
 2. Flujo de cambio de contraseña para el admin: hoy no existe.
 3. Elegir entre WhatsApp automático o manual para los avisos de estado.
-4. **Reenviar el link de seguimiento desde el panel.** Es el camino de recuperación de la Decisión 3
-   —"perdí el link"— y hoy no existe. Como la base guarda el hash, el panel no puede mostrar el link
-   viejo: hace falta un `POST /orders/:id/tracking-link` (staff) que **rote** el token y devuelva el
-   nuevo. Rotar es lo correcto, además: el link anterior, que puede haber quedado en cualquier lado,
-   muere en el acto.
+4. ~~Reenviar el link de seguimiento desde el panel.~~ Resuelto el 2026-12-30: `trackingUrl` en el listado y el
+   detalle del panel. No se rota: es el mismo link.

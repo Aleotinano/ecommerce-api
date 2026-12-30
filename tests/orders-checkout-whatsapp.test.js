@@ -311,6 +311,29 @@ describe("deep-link de WhatsApp", () => {
     expect(message).toMatch(expected);
   });
 
+  it.each([
+    ["nombre", { contactName: "Ale" }, /^Hola! Te dejo mi pedido #1\nA nombre de: Ale\n\n/],
+    ["vuelto", { cashChangeFor: 20000 }, /\nPago: Efectivo\nPaga con: \$\s20\.000 \(vuelto \$\s710\)/],
+    ["justo", { cashChangeFor: 19290 }, /\nPaga justo/],
+    [
+      "mixto",
+      { paymentMethod: "MIXED", cashAmount: 9000, transferAmount: 10290, cashChangeFor: 10000 },
+      /\nPaga con: \$\s10\.000 \(vuelto \$\s1\.000\)/,
+    ],
+    [
+      "envío a coordinar: no se sabe el vuelto",
+      { fulfillmentMethod: "DELIVERY", deliveryFee: null, cashChangeFor: 20000 },
+      /\nPaga con: \$\s20\.000\n/,
+    ],
+    ["Mercado Pago", { paymentMethod: "MERCADOPAGO" }, /\nPago: Mercado Pago/],
+  ])("el mensaje dice: %s", (_caso, fields, expected) => {
+    const message = buildOrderWhatsappMessage({
+      order: { id: 1, total: 19290, paymentMethod: "CASH", orderItems: [], ...fields },
+    });
+
+    expect(message).toMatch(expected);
+  });
+
   it("sin addressMapsUrl pero con coordenadas, deriva el link de Maps", () => {
     const message = buildOrderWhatsappMessage({
       order: {

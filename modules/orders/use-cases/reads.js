@@ -123,7 +123,7 @@ export async function getOrderById({ tenantId, orderId }) {
       // necesita el controller para volver a armar el link de wa.me del
       // despacho al recargar el detalle (buildCourierWhatsappBlock).
       courier: { select: { id: true, name: true, phone: true } },
-      tenant: { select: { config: { select: { currency: true } } } },
+      tenant: { select: { slug: true, config: { select: { currency: true } } } },
     },
   });
 
@@ -164,6 +164,7 @@ export async function getUserOrders({
       courier: {
         select: { id: true, name: true, phone: true },
       },
+      tenant: { select: { slug: true } },
       ...orderItemsInclude.include,
       // Va solo acá y no en `orderItemsInclude`: ese include lo comparten el
       // detalle y la planilla, que ya se traen el timeline completo o no lo

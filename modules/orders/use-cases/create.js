@@ -5,9 +5,7 @@
 import prisma from "../../../shared/infra/prisma.js";
 import { createError } from "../../../shared/utils/error.js";
 import { roundMoney } from "../../../shared/domain/price.js";
-import {
-  generateOrderTrackingToken,
-} from "../../../shared/utils/tokens.js";
+import { orderTrackingToken } from "../../../shared/utils/tokens.js";
 import { expectedByChannel } from "../lib/state.js";
 import { orderItemsInclude } from "../lib/query.js";
 import { priceItems, insertOrderItems } from "../lib/pricing.js";
@@ -312,19 +310,12 @@ export async function create({
       }
     }
 
-    // Credencial de seguimiento, solo para las órdenes de la tienda: es lo
-    // único con lo que un invitado puede volver a ver su pedido, y una venta de
-    // mostrador o un draft del bot no tienen a quién entregarle un link. Se
-    // persiste el hash; el token en claro sale una sola vez, más abajo.
-    const tracking = origin === "STORE" ? generateOrderTrackingToken() : null;
-
     const prepTime = await loadPrepTime(tx, tenantId, pricedItems, config);
 
     const order = await tx.order.create({
       data: {
         tenantId,
         userId: ownerId,
-        trackingTokenHash: tracking?.tokenHash ?? null,
         total,
         status: "NEW",
         origin,
@@ -357,6 +348,18 @@ export async function create({
           : null,
       },
     });
+
+    // Credencial de seguimiento, solo para las órdenes de la tienda: es lo
+    // único con lo que un invitado puede volver a ver su pedido, y una venta de
+    // mostrador o un draft del bot no tienen a quién entregarle un link. Se
+    // persiste el hash. Va después de crear la orden porque sale de su id.
+    const tracking = origin === "STORE" ? orderTrackingToken(order.id) : null;
+    if (tracking) {
+      await tx.order.update({
+        where: { id: order.id },
+        data: { trackingTokenHash: tracking.tokenHash },
+      });
+    }
 
     // Se le guarda al cliente el teléfono que acaba de dar, para que el
     // próximo checkout venga prellenado. Solo si no tenía: el número por
@@ -406,8 +409,7 @@ export async function create({
     });
 
     // El token en claro va PEGADO a la orden y no en la fila: la columna
-    // guarda el hash. Es la única vez que existe —no se puede recuperar
-    // después— y por eso viaja hasta el controller de esta forma, en vez de
+    // guarda el hash. Viaja hasta el controller de esta forma en vez de
     // cambiarle la firma de retorno a `create`, que comparten la ruta de
     // tienda y la de admin.
     return {

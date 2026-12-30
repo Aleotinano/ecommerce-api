@@ -13,7 +13,8 @@
 
 import { normalizeCountryCode, normalizeCustomerPhone } from "../../../shared/utils/phone.js";
 import { DEFAULT_SALE_UNIT, formatQuantity } from "../../../shared/domain/sale-unit.js";
-import { lineSubtotal } from "../../../shared/domain/price.js";
+import { lineSubtotal, roundMoney } from "../../../shared/domain/price.js";
+import { expectedByChannel } from "./state.js";
 
 // wa.me quiere el número en formato internacional, solo dígitos: sin "+", sin
 // espacios, sin guiones ni paréntesis. Un teléfono argentino completo ronda los
@@ -91,6 +92,7 @@ const PAYMENT_LABELS = {
   CASH: "Efectivo",
   TRANSFER: "Transferencia",
   MIXED: "Mixto",
+  MERCADOPAGO: "Mercado Pago",
 };
 
 /**
@@ -161,6 +163,20 @@ function paymentLine(order, currency) {
   return `Pago: ${label}`;
 }
 
+function cashChangeLine(order, currency) {
+  if (order.cashChangeFor == null) return null;
+
+  const paysWith = formatMoney(order.cashChangeFor, currency);
+  if (order.fulfillmentMethod === "DELIVERY" && order.deliveryFee == null) {
+    return `Paga con: ${paysWith}`;
+  }
+
+  const change = roundMoney(order.cashChangeFor - expectedByChannel(order).CASH);
+  return change > 0
+    ? `Paga con: ${paysWith} (vuelto ${formatMoney(change, currency)})`
+    : "Paga justo";
+}
+
 // Sin precio de envío el total todavía no es el final: decirlo evita que el cliente
 // crea que ese es el monto que va a pagar.
 function totalLines(order, currency) {
@@ -182,7 +198,9 @@ function totalLines(order, currency) {
  */
 export function buildOrderWhatsappMessage({ order, config = {} }) {
   const currency = config.currency ?? "ARS";
-  const lines = [`Hola! Te dejo mi pedido #${order.id}`, ""];
+  const lines = [`Hola! Te dejo mi pedido #${order.id}`];
+  if (order.contactName) lines.push(`A nombre de: ${order.contactName}`);
+  lines.push("");
 
   for (const item of order.orderItems ?? []) {
     lines.push(...itemLines(item, currency));
@@ -190,6 +208,9 @@ export function buildOrderWhatsappMessage({ order, config = {} }) {
 
   lines.push("", ...totalLines(order, currency), "");
   lines.push(paymentLine(order, currency));
+
+  const cashChange = cashChangeLine(order, currency);
+  if (cashChange) lines.push(cashChange);
 
   if (order.paymentNote) {
     lines.push(`Nota de pago: ${order.paymentNote}`);

@@ -3,7 +3,7 @@ import request from "supertest";
 
 const prisma = (await import("../shared/infra/prisma.js")).default;
 const { app } = await import("../app.js");
-const { seedTenants, seedTenantConfig } = await import("./helpers.js");
+const { seedTenants, seedTenantConfig, bearerFor, cookieFor } = await import("./helpers.js");
 const { ORDER_TRACKING_TTL_MS } = await import("../shared/utils/tokens.js");
 
 /**
@@ -136,10 +136,129 @@ describe("seguimiento de pedido de invitado", () => {
     expect(res.body.error.code).toBe("TRACKING_NOT_FOUND");
   });
 
+  it("muestra solo el final del teléfono y si se puede corregir", async () => {
+    const { token } = await createGuestOrder();
+
+    const res = await track(token);
+
+    expect(res.body.order.contactPhoneEnding).toBe("3456");
+    expect(res.body.order.canEditContact).toBe(true);
+  });
+
   it("un token mal formado se rechaza sin tocar la base", async () => {
     // Le falta un carácter: el caso real es un link copiado cortado.
     const res = await track("aaaaaaaaaaaaaaaaaaaaa");
 
     expect(res.status).toBe(400);
+  });
+});
+
+describe("corregir el teléfono desde el seguimiento", () => {
+  const fixPhone = (token, contactPhone, slug = "acme") =>
+    request(app)
+      .patch(`/store/orders/track/${token}/contact`)
+      .set("X-Tenant-Slug", slug)
+      .send({ contactPhone });
+
+  const phoneOf = async (id) =>
+    (await prisma.order.findUnique({ where: { id } })).contactPhone;
+
+  it("guarda el número nuevo, normalizado", async () => {
+    const { order, token } = await createGuestOrder();
+
+    const res = await fixPhone(token, "0264 415-8273");
+
+    expect(res.status).toBe(200);
+    expect(res.body.order.contactPhoneEnding).toBe("8273");
+    expect(res.body.order).not.toHaveProperty("contactPhone");
+    expect(await phoneOf(order.id)).toBe("5492644158273");
+  });
+
+  it("un número incompleto se rechaza y no toca el anterior", async () => {
+    const { order, token } = await createGuestOrder();
+    const before = await phoneOf(order.id);
+
+    const res = await fixPhone(token, "549264158273");
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("INVALID_CONTACT_PHONE");
+    expect(await phoneOf(order.id)).toBe(before);
+  });
+
+  it("vacío se rechaza", async () => {
+    const { token } = await createGuestOrder();
+    expect((await fixPhone(token, "  ")).status).toBe(400);
+  });
+
+  it("cuando el negocio ya lo tomó, no se cambia", async () => {
+    const { order, token } = await createGuestOrder();
+    const before = await phoneOf(order.id);
+    await prisma.order.update({ where: { id: order.id }, data: { status: "PROCESSING" } });
+
+    const res = await fixPhone(token, "264 415 8273");
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("ORDER_NOT_NEW");
+    expect(await phoneOf(order.id)).toBe(before);
+    expect((await track(token)).body.order.canEditContact).toBe(false);
+  });
+
+  it("un token de otro tenant no sirve", async () => {
+    const { token } = await createGuestOrder();
+    expect((await fixPhone(token, "264 415 8273", shopco.slug)).status).toBe(404);
+  });
+
+  it("con cuenta: corrige el propio y el que quedó en la cuenta, nunca el ajeno", async () => {
+    const customer = acme.users.find((u) => u.role === "CUSTOMER");
+    const { order } = await createGuestOrder();
+    const patch = () =>
+      request(app)
+        .patch(`/store/orders/${order.id}/contact`)
+        .set("X-Tenant-Slug", "acme")
+        .set("Authorization", bearerFor(customer))
+        .send({ contactPhone: "264 415 8273" });
+
+    expect((await patch()).status).toBe(404);
+
+    await prisma.order.update({ where: { id: order.id }, data: { userId: customer.id } });
+    await prisma.user.update({
+      where: { id: customer.id },
+      data: { phone: await phoneOf(order.id) },
+    });
+
+    expect((await patch()).status).toBe(200);
+    expect(await phoneOf(order.id)).toBe("5492644158273");
+    const user = await prisma.user.findUnique({ where: { id: customer.id } });
+    expect(user.phone).toBe("5492644158273");
+  });
+});
+
+describe("el link de seguimiento en el panel", () => {
+  const admin = () => acme.users.find((u) => u.role === "ADMIN");
+  const get = (path) => request(app).get(path).set("Cookie", cookieFor(admin()));
+
+  it("el listado y el detalle traen el mismo link que recibió quien compró", async () => {
+    const { order, token } = await createGuestOrder();
+
+    const detail = await get(`/orders/${order.id}`);
+    const list = await get("/orders/all?status=NEW&limit=100");
+    const listed = list.body.orders.find((o) => o.id === order.id);
+
+    expect(detail.body.order.trackingUrl.endsWith(`/pedido/${token}`)).toBe(true);
+    expect(listed.trackingUrl).toBe(detail.body.order.trackingUrl);
+  });
+
+  it("es null si el token es de antes o si no salió de la tienda", async () => {
+    const { order } = await createGuestOrder();
+
+    for (const trackingTokenHash of ["a".repeat(64), null]) {
+      await prisma.order.update({ where: { id: order.id }, data: { trackingTokenHash } });
+      expect((await get(`/orders/${order.id}`)).body.order.trackingUrl).toBeNull();
+    }
+  });
+
+  it("quien compra no lo recibe en su vista", async () => {
+    const { token } = await createGuestOrder();
+    expect((await track(token)).body.order).not.toHaveProperty("trackingUrl");
   });
 });

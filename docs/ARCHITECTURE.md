@@ -262,6 +262,7 @@ importan para el MVP.
 | `GET/POST/PATCH/PUT/DELETE /store/cart…` | opcional (invitado ok) | `modules/cart/store-cart.routes.js:19-27` | Carrito; `POST /combo/:productId` para combos |
 | `POST /store/orders` | opcional (invitado ok, exige nombre y teléfono) | `modules/orders/store-orders.routes.js:65-74` | **Checkout**: convierte el carrito en orden `NEW`, origen `STORE` |
 | `GET /store/orders/track/:token` | token del link | `modules/orders/store-orders.routes.js:90-95` | Seguimiento sin cuenta |
+| `PATCH /store/orders/track/:token/contact`, `/:id/contact` | token del link / cliente | `modules/orders/store-orders.routes.js` | Corregir el teléfono mientras la orden está en `NEW` |
 | `GET /store/orders`, `/:id` | cliente | `modules/orders/store-orders.routes.js:100-111` | Historial (solo con cuenta) |
 
 Los routers de compra (`/cart`, `/orders`, `/delivery`) llevan `requireShopMode`

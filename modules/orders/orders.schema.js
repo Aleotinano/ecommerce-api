@@ -524,7 +524,7 @@ export const orderExportQuery = z.object({
 /**
  * El token de seguimiento en la URL (`GET /store/orders/track/:token`).
  *
- * `randomBytes(16).toString("base64url")` da siempre 22 caracteres del alfabeto
+ * Dieciséis bytes en base64url dan siempre 22 caracteres del alfabeto
  * base64url (ver shared/utils/tokens.js). Se valida la FORMA antes de tocar la base: lo
  * que no tiene forma de token no puede ser ninguno, y así una URL cortada al
  * copiarla se responde sin una query de por medio.
@@ -533,4 +533,12 @@ export const orderTrackParams = z.object({
   token: z
     .string()
     .regex(/^[A-Za-z0-9_-]{22}$/, "Link de seguimiento inválido"),
+});
+
+export const orderContactUpdate = z.object({
+  contactPhone: z
+    .string()
+    .trim()
+    .min(1, "Escribí un teléfono")
+    .max(30, "contactPhone no puede superar 30 caracteres"),
 });

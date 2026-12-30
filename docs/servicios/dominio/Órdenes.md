@@ -664,8 +664,8 @@ efectivo que cobrar, la orden pasa a `TRANSFER`. Al salir de `MIXED` el desglose
   dígitos (`normalizeWaPhone`). Si ninguno sirve → `whatsapp: null` y la orden se crea igual.
 - El armado es **best-effort** dentro de un try/catch en el controller: la orden ya está commiteada,
   un problema con el link no puede tumbar la respuesta.
-- El mensaje lista items (con los componentes de cada combo y las notas de línea), total, desglose
-  de pago, método de entrega, dirección, link de Maps y referencias. Si no hay `addressMapsUrl` pero
+- El mensaje trae el nombre, los items (con los componentes de cada combo y las notas de línea), total,
+  desglose de pago, con cuánto paga y el vuelto si es en efectivo, método de entrega, dirección, link de Maps y referencias. Si no hay `addressMapsUrl` pero
   sí `addressLat`/`addressLng`, deriva `https://maps.google.com/?q=lat,lng` (no lo persiste).
 - **No hay envío server-side.** El cliente abre la URL y manda el mensaje desde su propio WhatsApp:
   sin plantillas aprobadas por Meta, sin token del tenant, sin ventana de 24 h. No confundir con
@@ -682,10 +682,10 @@ de su pedido era la respuesta del `POST`, guardada en el `sessionStorage` de su 
 la pestaña, se perdía. `GET /store/orders/:id` exige token de cuenta y un invitado no tiene con qué
 probar que la orden es suya.
 
-**Cada orden `STORE` nace con un token de seguimiento.** 128 bits (`randomBytes(16)` en base64url, 22
-caracteres — `generateOrderTrackingToken` en `lib/tokens.js`), del que la base guarda **solo el
-SHA-256** en `Order.trackingTokenHash` (UNIQUE), igual que `User.emailVerificationTokenHash`. El
-token en claro sale **una sola vez**, en el 201:
+**Cada orden `STORE` nace con un token de seguimiento.** 128 bits (22 caracteres en base64url), del
+que la base guarda **solo el SHA-256** en `Order.trackingTokenHash` (UNIQUE). Desde el 2026-12-30 sale de
+firmar el id de la orden con `SECRET_JWT_KEY` (`orderTrackingToken` en `shared/utils/tokens.js`) y no
+del azar: así el panel puede volver a armar el link (abajo). El 201 lo trae en claro:
 
 ```jsonc
 { "message": "Orden creada exitosamente",
@@ -717,12 +717,17 @@ Lo que hay que tener presente para tocarlo:
   día, y mataría el link a las pocas horas.
 - El `tenantId` va **dentro** del `where` de `getByTrackingToken`, no verificado después.
 - El rate limit es **guarda de recursos, no frontera**: contra 128 bits no hay barrido posible.
-- **No se puede "reenviar el link"**, solo rotarlo: en la base está el hash. Es el pendiente 4 de la
-  nota de arriba.
+- **El link lo manda el negocio.** `GET /orders/all` y `GET /orders/:id` (staff) traen `trackingUrl`:
+  el panel lo suma a la respuesta por WhatsApp. Es `null` si la orden no salió de la tienda, si venció
+  o si su token es anterior al 2026-12-30. Cambiar `SECRET_JWT_KEY` no rompe los links ya mandados —se
+  buscan por hash—, pero el panel deja de poder armarlos.
+- **El teléfono mal escrito se corrige desde la tienda** mientras la orden está en `NEW`
+  (`updateContactPhone`): con el link o con la sesión de la cuenta. Después, `409 ORDER_NOT_NEW`. De ahí
+  que la vista del cliente traiga `canEditContact` y `contactPhoneEnding`, las cuatro últimas cifras. Si
+  el número también quedó en la cuenta, se corrige ahí solo con sesión.
 
-Cómo llega el link a la persona lo decide el frontend (tres vías: la pantalla de gracias, el
-`localStorage` del navegador y —la que importa— el pie del mensaje de WhatsApp que le manda al
-negocio, que le queda en su propio historial). Eso se documenta del otro lado del vault; acá vive
+Cómo llega el link a la persona lo decide el frontend (la pantalla de gracias, el `localStorage` del
+navegador y la respuesta del negocio por WhatsApp). Eso se documenta del otro lado del vault; acá vive
 solo el modelo.
 
 ## Archivado: el día lo cierra la caja (2026-08-01)
@@ -859,6 +864,8 @@ historial (una orden sembrada a mano), el controller cae a `createdAt`.
 | GET | `/` | Lista las órdenes del cliente | Cliente del store (`verifyStoreToken`) |
 | GET | `/:id` | Detalle de una orden del cliente | Cliente del store (`verifyStoreToken`) |
 | GET | `/track/:token` | **Seguimiento sin cuenta.** Devuelve un pedido —el del token— con la misma vista que ve un cliente logueado (`customerOrderView`). 404 único (`TRACKING_NOT_FOUND`) para token inexistente, de otro tenant o vencido | **Sin login**: la credencial es el token del link. `orderTrackLimiter` (60 / 15 min por IP) |
+| PATCH | `/track/:token/contact` | Corrige el teléfono (`{ contactPhone }`) mientras la orden está en `NEW`. Devuelve la misma vista que el `GET`. `400 INVALID_CONTACT_PHONE`, `409 ORDER_NOT_NEW` | **Sin login**, igual que el `GET` |
+| PATCH | `/:id/contact` | Lo mismo, para la orden propia | Cliente del store (`verifyStoreToken`) |
 
 ### Dos fuentes de líneas, un solo precio
 

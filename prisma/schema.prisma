@@ -1065,10 +1065,9 @@ model Order {
   creationContext String?
 
   // Seguimiento del pedido SIN CUENTA: el hash SHA-256 del token que viaja en el
-  // link (`GET /store/orders/track/:token`). El token en claro se emite una sola
-  // vez, en la respuesta del POST, y no se guarda en ningún lado — mismo criterio
-  // que `User.emailVerificationTokenHash`. De ahí que "reenviar el link" solo
-  // pueda implementarse ROTÁNDOLO, nunca recuperándolo.
+  // link (`GET /store/orders/track/:token`). El token en claro no se guarda en ningún
+  // lado: sale de firmar el id del pedido con la clave del servidor, y así el panel
+  // puede volver a armar el link para mandárselo a quien compró.
   //
   // El token ES la credencial: el teléfono del cliente no autoriza nada, porque un
   // teléfono es un identificador público y alcanzaría con conocerlo para leer los

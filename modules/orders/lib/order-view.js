@@ -12,6 +12,8 @@ import { lineSubtotal, roundMoney } from "../../../shared/domain/price.js";
 import { DEFAULT_SALE_UNIT, saleUnitLabel, saleUnitStep } from "../../../shared/domain/sale-unit.js";
 import { logger } from "../../../shared/infra/logger.js";
 import { serviceBookingOf } from "../../../shared/domain/service-booking.js";
+import { orderTrackingCutoff, orderTrackingToken } from "../../../shared/utils/tokens.js";
+import { storeUrlFor } from "../../../shared/utils/store-url.js";
 import { estimatedReadyOf, prepTimeOf } from "../../../shared/domain/prep-time.js";
 
 const log = logger.child({ module: "orders-view" });
@@ -121,6 +123,17 @@ export function buildWhatsappBlock(order) {
   }
 }
 
+// El link que el negocio le manda a quien compró. `null` si el pedido no salió de la
+// tienda, si ya venció o si su token es de antes de que saliera del id.
+export function trackingUrlOf(order) {
+  if (!order.trackingTokenHash || order.createdAt < orderTrackingCutoff()) return null;
+
+  const { token, tokenHash } = orderTrackingToken(order.id);
+  if (tokenHash !== order.trackingTokenHash) return null;
+
+  return `${storeUrlFor(order.tenant?.slug)}/pedido/${token}`;
+}
+
 // Best-effort igual que `buildWhatsappBlock`: `null` sin repartidor asignado,
 // sin haber intentado nada — no es un error, es el caso normal antes de
 // despachar.
@@ -188,8 +201,9 @@ export function comboOf(item) {
  * - `stateOf` (blockers, canProduce, payment): es del backoffice. Al cliente no
  *   le sirve —ni le corresponde— saber que su pedido espera que alguien lo revise.
  * - `contactPhone` / `contactName`: el link de seguimiento es un portador, así que
- *   quien lo reciba reenviado no tiene por qué llevarse el teléfono de nadie. La
- *   persona ya sabe qué datos dio; verlos repetidos no le suma.
+ *   quien lo reciba reenviado no tiene por qué llevarse el teléfono de nadie. Del
+ *   teléfono salen las cuatro últimas cifras (`contactPhoneEnding`): alcanzan para
+ *   darse cuenta de que se escribió mal, y `canEditContact` dice si se puede corregir.
  * - `origin`, `reviewedAt`, `creationContext`, `userId`: interna del negocio.
  *
  * Lo que SÍ sale y conviene tener presente: `timeline[].nota` es texto que escribe
@@ -202,7 +216,6 @@ export function customerOrderView(order) {
   // mañana `fulfillmentOf` suma un campo, entra solo acá y la decisión de qué
   // ocultar sigue estando escrita en un lugar.
   const { contactPhone, contactName, ...fulfillment } = fulfillmentOf(order);
-  void contactPhone;
   void contactName;
 
   return {
@@ -210,6 +223,8 @@ export function customerOrderView(order) {
     status: order.status,
     paymentStatus: order.paymentStatus,
     ...fulfillment,
+    contactPhoneEnding: contactPhone?.slice(-4) ?? null,
+    canEditContact: order.status === "NEW",
     ...readyOf(order),
     transferConfirmedAt: order.transferConfirmedAt,
     // La seña completa: sin los tres campos, un consumidor del detalle no tiene

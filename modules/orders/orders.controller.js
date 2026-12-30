@@ -15,6 +15,7 @@ import {
   readyOf,
   saleUnitOf,
   stateOf,
+  trackingUrlOf,
 } from "./lib/order-view.js";
 
 export class OrderController {
@@ -118,8 +119,7 @@ export class OrderController {
         // el tenant no tiene número cargado o el armado falla, la orden ya
         // está creada y se devuelve igual con whatsapp: null.
         whatsapp: buildWhatsappBlock(order),
-        // La credencial de seguimiento, y la ÚNICA vez que existe en claro: en
-        // la base vive el hash. Va afuera de `order` a propósito —no es un campo
+        // La credencial de seguimiento en claro: en la base vive el hash. Va afuera de `order` a propósito —no es un campo
         // del pedido, es el secreto que después deja volver a verlo— y es null
         // en las órdenes que no salieron de la tienda (mostrador, bot).
         tracking: order.trackingToken ? { token: order.trackingToken } : null,
@@ -197,6 +197,7 @@ export class OrderController {
         creationContext: order.creationContext,
         contactName: order.contactName,
         contactPhone: order.contactPhone,
+        trackingUrl: trackingUrlOf(order),
         reviewedAt: order.reviewedAt,
         requiresDeposit: order.requiresDeposit,
         depositAmount: order.depositAmount,
@@ -324,6 +325,7 @@ export class OrderController {
               ...customerOrderView(order),
               contactPhone: order.contactPhone,
               contactName: order.contactName,
+              trackingUrl: trackingUrlOf(order),
               ...stateOf(order),
               courier: order.courier
                 ? { id: order.courier.id, name: order.courier.name }
@@ -358,6 +360,24 @@ export class OrderController {
       const order = await OrderModel.getByTrackingToken({
         tenantId: req.tenantId,
         token: req.params.token,
+      });
+
+      return res.json({ order: customerOrderView(order) });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async updateContact(req, res, next) {
+    try {
+      const { token, id: orderId } = req.params;
+
+      const order = await OrderModel.updateContactPhone({
+        tenantId: req.tenantId,
+        token,
+        orderId,
+        userId: req.user?.id,
+        contactPhone: req.body.contactPhone,
       });
 
       return res.json({ order: customerOrderView(order) });

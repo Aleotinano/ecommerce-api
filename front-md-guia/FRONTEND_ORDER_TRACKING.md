@@ -301,3 +301,21 @@ curl -X PATCH --cookie "access_token=<jwt-admin>" \
   -d '{"status":"PROCESSING","note":"En depósito, se despacha hoy"}' \
   http://localhost:4000/orders/42
 ```
+
+---
+
+## Link de seguimiento y teléfono (2026-12-30)
+
+**Panel.** `GET /orders/all` y `GET /orders/:id` traen `trackingUrl`: el link del pedido en la tienda, para mandarlo por
+WhatsApp. Es `null` si la orden no salió de la tienda, si pasaron 90 días o si es anterior a este cambio.
+
+**Tienda.** El detalle (`GET /store/orders/:id` y `/track/:token`) trae `contactPhoneEnding` (cuatro últimas cifras, o `null`) y
+`canEditContact` (`true` mientras la orden está en `NEW`). Para corregirlo:
+
+| Método | Ruta | Body |
+|--------|------|------|
+| PATCH | `/store/orders/track/:token/contact` | `{ contactPhone }` |
+| PATCH | `/store/orders/:id/contact` (con sesión) | `{ contactPhone }` |
+
+Responden `{ order }` con la misma vista del detalle. Errores: `INVALID_CONTACT_PHONE` (400), `ORDER_NOT_NEW` (409) y
+`TRACKING_NOT_FOUND` / `ORDER_NOT_FOUND` (404).

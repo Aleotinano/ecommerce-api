@@ -1,4 +1,5 @@
-import { randomBytes, createHash } from "node:crypto";
+import { randomBytes, createHash, createHmac } from "node:crypto";
+import { DEFAULTS } from "../../config.js";
 
 const EMAIL_VERIFICATION_TTL_MS = 1000 * 60 * 60 * 24;
 
@@ -24,18 +25,25 @@ export function hashToken(token) {
 export const ORDER_TRACKING_TTL_MS = 1000 * 60 * 60 * 24 * 90;
 
 /**
- * La credencial de seguimiento de un pedido: 128 bits de azar.
+ * La credencial de seguimiento de un pedido: 128 bits que nadie puede adivinar sin
+ * la clave del servidor.
  *
- * Se guarda SOLO el hash (`Order.trackingTokenHash`); el token en claro se emite
- * una vez, en la respuesta del POST, y después no existe en ningún lado. Con 128
- * bits, adivinarlo no es un ataque que valga la pena escribir: por eso el rate
- * limit de la ruta pública es una guarda de recursos y no la frontera.
+ * Sale de firmar el id del pedido, y no del azar, para que el panel pueda volver a
+ * armar el link cuando el negocio le responde a quien compró. La base sigue
+ * guardando SOLO el hash (`Order.trackingTokenHash`): con la base sola no se abre
+ * ningún pedido. Con 128 bits, adivinarlo no es un ataque que valga la pena
+ * escribir: por eso el rate limit de la ruta pública es una guarda de recursos y no
+ * la frontera.
  *
  * `base64url` y no hex: 22 caracteres en vez de 32, y sin caracteres que haya que
  * escapar en una URL ni que WhatsApp corte al autolinkear.
  */
-export function generateOrderTrackingToken() {
-  const token = randomBytes(16).toString("base64url");
+export function orderTrackingToken(orderId) {
+  const token = createHmac("sha256", DEFAULTS.SECRET_JWT_KEY)
+    .update(`order-tracking:${orderId}`)
+    .digest()
+    .subarray(0, 16)
+    .toString("base64url");
   return { token, tokenHash: hashToken(token) };
 }
 

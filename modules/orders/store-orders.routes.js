@@ -6,6 +6,7 @@ import {
   orderQuery,
   orderCreate,
   orderTrackParams,
+  orderContactUpdate,
 } from "./orders.schema.js";
 import { optionalStoreAuth, verifyStoreToken } from "../auth/auth.middleware.js";
 import { resolveCartOwner } from "../cart/guest-cart.middleware.js";
@@ -74,8 +75,7 @@ storeOrdersRouter.post(
 );
 
 // Seguimiento sin cuenta. La ÚNICA lectura de orden que no pide token de cliente:
-// la credencial es el token del link, 128 bits que se emiten una sola vez al crear
-// el pedido y de los que la base guarda solo el hash.
+// la credencial es el token del link, 128 bits de los que la base guarda solo el hash.
 //
 // Va ANTES de `GET /:id` por prolijidad de lectura, no por necesidad: son dos
 // segmentos contra uno y no se pisan.
@@ -92,6 +92,15 @@ storeOrdersRouter.get(
   orderTrackLimiter,
   validate({ params: orderTrackParams }),
   OrderController.trackByToken
+);
+
+// Corregir el teléfono mal escrito, mientras nadie del negocio haya tomado el pedido.
+// Hasta ahí el link lo tiene solo quien compró: el negocio lo manda al responder.
+storeOrdersRouter.patch(
+  "/track/:token/contact",
+  orderTrackLimiter,
+  validate({ params: orderTrackParams, body: orderContactUpdate }),
+  OrderController.updateContact
 );
 
 // El historial sí sigue siendo de la cuenta: un invitado no tiene con qué probar
@@ -116,4 +125,11 @@ storeOrdersRouter.get(
   forceCustomerView,
   validate({ params: validateId }),
   OrderController.getById
+);
+
+storeOrdersRouter.patch(
+  "/:id/contact",
+  verifyStoreToken,
+  validate({ params: validateId, body: orderContactUpdate }),
+  OrderController.updateContact
 );

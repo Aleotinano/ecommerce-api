@@ -35,6 +35,7 @@ import {
 import { updateOrderStatus } from "./use-cases/update-status.js";
 import { updateEstimatedReady } from "./use-cases/estimated-ready.js";
 import { reviewOrder } from "./use-cases/review.js";
+import { updateContactPhone } from "./use-cases/contact.js";
 import {
   confirmDeposit,
   confirmPayment,
@@ -78,6 +79,7 @@ export const OrderModel = {
   updateOrderStatus,
   updateEstimatedReady,
   reviewOrder,
+  updateContactPhone,
   dispatchOrder,
 
   // Reparto
