@@ -10,6 +10,8 @@ corrigen a mano: el borrador sale de los commits.
 
 ## [Sin publicar]
 
+## [2.0.0] — 2026-12-30
+
 ### Novedades
 
 - **Promos con valores por eje**: cada producto de `comboOptions` acepta `allowedAttributes`
@@ -113,8 +115,6 @@ corrigen a mano: el borrador sale de los commits.
   cantidad se recalcula: si baja del mínimo se pierde, y si llega se aplica.
 - **Reparto**: con Despacho apagado, una orden que quedó con cadete se completa desde el panel. Asignar
   una orden Nueva da `409 ORDER_NOT_IN_PRODUCTION`.
-- **Vencimiento de pedidos**: las horas
-  no corren los días que el comercio no trabaja (`workDays`). El link de Mercado Pago usa la misma cuenta.
 - **Envíos de WhatsApp**: el número de prueba de Meta ya le contesta a los móviles argentinos, que
   tiene guardados con el 15, y el log dice por qué Meta no entregó un mensaje que había aceptado.
 - **Bot de WhatsApp**: cuando el modelo falla (por ejemplo, un 503 de Gemini por demanda), el
