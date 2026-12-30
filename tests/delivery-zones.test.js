@@ -455,10 +455,4 @@ describe("zonas por HTTP", () => {
       deliveryZoneName: null,
     });
   });
-
-  it("los escalones viejos: la lista vacía mantiene vivo al panel publicado", async () => {
-    const res = await api("get", "/delivery/tiers");
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual([]);
-  });
 });

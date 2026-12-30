@@ -27,8 +27,8 @@ distancia máxima; si falta algo, `409 DELIVERY_NOT_READY` con `details.missing:
 
 El discriminante es el campo `pricing` de la cotización: `"MANUAL"` es apagado; `"FIXED"`, prendido.
 
-> **Cambió el 2026-12-29.** Se fueron los escalones: `"TIERS"`, `tier`, `effectiveKm`, `PUT /delivery/tiers` y
-> `DELIVERY_PRICING_NOT_CONFIGURED`. `GET /delivery/tiers` devuelve `[]` hasta que salga el panel nuevo.
+> **Cambió el 2026-12-29.** Se fueron los escalones: `"TIERS"`, `tier`, `effectiveKm`, `/delivery/tiers` y
+> `DELIVERY_PRICING_NOT_CONFIGURED`.
 
 ---
 

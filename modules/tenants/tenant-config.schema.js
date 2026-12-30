@@ -325,12 +325,6 @@ const updateTenantConfigObject = z
       .nullable()
       .optional(),
 
-    deliveryDistanceFactor: z
-      .number({ invalid_type_error: "El factor de distancia debe ser un número" })
-      .min(1, "El factor de distancia no puede ser menor a 1")
-      .max(3, "El factor de distancia no puede ser mayor a 3")
-      .optional(),
-
     deliveryFreeFrom: z
       .number({ invalid_type_error: "El monto de envío gratis debe ser un número" })
       .positive("El monto de envío gratis debe ser mayor a 0")

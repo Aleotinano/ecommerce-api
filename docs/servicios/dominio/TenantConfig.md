@@ -65,8 +65,7 @@ Campos por grupo:
 - **Envío** (2026-12-29): lo edita todo el tenant. `deliveryPricingEnabled` (default `false`) se prende solo con local,
   precio y dónde entrega; si no, `409 DELIVERY_NOT_READY`. El precio son `deliveryBasePrice` (el base),
   `deliveryFarKm` con `deliveryFarExtra` (juntos o ninguno) y `deliveryFreeFrom`; el alcance, `deliveryMaxKm` y las zonas. `deliveryOriginLat`/`Lng` van
-  juntas o ninguna (CHECK). `deliveryDistanceFactor` ya no entra en el precio. Ver
-  [[Zonas de envío]].
+  juntas o ninguna (CHECK). Ver [[Zonas de envío]].
 - **Caja**: `cashRegisterEnabled` (default de columna `false`) — habilita el módulo de [[Caja]]. **No
   lo edita el tenant**: prendido, cobrar sin turno abierto falla, así que es de la misma clase que los
   cuatro de arriba. Desde 2026-08-20 **es parte del perfil** y los perfiles de tienda lo traen en

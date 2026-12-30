@@ -20,8 +20,7 @@ Todos son montos fijos, tal cual los escribe el comercio:
   dirección y no de la zona, porque una zona grande tiene partes cerca y lejos.
 - **Gratis:** `deliveryFreeFrom`, gratis desde ese monto de mercadería. El pedido guarda `0`, que no es «a coordinar» (`null`).
 
-Los km son en línea recta, como los de la distancia máxima: en el mapa es un círculo. `deliveryDistanceFactor` ya no entra en el
-precio; el panel publicado lo usa para mostrar km aproximados y se borra con el panel nuevo.
+Los km son en línea recta, como los de la distancia máxima: en el mapa es un círculo.
 
 ## Dónde entrega
 
@@ -66,7 +65,6 @@ Leer y probar una dirección: `configuracion`, `despacho` u `ordenes`. Escribir:
 | DELETE | `/delivery/zones/:zoneId` | `{ deliveryPricingEnabled }`, por si era la última |
 | POST | `/delivery/quote` | Probar una dirección desde el panel, también con el cobro apagado |
 | POST | `/store/delivery/quote` | Cotización de la tienda |
-| GET | `/delivery/tiers` | `[]`. El panel publicado todavía la pide; se borra con el panel nuevo |
 
 Una zona es `{ id, name, delivers, price, color, departments, shape, isActive }`:
 

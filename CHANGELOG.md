@@ -10,6 +10,11 @@ corrigen a mano: el borrador sale de los commits.
 
 ## [Sin publicar]
 
+### Quitado
+
+- **Restos de los escalones de envío**: `GET /delivery/tiers` y `deliveryDistanceFactor` en la config. El panel y la tienda
+  publicados ya no los usan. Migración `20261230200000_drop_delivery_distance_factor`.
+
 ## [2.0.0] — 2026-12-30
 
 ### Novedades

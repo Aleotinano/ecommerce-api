@@ -202,10 +202,6 @@ model TenantConfig {
   deliveryOriginLat Float?
   deliveryOriginLng Float?
 
-  // Ya no entra en el precio. El panel publicado lo usa para mostrar km aproximados: se
-  // borra cuando salga el de Envíos nuevo.
-  deliveryDistanceFactor Float @default(1.3)
-
   // Envío bonificado a partir de este monto de MERCADERÍA (no del total: el
   // umbral no puede depender del envío que está por decidirse). null = sin
   // bonificación. Cuando aplica, `Order.deliveryFee` queda en 0 — no en null:

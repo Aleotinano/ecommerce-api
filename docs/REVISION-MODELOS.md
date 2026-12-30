@@ -420,7 +420,6 @@ Solo la tienda: `GET/DELETE /store/cart`, `POST /store/cart/:productId` (suma 1)
 |---|---|---|
 | `GET /products`, `/options`, `/:id`, `/:id/combo-options`; `GET /categories`, `/tree`, `/:id`; `GET /promos`, `/:id` | `catalogo` u `ordenes` | Las usa el catálogo y el mostrador (el cajero tiene `ordenes`) |
 | `GET /orders`, `/orders/:id`; `POST /mercadopago/:id` | `ordenes` | Mismo permiso que el resto de `/orders` |
-| `GET /delivery/tiers` | `configuracion`, `despacho` u `ordenes` | Se edita en Configuración; la leen el despacho y el mostrador |
 | `GET /tenant-config/:id` | cualquier cuenta activa (`requireActiveAccount`) | La usa todo el panel |
 
 `requirePermission` relee rol y `isActive` de la base en cada request, así que una cuenta desactivada deja de leer en el momento. Tests: `tests/permissions.test.js` («lecturas del panel»).

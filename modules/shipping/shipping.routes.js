@@ -23,12 +23,6 @@ const validation = {
 };
 
 shippingRouter.get(
-  "/tiers",
-  verifyToken,
-  requirePermission(PERMISSIONS.CONFIGURACION, PERMISSIONS.DESPACHO, PERMISSIONS.ORDENES),
-  ShippingController.getTiers
-);
-shippingRouter.get(
   "/zones",
   verifyToken,
   requirePermission(PERMISSIONS.CONFIGURACION, PERMISSIONS.DESPACHO, PERMISSIONS.ORDENES),

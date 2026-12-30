@@ -2,12 +2,6 @@ import { DeliveryZoneModel } from "./lib/zones.js";
 import { quoteForTenant } from "./lib/quote.js";
 
 export class ShippingController {
-  // Ya no hay escalones. El panel publicado los sigue pidiendo y, sin respuesta, Despacho
-  // no carga: se borra cuando salga el panel de Envíos nuevo.
-  static getTiers(_req, res) {
-    return res.json([]);
-  }
-
   static async getZones(req, res, next) {
     try {
       const zones = await DeliveryZoneModel.list({ tenantId: req.tenantId });
