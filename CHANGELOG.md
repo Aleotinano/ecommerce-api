@@ -10,6 +10,24 @@ corrigen a mano: el borrador sale de los commits.
 
 ## [Sin publicar]
 
+## [2.1.0] — 2026-12-30
+
+### Novedades
+
+- **Link de seguimiento en el panel**: `trackingUrl` en `GET /orders/all` y `GET /orders/:id`, para que el negocio se lo mande a
+  quien compró. Es `null` en los pedidos anteriores a esta versión, que se siguen viendo con el link que ya tenían.
+- **Teléfono corregible**: `PATCH /store/orders/track/:token/contact` y `PATCH /store/orders/:id/contact`, mientras el pedido está en
+  `NEW` (después, `ORDER_NOT_NEW`). La vista del cliente suma `contactPhoneEnding` y `canEditContact`.
+- **Mensaje de WhatsApp más completo**: a nombre de quién es, qué opción se eligió, con cuánto paga y el vuelto.
+
+### Cambios
+
+- `GET /order-statuses`: para el cliente, `COMPLETED` se lee «Entregado» y `CANCELLED`, «Cancelado».
+
+### Arreglado
+
+- Un teléfono al que le falta un dígito, escrito con el 54 y el 9, responde `INVALID_CONTACT_PHONE`. Antes se guardaba mal.
+
 ## [2.0.1] — 2026-12-30
 
 ### Quitado
